@@ -13,9 +13,9 @@ THREE_JS_URL = "https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"
 
 _TEXT_PREFIXES = (
     "building_", "fleet_ship_", "fleet_mission_", "fleet_err", "fleet_recall", "mission_blocked_",
-    "defense_", "troop_", "wb_attack", "wb_boss_", "wb_catch", "wb_claim", "asteroid_type_", "v2_",
+    "defense_", "troop_", "wb_attack", "wb_boss_", "wb_catch", "wb_claim", "asteroid_type_", "v2_", "reserve_", "stellar_forge_",
 )
-_TEXT_KEYS = ("metal", "crystal", "fuel_cells", "galaxy_pirate_base_field", "fleet_expedition_hours_label")
+_TEXT_KEYS = ("metal", "crystal", "fuel_cells", "galaxy_pirate_base_field", "fleet_expedition_hours_label", "research_network_ascend")
 
 # Every classic page and where it lives in the 3D world. The page itself stays the classic one (same
 # functions, same rules); static/v2/pages.js shows it as a window. Columns: group, key, endpoint, label

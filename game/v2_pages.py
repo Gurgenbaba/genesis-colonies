@@ -1,0 +1,255 @@
+"""GC-V2-WORLD-001: the data of every classic page for the 3D halls (``/api/v2/page/<key>``). Read-only.
+
+Two sources and no rule of its own: the existing GET endpoints of the game, or the same loader the
+classic page uses. Every ``*_key`` field gets a ``*_text`` neighbour in the player's language.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Callable, Dict
+
+# hall -> GET endpoints it shows (path -> name in the answer). Query arguments are passed through.
+V2_APIS: Dict[str, Dict[str, str]] = {
+    "alliance": {"/api/alliance/state": "alliance"},
+    "politics": {"/api/galactic-politics/state": "politics"},
+    "auction": {"/api/auction-house/state": "auction"},
+    "inventory": {"/api/inventory/state": "inventory", "/api/vault/state": "vault"},
+    "shop": {"/api/shop/catalog": "shop", "/api/shop/cart": "cart"},
+    "lottery": {"/api/space-lottery/state": "lottery"},
+    "vote": {"/api/vote/center-state": "vote"},
+    "referrals": {"/api/referrals/state": "referrals"},
+    "directives": {"/api/imperial-directives/state": "directives"},
+    "initiation": {"/api/initiation/state": "initiation"},
+    "story": {"/api/story/state": "story"},
+    "ranking": {"/api/ranking": "ranking"},
+    "records": {"/api/records": "records"},
+    "fame": {"/api/hall-of-fame": "fame"},
+    "chronicles": {"/api/chronicles": "chronicles"},
+    "news": {"/api/news": "news"},
+    "messages": {"/api/messages": "messages"},
+    "support": {"/api/support/tickets": "support"},
+    "simulator": {"/api/combat-simulator/defaults": "defaults", "/api/combat-simulator/spy-reports": "spy"},
+    "chat": {"/api/chat/bootstrap": "chat"},
+    "fleet": {"/api/fleet/state": "fleet"},
+    "logistics": {"/api/planets": "planets", "/api/logistics/relay/state": "relay"},
+    "world_boss": {"/api/world-boss": "boss"},
+    "search": {},
+    "creator": {"/api/creator/overview": "creator"},
+}
+
+
+# Text prefixes a hall needs on top of the ones the page already has.
+V2_PAGE_TEXTS: Dict[str, tuple] = {
+    "alliance": ("alliance_",),
+    "politics": ("gd_", "gdp_"),
+    "auction": ("auction_",),
+    "inventory": ("inv_", "inventory_", "cb_", "timekeeper_", "vault_"),
+    "shop": ("shop_", "playercard_name_style"),
+    "lottery": ("sl_",),
+    "vote": ("vote_",),
+    "referrals": ("referral_",),
+    "directives": ("imperial_directives_",),
+    "initiation": ("initiation_",),
+    "story": ("story_",),
+    "ranking": ("ranking_",),
+    "records": ("records_",),
+    "fame": ("hof_",),
+    "chronicles": ("chronicles_",),
+    "news": ("news_",),
+    "messages": ("messages_", "msg_"),
+    "support": ("support_",),
+    "tickets": ("support_",),
+    "simulator": ("combat_sim", "combat_field"),
+    "creator": ("creator_",),
+    "empire": ("empire_",),
+    "trader": ("trader_", "exchange_", "scrapyard_", "collector_", "fuel_"),
+    "login_rewards": ("login_reward",),
+    "pass": ("bp_",),
+    "skilltree": ("commander_", "skilltree_", "nodebuster_", "mine_"),
+    "evolution": ("pe_", "trait_", "spec_"),
+    "techtree": ("techtree_", "effect_"),
+    "banned": ("banned_",),
+    "options": ("options_", "mail_updates_", "overview_planet_", "planet_"),
+    "codex": ("codex_band", "codex_title", "codex_faq_title", "codex_locked"),
+    "chat": ("chat_",),
+    "search": ("search_",),
+    "profile": ("playercard_",),
+    "logistics": ("logistics_",),
+    "world_boss": ("wb_", "overview_companion", "titan_mission_"),
+    "fleet": ("fleet_",),
+}
+
+
+def _techtree(uid: int, conn: Any) -> Dict[str, Any]:
+    from .techtree import get_techtree_page_context
+
+    return {"techtree": {"sections": get_techtree_page_context(user_id=uid).get("sections") or []}}
+
+
+def _empire(uid: int, conn: Any) -> Dict[str, Any]:
+    from .empire_page import build_empire_context
+
+    return {"empire": build_empire_context(uid, conn=conn, sync_resources=False)}
+
+
+def _trader(uid: int, conn: Any) -> Dict[str, Any]:
+    from .collector_exchange import build_collector_exchange_payload, collector_schema_ready
+    from .exchange import exchange_schema_ready, get_exchange_status
+    from .planet_evolution.repository import get_context_planet
+    from .scrapyard import scrapyard_status
+
+    planet = get_context_planet(uid, conn=conn)
+    have = {key: int(planet[key] or 0) for key in ("metal", "crystal", "fuel_cells")}
+    return {
+        "exchange": get_exchange_status(player_id=uid, planet_id=int(planet["id"]), conn=conn, **have) if exchange_schema_ready(conn) else {},
+        "scrapyard": scrapyard_status(uid, int(planet["id"]), conn=conn),
+        "collector": build_collector_exchange_payload(uid, conn=conn) if collector_schema_ready(conn) else {"ready": False},
+    }
+
+
+def _login_rewards(uid: int, conn: Any) -> Dict[str, Any]:
+    from .login_rewards import serialize_for_client
+
+    return {"login": serialize_for_client(uid, conn=conn, include_calendar=True)}
+
+
+def _pass(uid: int, conn: Any) -> Dict[str, Any]:
+    from .battle_pass import serialize_for_client
+
+    return {"pass": serialize_for_client(uid, conn=conn, include_tracks=True)}
+
+
+def _skilltree(uid: int, conn: Any) -> Dict[str, Any]:
+    from .commander_classes import get_skilltree_page_context
+
+    return get_skilltree_page_context(uid, conn=conn)
+
+
+def _evolution(uid: int, conn: Any) -> Dict[str, Any]:
+    from .planet_evolution.repository import get_active_planet_id
+    from .planet_evolution.service import get_planet_state_payload
+
+    return {"evolution": get_planet_state_payload(get_active_planet_id(uid, conn=conn), player_id=uid, conn=conn, ssr_boot=True)}
+
+
+def _profile(uid: int) -> Dict[str, Any]:
+    from flask import request
+
+    from . import playercard as cards
+
+    card, _err = cards.build_public_card(request.args.get("player", uid, type=int), viewer_id=uid)
+    out: Dict[str, Any] = {"card": card or {}}
+    if card and card.get("is_self"):  # only what this player has unlocked may be offered for editing
+        out["unlocked"] = {
+            "theme": cards.list_unlocked_themes(uid),
+            "aura_key": cards.list_unlocked_auras(uid),
+            "title_flair": cards.list_unlocked_title_flairs(uid),
+            "name_style": cards.list_unlocked_name_styles(uid),
+        }
+    return out
+
+
+def _banned() -> Dict[str, Any]:
+    from .admin import get_public_ban_list
+
+    return {"banned": get_public_ban_list()}
+
+
+def _options(uid: int) -> Dict[str, Any]:
+    from .options import get_options_snapshot
+
+    return {"options": get_options_snapshot(uid)}
+
+
+def _codex(uid: int, conn: Any) -> Dict[str, Any]:
+    from .codex import codex_for_game_state
+
+    keep = ("codex_id", "title", "summary", "sections", "locked", "teaser", "unlock_label", "preview")
+    articles = codex_for_game_state(uid, conn=conn).get("articles") or {}
+    return {"articles": [{k: a.get(k) for k in keep} for a in articles.values()]}  # no text keys: locked ones stay secret
+
+
+def _papers(sections: Any) -> list:
+    return [{"title_key": s["title_key"], "body_key": s["body_key"]} for s in sections]
+
+
+def _rules(uid: int, conn: Any) -> Dict[str, Any]:
+    from .game_rules_panel import RULES_PANEL_FAQ, RULES_PANEL_SECTIONS
+
+    faq = [{"title_key": f["q_key"], "body_key": f["a_key"]} for f in RULES_PANEL_FAQ]
+    return {"docs": [{"tab_key": "rules_short", "sections": _papers(RULES_PANEL_SECTIONS)}, {"tab_key": "rules_panel_faq_title", "sections": faq}]}
+
+
+def _legal(uid: int, conn: Any) -> Dict[str, Any]:
+    from .legal_panel import LEGAL_DOCS
+
+    return {"docs": [{"tab_key": doc["tab_key"], "sections": _papers(doc["sections"])} for doc in LEGAL_DOCS]}
+
+
+V2_LOADERS: Dict[str, Callable[[int, Any], Dict[str, Any]]] = {
+    "empire": _empire,
+    "trader": _trader,
+    "login_rewards": _login_rewards,
+    "pass": _pass,
+    "skilltree": _skilltree,
+    "codex": _codex,
+    "rules": _rules,
+    "legal": _legal,
+    "imprint": _legal,
+    "evolution": _evolution,
+    "techtree": _techtree,
+}
+
+
+def with_texts(value: Any, text: Dict[str, str]) -> Any:
+    if isinstance(value, dict):
+        out = {str(k): with_texts(v, text) for k, v in value.items()}
+        for key, item in value.items():
+            if isinstance(item, str) and str(key).endswith("_key") and item in text:
+                out[str(key)[:-4] + "_text"] = text[item]
+        return out
+    if isinstance(value, (list, tuple, set)):
+        return [with_texts(item, text) for item in value]
+    return value
+
+
+def v2_page_texts(key: str) -> Dict[str, str]:
+    from .i18n import get_locale_dict
+
+    prefixes = V2_PAGE_TEXTS.get(key)
+    return {k: v for k, v in get_locale_dict().items() if k.startswith(prefixes)} if prefixes else {}
+
+
+def load_v2_page(key: str, user_id: int) -> Dict[str, Any] | None:
+    from flask import current_app
+
+    from .db import begin_write_transaction, db, rollback
+    from .i18n import get_locale_dict
+
+    out: Dict[str, Any] = {}
+    key = "support" if key == "tickets" else key
+    if key in V2_APIS:
+        adapter = current_app.url_map.bind("")
+        for path, name in V2_APIS[key].items():
+            endpoint, args = adapter.match(path, method="GET")
+            response = current_app.make_response(current_app.view_functions[endpoint](**args))
+            out[name] = response.get_json(silent=True) or {}
+        if key == "news":  # the entries are all in the timeline again
+            out["news"].pop("entries", None)
+    elif key == "banned":
+        out = _banned()  # opens its own connection
+    elif key == "profile":
+        out = _profile(int(user_id))
+    elif key == "options":
+        out = _options(int(user_id))  # repairs account flags on its own connection, as the classic page does
+    elif key in V2_LOADERS:
+        conn = db()
+        try:
+            begin_write_transaction(conn)  # some classic loaders create missing rows; a read must not keep them
+            out = V2_LOADERS[key](int(user_id), conn)
+        finally:
+            rollback(conn)
+            conn.close()
+    else:
+        return None
+    return with_texts(out, get_locale_dict())

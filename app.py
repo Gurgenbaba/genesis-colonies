@@ -2603,8 +2603,21 @@ def v2_world_view():
     return render_template(
         "v2_world.html",
         three_js_url=THREE_JS_URL,
-        v2_boot={"csrf": generate_csrf_token(), "text": build_v2_texts(), "pages": build_v2_pages()},
+        v2_boot={"csrf": generate_csrf_token(), "player_id": user_id, "text": build_v2_texts(), "pages": build_v2_pages()},
     )
+
+
+@app.route("/api/v2/page/<key>")
+@require_login_api
+def api_v2_page(key: str):
+    from game.v2_pages import load_v2_page, v2_page_texts
+    from game.v2_world import is_v2_world_enabled_for
+
+    user_id = int(session["user_id"])
+    data = load_v2_page(key, user_id) if is_v2_world_enabled_for(user_id) else None
+    if data is None:
+        abort(404)
+    return jsonify({"ok": True, "data": data, "text": v2_page_texts(key)})
 
 
 @app.route("/api/v2/research")

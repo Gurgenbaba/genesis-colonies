@@ -147,8 +147,59 @@ def test_every_window_answers_and_is_named(client, monkeypatch):
             assert response.status_code == 200 and response.headers.get("X-Frame-Options", "SAMEORIGIN") == "SAMEORIGIN", page["url"]
 
 
+def _hall_keys() -> set:
+    from game.v2_pages import V2_APIS, V2_LOADERS
+
+    return {*V2_APIS, *V2_LOADERS}
+
+
+def test_hall_data_needs_login_and_flag(client, monkeypatch):
+    assert client.get("/api/v2/page/ranking").status_code == 404
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    assert client.get("/api/v2/page/ranking").status_code == 200
+    assert client.get("/api/v2/page/nope").status_code == 404
+    with client.session_transaction() as sess:
+        sess.clear()
+    assert client.get("/api/v2/page/ranking").status_code in (302, 401)
+
+
+def test_every_hall_gets_its_data(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    for key in sorted(_hall_keys() | {"options", "banned", "profile", "tickets", "imprint"}):
+        response = client.get(f"/api/v2/page/{key}")
+        assert response.status_code == 200 and response.get_json()["ok"], key
+
+
+def test_every_page_is_a_hall_or_a_room():
+    """No page may silently fall back to the classic tables; the cockpit is the classic UI on purpose."""
+    from game.v2_world import V2_PAGES
+
+    decks = (V2 / "decks.js").read_text(encoding="utf-8")
+    native = re.search(r"const NATIVE = \{(.*?)\};", (V2 / "live.js").read_text(encoding="utf-8"), re.S).group(1)
+    halls = set(re.findall(r"\b([a-z_]+): \{ scene:", decks)) | set(re.findall(r"DEF\.([a-z_]+) = ", decks))
+    keys = {page[1] for page in V2_PAGES if not page[6].get("top")}
+    assert keys - halls - set(re.findall(r"(\w+): \(\) =>", native)) == {"cockpit"}
+
+
+def test_locked_codex_articles_stay_secret(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    articles = client.get("/api/v2/page/codex").get_json()["data"]["articles"]
+    locked = [a for a in articles if a.get("locked")]
+    assert len(articles) > 10 and not [a for a in locked if a.get("sections") or a.get("summary")]
+
+
+def test_only_the_own_profile_offers_unlocks(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    ok, err, info = models.create_user("v2_other", "secret123")
+    assert ok, err
+    assert "cyan" in client.get("/api/v2/page/profile").get_json()["data"]["unlocked"]["theme"]
+    assert "unlocked" not in client.get(f"/api/v2/page/profile?player={info['id']}").get_json()["data"]
+
+
 def test_every_text_the_client_uses_exists_in_all_locales():
-    used = set(re.findall(r"'(v2_[a-z0-9_]+[a-z0-9])'", (V2 / "live.js").read_text(encoding="utf-8")))
+    used = set()
+    for name in ("live.js", "decks.js", "pages.js"):
+        used |= set(re.findall(r"'(v2_[a-z0-9_]+[a-z0-9])'", (V2 / name).read_text(encoding="utf-8")))
     used |= set(re.findall(r"T\('(v2_[a-z0-9_]+)'\)", (ROOT / "templates" / "v2_world.html").read_text(encoding="utf-8")))
     assert len(used) > 20
     for path in sorted((ROOT / "locales").glob("*.json")):

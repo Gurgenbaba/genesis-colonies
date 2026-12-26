@@ -19,7 +19,7 @@ function dress(f) {
 }
 function open(key, url) {
   const p = at(key) || { key, name: '', url }; if (p.top) { location.href = p.url; return; } if (p.blank) { window.open(p.url, '_blank', 'noopener'); return; }
-  menu(false); now = { ...p }; box.innerHTML = `<header><h2></h2><button class="x" data-page-close aria-label="×">×</button></header><iframe title=""></iframe>`; box.querySelector('h2').textContent = p.name; const f = box.querySelector('iframe'); f.title = p.name; f.addEventListener('load', () => dress(f)); f.src = url || p.url; box.hidden = false; document.body.classList.add('paged'); World.pause(true); box.querySelector('.x').focus({ preventScroll: true });
+  menu(false); if (now) close(); now = { ...p }; box.innerHTML = `<header><h2></h2><button class="x" data-page-close aria-label="×">×</button></header><iframe title=""></iframe>`; box.querySelector('h2').textContent = p.name; const f = box.querySelector('iframe'); f.title = p.name; f.addEventListener('load', () => dress(f)); f.src = url || p.url; box.hidden = false; document.body.classList.add('paged'); World.pause(true); box.querySelector('.x').focus({ preventScroll: true });
 }
 function close() { if (!now) return; now = null; box.hidden = true; box.innerHTML = ''; document.body.classList.remove('paged'); World.pause(false); cfg.closed(); }
 function menu(v = document.getElementById('menu').hidden) {
