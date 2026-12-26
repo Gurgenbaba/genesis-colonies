@@ -1,0 +1,111 @@
+"""GC-V2-WORLD-001 - the 3D world page: flag isolation, page data, client/server key contract."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+import os
+from pathlib import Path
+
+import pytest
+
+import game.db as dbmod
+import game.models as models
+
+ROOT = Path(__file__).resolve().parent.parent
+V2 = ROOT / "static" / "v2"
+
+
+@pytest.fixture(scope="module")
+def template_db(tmp_path_factory):
+    path = tmp_path_factory.mktemp("gc_v2_template") / "template.db"
+    env = {**os.environ, "GC_DB_PATH": str(path), "GC_SKIP_MIGRATION_CHECK": "1"}
+    result = subprocess.run([sys.executable, str(ROOT / "migrate.py")], cwd=str(ROOT), capture_output=True, text=True, env=env)
+    assert result.returncode == 0, result.stderr or result.stdout
+    return path
+
+
+@pytest.fixture()
+def client(template_db, tmp_path, monkeypatch):
+    db_file = tmp_path / "v2.db"
+    shutil.copy(template_db, db_file)
+    monkeypatch.setenv("GC_SKIP_MIGRATION_CHECK", "1")
+    monkeypatch.setenv("GC_DB_PATH", str(db_file))
+    monkeypatch.setattr(dbmod, "DB_PATH", db_file)
+    monkeypatch.setattr(models, "DB_PATH", db_file)
+    monkeypatch.delenv("GC_V2_WORLD", raising=False)
+    monkeypatch.delenv("GC_V2_WORLD_USER_IDS", raising=False)
+    models.init_db()
+    ok, err, info = models.create_user("v2_user", "secret123")
+    assert ok, err
+    from app import app as flask_app
+
+    c = flask_app.test_client()
+    with c.session_transaction() as sess:
+        sess["user_id"] = int(info["id"])
+        sess["username"] = "v2_user"
+    c.uid = int(info["id"])
+    return c
+
+
+def test_flag_is_off_by_default(client):
+    assert client.get("/v2").status_code == 404
+    assert client.get("/api/v2/research").status_code == 404
+
+
+def test_test_mode_is_an_allow_list(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "test")
+    assert client.get("/v2").status_code == 404
+    monkeypatch.setenv("GC_V2_WORLD_USER_IDS", f"999999; {client.uid}")
+    assert client.get("/v2").status_code == 200
+
+
+def test_page_carries_texts_and_token(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    html = client.get("/v2").get_data(as_text=True)
+    boot = json.loads(re.search(r'<script id="gc-v2" type="application/json">(.*?)</script>', html, re.S).group(1))
+    assert boot["csrf"]
+    from game.research import RESEARCH_TECHS
+
+    for key in ("building_metal_mine", "fleet_ship_falcon_interceptor", "defense_flak_array", "troop_militia", "v2_upgrade", *RESEARCH_TECHS):
+        assert boot["text"].get(key), key
+
+
+def test_page_has_exactly_one_state_poller(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    html = client.get("/v2").get_data(as_text=True)
+    assert "main.js" not in html and html.count("v2/live.js") == 1
+    others = [p for p in (ROOT / "templates").rglob("*.html") if p.name != "v2_world.html"]
+    assert not [p.name for p in others if "v2/live.js" in p.read_text(encoding="utf-8")]
+
+
+def test_research_endpoint_is_read_only(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    body = client.get("/api/v2/research").get_json()
+    from game.research import RESEARCH_TECHS
+
+    assert body["ok"] and {t["key"] for t in body["techs"]} == set(RESEARCH_TECHS)
+    assert body["jobs"] == []
+
+
+def test_every_building_and_ship_has_a_model():
+    from game.buildings import BASE_COST
+    from game.fleet_defs import SHIPS
+
+    src = (V2 / "models.js").read_text(encoding="utf-8")
+    for key in BASE_COST:
+        assert re.search(rf"\b{key}\b", src), f"no 3D model for building {key}"
+    missing = {key for key in SHIPS if not re.search(rf"\b{key}\b", src)}
+    assert not missing, missing
+
+
+def test_every_text_the_client_uses_exists_in_all_locales():
+    used = set(re.findall(r"'(v2_[a-z0-9_]+[a-z0-9])'", (V2 / "live.js").read_text(encoding="utf-8")))
+    used |= set(re.findall(r"T\('(v2_[a-z0-9_]+)'\)", (ROOT / "templates" / "v2_world.html").read_text(encoding="utf-8")))
+    assert len(used) > 20
+    for path in sorted((ROOT / "locales").glob("*.json")):
+        texts = json.loads(path.read_text(encoding="utf-8"))
+        assert not {key for key in used if not texts.get(key)}, path.name

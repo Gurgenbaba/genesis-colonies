@@ -2591,6 +2591,33 @@ def research_view():
     )
 
 
+@app.route("/v2")
+@require_login
+def v2_world_view():
+    """GC-V2-WORLD-001: 3D world on the live game APIs. Flag off -> 404."""
+    from game.v2_world import THREE_JS_URL, build_v2_texts, is_v2_world_enabled_for
+
+    user_id = int(session["user_id"])
+    if not is_v2_world_enabled_for(user_id):
+        abort(404)
+    return render_template(
+        "v2_world.html",
+        three_js_url=THREE_JS_URL,
+        v2_boot={"csrf": generate_csrf_token(), "text": build_v2_texts()},
+    )
+
+
+@app.route("/api/v2/research")
+@require_login_api
+def api_v2_research():
+    from game.v2_world import build_v2_research, is_v2_world_enabled_for
+
+    user_id = int(session["user_id"])
+    if not is_v2_world_enabled_for(user_id):
+        abort(404)
+    return jsonify({"ok": True, **build_v2_research(user_id)})
+
+
 @app.route("/research_start/<tech_key>")
 @require_login
 def research_start(tech_key):
