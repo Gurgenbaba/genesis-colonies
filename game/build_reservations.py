@@ -241,6 +241,10 @@ def arm_reservation(
     try:
         begin_write_transaction(conn)
         existing = get_armed_reservation(conn, pid)
+        if existing and rid and str(existing.get("request_id") or "") == rid:
+            # The same click again: its twin committed while this one was still validating.
+            rollback(conn)
+            return True, "ok", {"reservation": public_view(existing), "idempotent": True}
         if existing and not replace:
             rollback(conn)
             return False, "reservation_exists", {"reservation": public_view(existing)}
