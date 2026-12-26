@@ -619,6 +619,7 @@ def sync_derived_state_after_queue_finish(
     planet_ids=None,
     player_ids=None,
     conn=None,
+    skip_locked: bool = False,
 ) -> int:
     """
     Persist authoritative derived state (energy, production tick, caps) after queue finish.
@@ -626,7 +627,11 @@ def sync_derived_state_after_queue_finish(
 
     Recursion-safe: only calls update_planet_resources(..., skip_queue_finish=True).
     Never invokes finish_due_work_once (queue work already finished by the caller).
+
+    skip_locked: do not wait for planets another transaction holds (GC-PG-DEADLOCK-190). Production
+    accrues from last_update, so the next refresh of a skipped planet settles the same amount.
     """
+    from .db import try_lock_planet_for_update
     from .models import db as _db, get_homeworld
 
     own_conn = False
@@ -646,6 +651,8 @@ def sync_derived_state_after_queue_finish(
         for raw_pid in planet_ids or []:
             planet_id = int(raw_pid)
             if planet_id in synced:
+                continue
+            if skip_locked and not try_lock_planet_for_update(conn, planet_id):
                 continue
             cur = conn.cursor()
             cur.execute("SELECT * FROM planets WHERE id = ? LIMIT 1;", (planet_id,))
@@ -667,6 +674,8 @@ def sync_derived_state_after_queue_finish(
             for planet in planets:
                 planet_id = int(planet["id"])
                 if planet_id in synced:
+                    continue
+                if skip_locked and not try_lock_planet_for_update(conn, planet_id):
                     continue
                 update_planet_resources(dict(planet), conn=conn, skip_queue_finish=True)
                 synced.add(planet_id)

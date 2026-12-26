@@ -1,0 +1,66 @@
+name: PostgreSQL Queue Deadlock (GC-PG-DEADLOCK-190)
+
+# Worker, poll and player actions finish jobs of one player in parallel on a real PostgreSQL.
+# The old lock order produced dozens of deadlocks here; the contract is zero, each job delivered once.
+
+on:
+  pull_request:
+    paths:
+      - "game/**"
+      - "migrations/**"
+      - "tests/test_gc_pg_190_queue_finish_deadlock.py"
+      - "tests/pg_fixtures.py"
+      - ".github/workflows/pg-queue-deadlock.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pg-queue-deadlock-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pg-queue-deadlock:
+    name: pg-queue-deadlock
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: genesis
+          POSTGRES_PASSWORD: genesis
+          POSTGRES_DB: genesis_deadlock
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U genesis -d genesis_deadlock"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      APP_ENV: development
+      FLASK_ENV: development
+      FLASK_DEBUG: "0"
+      SECRET_KEY: ci-deadlock-secret-key-not-for-production
+      GC_SKIP_MIGRATION_CHECK: "1"
+      GC_EMBEDDED_CRON: "0"
+      GC_DB_BACKEND: postgres
+      DATABASE_URL: postgresql://genesis:genesis@127.0.0.1:5432/genesis_deadlock
+      GC_TEST_POSTGRES_URL: postgresql://genesis:genesis@127.0.0.1:5432/genesis_deadlock
+      GC_DEADLOCK_TEST_BACKEND: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-prod.txt pytest
+      - name: Apply full PostgreSQL schema
+        run: python migrate.py
+      - name: Parallel queue finish - no deadlock, no lost or doubled delivery
+        run: python -m pytest -q --tb=short tests/test_gc_pg_190_queue_finish_deadlock.py

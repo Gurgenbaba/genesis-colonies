@@ -339,8 +339,9 @@ def ascend_research_lab(
             return False, vac_reason, {}
 
         begin_write_transaction(conn)
-        lock_player_for_update(conn, uid)
+        # Lock order (GC-PG-DEADLOCK-190): planet, then player.
         lock_planet_for_update(conn, planet_id)
+        lock_player_for_update(conn, uid)
         if not schema_ready(conn):
             rollback(conn)
             return False, "schema_missing", {}

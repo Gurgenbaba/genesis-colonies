@@ -681,6 +681,19 @@ def _finish_due_shipyard_jobs_impl(
     if not rows:
         return 0
 
+    from .db import get_db_backend, try_claim_player_queue_finish, try_lock_planet_for_update
+    from .queue_engine import _run_optional_side_effect
+
+    if get_db_backend() == "postgres":
+        # GC-PG-DEADLOCK-190: only the planet owner delivers, from rows read under that lock.
+        if not try_lock_planet_for_update(conn, int(planet_id)):
+            return 0
+        if not try_claim_player_queue_finish(conn, int(player_id)):
+            return 0
+        rows = list_shipyard_queue_rows(planet_id, conn=conn)
+        if not rows:
+            return 0
+
     sy_level = get_shipyard_level(player_id, planet_id, conn=conn)
     completed_jobs = 0
     cur = conn.cursor()
@@ -690,7 +703,8 @@ def _finish_due_shipyard_jobs_impl(
         remaining_amt = max(0, int(head.get("amount") or 0))
         if remaining_amt <= 0:
             cur.execute("DELETE FROM shipyard_queue WHERE id = ?;", (int(head["id"]),))
-            try:
+
+            def _activity_xp_side_effect(head=head) -> None:
                 from .activity_xp import SOURCE_SHIPYARD_FINISH, grant_queue_job_activity_xp
 
                 grant_queue_job_activity_xp(
@@ -701,14 +715,10 @@ def _finish_due_shipyard_jobs_impl(
                     conn=conn,
                     now=ts,
                 )
-            except Exception:
-                import logging
 
-                logging.getLogger(__name__).exception(
-                    "activity_xp shipyard grant failed player=%s job=%s",
-                    player_id,
-                    head["id"],
-                )
+            _run_optional_side_effect(
+                conn, f"activity_xp:{planet_id}:{head['id']}", _activity_xp_side_effect
+            )
             completed_jobs += 1
             rows = list_shipyard_queue_rows(planet_id, conn=conn)
             continue
@@ -723,19 +733,17 @@ def _finish_due_shipyard_jobs_impl(
         sk = canonical_ship_key(str(head["ship_key"]))
         if is_known_ship_key(sk):
             add_planet_ships(int(planet_id), int(player_id), {sk: to_deliver}, conn=conn)
-            try:
+
+            def _stellar_forge_side_effect(head=head) -> None:
                 from .stellar_forge import record_hull_mass_delivery
 
                 record_hull_mass_delivery(int(planet_id), sk, to_deliver, conn=conn, now=ts)
-            except Exception:
-                import logging
 
-                logging.getLogger(__name__).exception(
-                    "stellar_forge hull mass record failed player=%s planet=%s",
-                    player_id,
-                    planet_id,
-                )
-            try:
+            _run_optional_side_effect(
+                conn, f"stellar_forge:{planet_id}:{head['id']}", _stellar_forge_side_effect
+            )
+
+            def _imperial_directives_side_effect(head=head) -> None:
                 from .directives.progress import emit_ship_built_events
 
                 delivered_before = remaining_amt
@@ -748,18 +756,16 @@ def _finish_due_shipyard_jobs_impl(
                     conn=conn,
                     now=ts,
                 )
-            except Exception:
-                import logging
 
-                logging.getLogger(__name__).exception(
-                    "imperial_directives shipyard progress failed player=%s",
-                    player_id,
-                )
+            _run_optional_side_effect(
+                conn, f"imperial_directives:{planet_id}:{head['id']}", _imperial_directives_side_effect
+            )
 
         remaining = max(0, int(head["amount"] or 0) - to_deliver)
         if remaining <= 0:
             cur.execute("DELETE FROM shipyard_queue WHERE id = ?;", (int(head["id"]),))
-            try:
+
+            def _activity_xp_side_effect(head=head) -> None:
                 from .activity_xp import SOURCE_SHIPYARD_FINISH, grant_queue_job_activity_xp
 
                 grant_queue_job_activity_xp(
@@ -770,14 +776,10 @@ def _finish_due_shipyard_jobs_impl(
                     conn=conn,
                     now=ts,
                 )
-            except Exception:
-                import logging
 
-                logging.getLogger(__name__).exception(
-                    "activity_xp shipyard grant failed player=%s job=%s",
-                    player_id,
-                    head["id"],
-                )
+            _run_optional_side_effect(
+                conn, f"activity_xp:{planet_id}:{head['id']}", _activity_xp_side_effect
+            )
             completed_jobs += 1
             rows = list_shipyard_queue_rows(planet_id, conn=conn)
             continue
