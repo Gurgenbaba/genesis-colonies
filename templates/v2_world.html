@@ -14,7 +14,7 @@
 <div id="labels"></div>
 <div id="load"><b>Genesis Colonies</b><span>{{ T('v2_loading') }}</span></div>
 <header class="hud" id="top"><h1 id="place"></h1><div id="res"></div></header>
-<a class="hud" id="classic" href="{{ url_for('overview') }}">{{ T('v2_classic') }}</a>
+<a class="hud" id="classic" href="{{ url_for('overview', classic=1) }}">{{ T('v2_classic') }}</a>
 <nav class="hud" id="worlds" aria-label="{{ T('v2_planets') }}"></nav>
 <nav class="hud" id="nav">
   <button data-v="system"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2"><circle cx="14" cy="14" r="3.5" fill="currentColor"/><ellipse cx="14" cy="14" rx="12" ry="6"/><circle cx="25" cy="12" r="2" fill="currentColor"/></svg>{{ T('v2_system') }}</button>

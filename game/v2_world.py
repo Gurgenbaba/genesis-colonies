@@ -102,15 +102,27 @@ def home_endpoint(player_id: int | None) -> str:
     return "v2_world_view" if player_id and is_v2_world_enabled_for(player_id) else "overview"
 
 
+def wants_classic_overview(player_id: int) -> bool:
+    """False sends the request on to the 3D world. ``?classic=1`` is remembered until /v2 is opened again."""
+    from flask import request, session
+
+    if not is_v2_world_enabled_for(player_id):
+        return True
+    if request.args.get("classic"):
+        session["v2_classic"] = True
+    in_page = request.headers.get("X-PJAX") or request.headers.get("Sec-Fetch-Dest") in ("iframe", "empty")
+    return bool(in_page or session.get("v2_classic"))
+
+
 def build_v2_texts() -> Dict[str, str]:
     """Only the strings the page needs, in the player's language."""
-    from .i18n import get_locale_dict
+    from .i18n import current_locale, get_locale_dict
     from .research import RESEARCH_TECHS
 
     exact = set(_TEXT_KEYS) | set(RESEARCH_TECHS)
     return {
         key: text
-        for key, text in get_locale_dict().items()
+        for key, text in get_locale_dict(current_locale()).items()
         if key in exact or (key.startswith(_TEXT_PREFIXES) and not key.endswith("_desc"))
     }
 
@@ -124,9 +136,9 @@ def build_v2_pages() -> Dict[str, Any]:
     """The classic pages as windows of the 3D world, labelled in the player's language."""
     from flask import url_for
 
-    from .i18n import get_locale_dict
+    from .i18n import current_locale, get_locale_dict
 
-    text = get_locale_dict()
+    text = get_locale_dict(current_locale())
     return {
         "groups": [{"key": key, "name": text.get("nav_section_" + key) or key} for key in V2_GROUPS],
         "list": [

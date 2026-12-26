@@ -57,7 +57,7 @@ function jobs() {
 const shipKeys = m => (Array.isArray(m.ships_breakdown) ? m.ships_breakdown.map(s => s.ship_key || s.key) : Object.keys(m.ships_breakdown || {})).filter(k => CRAFT[k]);
 
 // ---------- Anzeige ----------
-let tagKey = '';
+let tagKey = '', navW = 0;
 function tags() {
   const box = $('#labels'), key = G.view + G.gs.active_planet_id + G.at; if (key !== tagKey) { World.unlabel(() => true); box.innerHTML = ''; tagKey = key; }
   const put = (id, a, k, cls, html, name) => { let e = document.getElementById('t-' + id); if (!e) { e = document.createElement('button'); e.id = 't-' + id; e.dataset[a] = k; box.append(e); World.label(id, { el: e, view: G.view, t: a, k }); } if (e.className !== cls) e.className = cls; if (e.dataset.h !== html) { e.innerHTML = html; e.dataset.h = html; } e.setAttribute('aria-label', name); };
@@ -75,7 +75,7 @@ function sysList() {
 function draw() {
   if (G.view === 'hall') { drawJobs(jobs()); tick(); return; }
   const p = home(), [g, s] = G.at || coords(p); $('#place').textContent = G.view === 'system' ? `${t('v2_system')} ${g}:${s}` : `${p.name || ''} ${p.coordinates_formatted || ''}`; $('#hop').hidden = G.view !== 'system'; if (document.activeElement !== $('#coord')) $('#coord').value = `${g}:${s}`;
-  const W = G.planets.map(q => `<button data-w="${q.planet_id}" class="${q.planet_id === p.planet_id ? 'on' : ''}" title="${esc(q.name)}" aria-label="${esc(q.name)}"><img src="${World.thumb('p', landOf(q))}" alt=""></button>`).join(''); if ($('#worlds').dataset.h !== W) { $('#worlds').innerHTML = W; $('#worlds').dataset.h = W; }
+  const W = G.planets.map(q => `<button data-w="${q.planet_id}" class="${q.planet_id === p.planet_id ? 'on' : ''}" title="${esc(q.name)}" aria-label="${esc(q.name)}"><img src="${World.thumb('p', landOf(q))}" alt=""></button>`).join(''); if ($('#worlds').dataset.h !== W) { $('#worlds').innerHTML = W; $('#worlds').dataset.h = W; $('#worlds .on')?.scrollIntoView({ block: 'nearest' }); } const nw = $('#nav').offsetWidth; if (nw && nw !== navW) document.documentElement.style.setProperty('--nav', (navW = nw) + 'px');
   VIEWS.forEach(v => $(`#nav [data-v=${v}]`).classList.toggle('on', v === G.view)); document.body.dataset.v = G.view;
   const J = jobs(), here = G.at ? `${G.at[0]}:${G.at[1]}:` : '-', at = c => { c = String(c).replace(/[^\d:]/g, ''); return !c.startsWith(here) ? 'gate' : c.slice(here.length) === '16' ? 'rift' : 'p' + c.slice(here.length); };
   World.sync({ view: G.view, land: landOf(p), lv: Object.fromEntries(Object.keys(PLACE).map(k => [k, level(k)])), busy: J.filter(j => j.kind === 'build' && j.active).map(j => j.key), titan: besieged(), n: G.ships, fleet: [], system: sysList(), sysKey: here + (G.sys?.slots || []).map(s => (s.planet_id || 0) + (s.has_asteroid ? 'a' : '') + (s.has_debris ? 'd' : '') + (s.has_pirate_base ? 'b' : '') + (s.has_world_boss ? 't' + s.world_boss.boss_key + Mesh.has(s.world_boss.boss_key) : '')).join(), sel: pop?.id || null, eaterDead: false,
@@ -258,7 +258,7 @@ addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (Pages.on)
 
 // ---------- Start ----------
 async function start() {
-  const gl = document.createElement('canvas'), stop = m => { $('#load').innerHTML = `<b>Genesis Colonies</b><span>${esc(m)}</span><a href="/overview">${esc(t('v2_classic'))}</a>`; };
+  const gl = document.createElement('canvas'), stop = m => { $('#load').innerHTML = `<b>Genesis Colonies</b><span>${esc(m)}</span><a href="/overview?classic=1">${esc(t('v2_classic'))}</a>`; };
   if (!window.THREE || !(gl.getContext('webgl2') || gl.getContext('webgl'))) return stop(t('v2_no_3d')); const ok = await Promise.all([full(), planets(), ...Object.values(window.GC_V2_MESHES || {}).map(Mesh.load)]); if (!ok[0] || !G.planets.length) return stop(t('v2_failed'));
   World.init($('#world'), { drop: Decks.drop, pick(p) { if (G.view === 'hall') return Decks.pick(p?.t === 'h' ? p.k : null); if (!p) return closePop(); if (p.t === 'p') openPop(p.k); else if (p.t === 'b') openRoom(p.k); else if (p.t === 'ship') openRoom('orbital_shipyard', p.k); else if (p.t === 'titan') Decks.open('world_boss'); }, hover(p) { $$('#labels .hov').forEach(e => e.classList.remove('hov')); if (p) $(`#labels [data-${p.t}="${p.k}"]`)?.classList.add('hov'); }, edge(d) { if (G.view === 'hall') return; const v = VIEWS[VIEWS.indexOf(G.view) + d]; if (v) go(v); }, move: () => { if (pop) closePop(); } });
   Pages.init({ ...BOOT.pages, esc, unread: () => Number(G.gs.unread_messages_count) || 0, async closed() { G.yard = {}; G.ships = {}; const was = G.gs.active_planet_id; await Promise.all([planets(), fleetState()]); if (G.at) await loadSys(...G.at); G.busy = false; await refresh(true); if (Decks.on) Decks.reload(); if (G.gs.active_planet_id !== was && G.view !== 'hall') { G.sys = null; G.at = null; if (G.view === 'system') G.view = 'colony'; draw(); } } });

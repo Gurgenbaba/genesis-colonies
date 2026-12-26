@@ -9370,6 +9370,7 @@
   "reserve_err_not_armed": "This reservation is no longer waiting.",
   "v2_loading": "Building the world",
   "v2_classic": "Classic view",
+  "v2_to_world": "3D world",
   "v2_planets": "Your planets",
   "v2_system": "System",
   "v2_orbit": "Orbit",
