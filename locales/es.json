@@ -9405,5 +9405,22 @@
   "v2_fx_energy": "Energía",
   "v2_fx_bonus": "Bono",
   "v2_fx_level": "Nivel",
-  "v2_fx_capacity": "Capacidad"
+  "v2_fx_capacity": "Capacidad",
+  "v2_menu": "Comando",
+  "v2_cockpit": "Cabina clásica",
+  "v2_debris": "Campo de escombros",
+  "v2_colony_name": "Nombre de la nueva colonia",
+  "v2_speed": "Velocidad",
+  "v2_more": "Todos los detalles",
+  "v2_cargo": "Carga",
+  "v2_returning": "Regreso",
+  "v2_recall": "Hacer volver",
+  "v2_cancel": "Cancelar",
+  "v2_cancel_sure": "¿Cancelar de verdad?",
+  "v2_cancelled": "Orden cancelada",
+  "v2_waiting": "En espera",
+  "v2_waves": "Oleadas de ataque",
+  "v2_damage": "Tu daño",
+  "v2_auto_on": "Activar automático",
+  "v2_auto_off": "Desactivar automático"
 }

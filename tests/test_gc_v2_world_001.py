@@ -102,6 +102,51 @@ def test_every_building_and_ship_has_a_model():
     assert not missing, missing
 
 
+def _pack(name):
+    import gzip
+
+    return gzip.decompress((V2 / "meshes" / f"{name}.bin").read_bytes())
+
+
+def test_mesh_packs_hold_every_ship_and_building():
+    from game.buildings import BASE_COST
+    from game.fleet_defs import SHIPS
+
+    ships, city = _pack("ships"), _pack("city")
+    assert not {k for k in SHIPS if f'"{k}"'.encode() not in ships}
+    assert not {k for k in BASE_COST if f'"{k}"'.encode() not in city}
+
+
+def test_mesh_packs_stay_light():
+    assert sum(p.stat().st_size for p in (V2 / "meshes").glob("*.bin")) < 2_500_000
+
+
+def test_every_classic_page_is_reachable_from_the_world():
+    """The classic menus are the yardstick: whatever they link must have a window in the 3D world."""
+    from game.v2_world import V2_PAGES
+
+    files = ["sidebar", "sidebar_right", "sidebar_system_mobile", "sidebar_utility_mobile", "bottom_utility_bar", "header_icon_rail"]
+    src = "".join((ROOT / "templates" / "partials" / f"{name}.html").read_text(encoding="utf-8") for name in files)
+    linked = set(re.findall(r"url_for\(\s*'([a-z_]+)'", src)) - {"static", "admin_panel"}
+    windows = set(re.findall(r'data-special-open-window="([a-z-]+)"', src)) - {"chat"}
+    assert len(linked) > 20 and not linked - {page[2] for page in V2_PAGES}
+    assert not windows - {page[6].get("window") for page in V2_PAGES}
+
+
+def test_every_window_answers_and_is_named(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    from game.buildings import BASE_COST
+
+    html = client.get("/v2").get_data(as_text=True)
+    pages = json.loads(re.search(r'<script id="gc-v2" type="application/json">(.*?)</script>', html, re.S).group(1))["pages"]
+    assert len({p["key"] for p in pages["list"]}) == len(pages["list"])
+    for page in pages["list"]:
+        assert page["name"] and page["name"] != page["key"] and page["home"] in BASE_COST, page
+        if not page.get("top"):
+            response = client.get(page["url"], follow_redirects=True)
+            assert response.status_code == 200 and response.headers.get("X-Frame-Options", "SAMEORIGIN") == "SAMEORIGIN", page["url"]
+
+
 def test_every_text_the_client_uses_exists_in_all_locales():
     used = set(re.findall(r"'(v2_[a-z0-9_]+[a-z0-9])'", (V2 / "live.js").read_text(encoding="utf-8")))
     used |= set(re.findall(r"T\('(v2_[a-z0-9_]+)'\)", (ROOT / "templates" / "v2_world.html").read_text(encoding="utf-8")))

@@ -9405,5 +9405,22 @@
   "v2_fx_energy": "Energie",
   "v2_fx_bonus": "Bonus",
   "v2_fx_level": "Stufe",
-  "v2_fx_capacity": "Kapazität"
+  "v2_fx_capacity": "Kapazität",
+  "v2_menu": "Kommando",
+  "v2_cockpit": "Klassisches Cockpit",
+  "v2_debris": "Trümmerfeld",
+  "v2_colony_name": "Name der neuen Kolonie",
+  "v2_speed": "Tempo",
+  "v2_more": "Alle Details",
+  "v2_cargo": "Fracht",
+  "v2_returning": "Rückflug",
+  "v2_recall": "Zurückrufen",
+  "v2_cancel": "Abbrechen",
+  "v2_cancel_sure": "Wirklich abbrechen?",
+  "v2_cancelled": "Auftrag abgebrochen",
+  "v2_waiting": "Wartet",
+  "v2_waves": "Angriffswellen",
+  "v2_damage": "Dein Schaden",
+  "v2_auto_on": "Automatik an",
+  "v2_auto_off": "Automatik aus"
 }

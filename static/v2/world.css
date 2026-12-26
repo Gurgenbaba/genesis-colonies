@@ -132,3 +132,36 @@ img{display:block}
 #load a{color:var(--cy)}
 @media(max-width:820px){#classic{top:auto;bottom:4px;left:0;right:0;text-align:center;padding:2px;font-size:13px}#hop{right:50%;transform:translateX(50%);bottom:104px}#worlds{top:100px}#jobs{top:100px}}
 @media(max-width:820px){#res div{font-size:12px;overflow:hidden}#res span{white-space:nowrap}#res img{width:19px;height:19px}}
+
+/* Kommando-Menue und klassische Seiten als Fenster */
+#nav button{position:relative}#nav button b{position:absolute;right:8px;top:4px;background:var(--bad);color:#fff;font:700 12px/18px "JetBrains Mono",monospace;padding:0 5px}
+#menu{position:fixed;inset:0;z-index:40;overflow:auto;background:rgba(3,8,18,.9);backdrop-filter:blur(14px);padding:64px max(18px,calc(50vw - 620px)) 40px}
+#menu>.x,#page .x{position:fixed;right:14px;top:10px;width:48px;height:48px;font-size:30px}
+#menu section{margin-bottom:26px}#menu h2{font-size:15px;color:var(--gold);margin-bottom:10px}
+#menu section>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+#menu section button{position:relative;background:#0a1628;border:1px solid var(--line);text-align:left;transition:transform .15s,border-color .15s}
+#menu section img{width:100%;height:84px;object-fit:cover}#menu section span{display:block;padding:8px 10px;font-size:14px;font-weight:600}
+#menu section b{position:absolute;right:6px;top:6px;background:var(--bad);padding:2px 7px;font:700 13px "JetBrains Mono",monospace}
+#menu section button:hover{border-color:var(--gold);transform:translateY(-3px)}
+#page{position:fixed;inset:0;z-index:50;display:grid;grid-template-rows:52px 1fr;background:#050b16}
+#page header{display:flex;align-items:center;padding:0 70px 0 18px;border-bottom:1px solid var(--line)}#page h2{font-size:17px}#page .x{top:2px}
+#page iframe{width:100%;height:100%;border:0;opacity:0;transition:opacity .25s}#page iframe.on{opacity:1}
+.links{display:flex;flex-wrap:wrap;gap:6px}.links button{flex:1 1 auto;padding:10px 12px;font-size:14px;font-weight:600;background:#ffffff14;border:1px solid var(--line)}.links button:hover{border-color:var(--gold);color:var(--gold)}
+.stop{justify-self:start;font-size:14px;color:var(--dim);padding:4px 0;text-decoration:underline}.stop.sure{color:var(--bad);font-weight:700}
+/* Missionen */
+#pop{max-height:calc(100vh - 170px);overflow:auto}
+.mis{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}.mis button{flex:1 1 auto;padding:9px 10px;font-size:14px;font-weight:600;background:#ffffff12;border-bottom:2px solid transparent}.mis .on{border-color:var(--gold);color:var(--gold);background:#2a2008}
+.fleet label button{display:block;width:100%;font-size:12px;color:var(--dim)}
+.load{display:grid;gap:5px;margin-top:8px}.load label{display:flex;align-items:center;gap:8px;background:#ffffff0d}.load img{width:34px;height:34px;object-fit:contain}.load input,.line{flex:1;min-width:0;background:none;border:0;color:var(--ink);font:700 15px "JetBrains Mono",monospace;height:38px}.load button{padding:0 12px;height:38px;font-size:13px;color:var(--cy)}
+.line{width:100%;background:#0008;border-bottom:2px solid #35566a;padding:0 10px;margin-top:8px}
+.pick{display:flex;gap:8px;margin:8px 0}.pick label{flex:1;font-size:13px;color:var(--dim)}.pick select{display:block;width:100%;height:38px;background:#0a1628;border:1px solid #35566a;color:var(--ink);font:700 14px "JetBrains Mono",monospace;padding:0 8px;border-radius:0}
+#pop .acts,#pop .prog{margin-top:8px}
+/* Titan */
+#boss[hidden]{display:none}#boss{position:fixed;inset:0;z-index:25;pointer-events:none}#boss>*{pointer-events:auto}
+#boss .back{position:absolute;left:14px;top:14px;width:48px;height:48px;font-size:28px;background:var(--panel);border:1px solid var(--line)}
+.war{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:min(680px,calc(100vw - 20px));background:rgba(4,10,22,.92);border:1px solid var(--line);padding:12px}.war .fleet{grid-template-columns:repeat(auto-fit,minmax(76px,96px));justify-content:center}.war .pre{text-align:center;margin:8px 0}
+.hp p{margin:6px 0;font:700 14px "JetBrains Mono",monospace;text-shadow:0 1px 4px #000}.go:disabled{background:#4a4430;color:#b7ab88;cursor:default}
+.dmg{z-index:30}
+@media(max-width:820px){#menu{padding:56px 12px 30px}#menu section>div{grid-template-columns:repeat(3,1fr);gap:6px}#menu section img{height:58px}#menu section span{padding:6px;font-size:13px}#nav button{padding:8px 11px 7px}#pop{max-height:62vh}.war .acts .go{padding:10px}.hp{top:70px}}
+.in #place{opacity:0}
+@media(max-width:820px){#boss .back{top:52px;left:8px}}

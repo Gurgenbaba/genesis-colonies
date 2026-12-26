@@ -11,8 +11,69 @@ from typing import Any, Dict
 
 THREE_JS_URL = "https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"
 
-_TEXT_PREFIXES = ("building_", "fleet_ship_", "fleet_mission_", "fleet_err_", "defense_", "troop_", "v2_")
-_TEXT_KEYS = ("metal", "crystal", "fuel_cells")
+_TEXT_PREFIXES = (
+    "building_", "fleet_ship_", "fleet_mission_", "fleet_err", "fleet_recall", "mission_blocked_",
+    "defense_", "troop_", "wb_attack", "wb_boss_", "wb_catch", "wb_claim", "asteroid_type_", "v2_",
+)
+_TEXT_KEYS = ("metal", "crystal", "fuel_cells", "galaxy_pirate_base_field", "fleet_expedition_hours_label")
+
+# Every classic page and where it lives in the 3D world. The page itself stays the classic one (same
+# functions, same rules); static/v2/pages.js shows it as a window. Columns: group, key, endpoint, label
+# text key, building it belongs to, url arguments, options ("window" = shell window, "shell" = with the
+# classic header, "top" = leaves the 3D page, "blank" = new tab).
+V2_GROUPS = ("command", "infrastructure", "military", "economy", "community", "utility")
+V2_PAGES = (
+    ("command", "overview", "overview", "nav_overview", "command_center", {}, {}),
+    ("command", "empire", "empire_view", "nav_empire", "command_center", {}, {}),
+    ("command", "galaxy", "galaxy_view", "nav_galaxy", "radar_array", {"view": "system"}, {}),
+    ("command", "evolution", "planet_evolution_view", "nav_planet_evolution", "planet_core_nexus", {}, {}),
+    ("command", "story", "story_view", "nav_story", "command_center", {}, {}),
+    ("command", "initiation", "initiation_view", "nav_initiation", "command_center", {}, {}),
+    ("command", "directives", "imperial_directives_view", "nav_imperial_directives", "command_center", {}, {}),
+    ("command", "cockpit", "overview", "v2_cockpit", "command_center", {}, {"shell": True}),
+    ("infrastructure", "bld_resources", "buildings_view", "buildings_nav_tab_resources", "metal_mine", {"tab": "resources"}, {}),
+    ("infrastructure", "bld_research", "buildings_view", "buildings_nav_tab_research", "research_lab", {"tab": "research"}, {}),
+    ("infrastructure", "bld_military", "buildings_view", "buildings_nav_tab_military", "barracks", {"tab": "military"}, {}),
+    ("infrastructure", "bld_infra", "buildings_view", "buildings_nav_tab_infrastructure", "nanofactory", {"tab": "infrastructure"}, {}),
+    ("infrastructure", "research", "research_view", "nav_research", "research_lab", {}, {}),
+    ("infrastructure", "techtree", "techtree_view", "nav_techtree", "research_lab", {}, {}),
+    ("infrastructure", "skilltree", "skilltree_view", "nav_skilltree", "academy", {}, {}),
+    ("military", "shipyard", "shipyard_view", "nav_shipyard", "orbital_shipyard", {}, {}),
+    ("military", "fleet", "fleet_view", "nav_fleet", "orbital_shipyard", {}, {}),
+    ("military", "logistics", "logistics_view", "nav_logistics", "orbital_shipyard", {}, {}),
+    ("military", "defense", "defense_view", "nav_defense", "defense_factory", {}, {}),
+    ("military", "simulator", "combat_simulator_view", "combat_simulator_title", "barracks", {}, {}),
+    ("military", "world_boss", "world_boss_view", "nav_world_boss", "radar_array", {}, {}),
+    ("economy", "trader", "trader_hub_view", "nav_trader_hub", "metal_storage", {}, {}),
+    ("economy", "auction", "auction_house_view", "nav_auction_house", "crystal_storage", {}, {}),
+    ("economy", "inventory", "inventory_view", "nav_inventory", "metal_storage", {}, {}),
+    ("economy", "shop", "shop_view", "nav_shop", "nanofactory", {}, {}),
+    ("economy", "pass", "premium_view", "nav_premium", "nanofactory", {}, {}),
+    ("economy", "lottery", "space_lottery_view", "nav_space_lottery", "nanofactory", {}, {}),
+    ("economy", "login_rewards", "login_rewards_view", "nav_login_rewards", "command_center", {}, {}),
+    ("economy", "vote", "vote_center_view", "nav_vote_center", "command_center", {}, {}),
+    ("community", "messages", "messages_view", "nav_messages", "radar_array", {}, {}),
+    ("community", "chat", "chat_popout_view", "chat_short", "radar_array", {}, {}),
+    ("community", "alliance", "alliance_view", "nav_alliance", "academy", {}, {}),
+    ("community", "politics", "galactic_politics_view", "nav_galactic_politics", "academy", {}, {}),
+    ("community", "search", "search_view", "nav_search", "radar_array", {}, {}),
+    ("community", "ranking", "ranking_view", "nav_ranking", "academy", {}, {}),
+    ("community", "fame", "hall_of_fame_view", "nav_hall_of_fame", "academy", {}, {}),
+    ("community", "records", "records_view", "nav_records", "academy", {}, {}),
+    ("community", "chronicles", "chronicles_view", "nav_chronicles", "academy", {}, {}),
+    ("community", "banned", "banned_players_view", "nav_banned_short", "barracks", {}, {}),
+    ("community", "referrals", "referrals_view", "nav_referrals", "academy", {}, {}),
+    ("community", "creator", "creator_dashboard_view", "creator_title", "academy", {}, {}),
+    ("utility", "options", "options_view", "nav_options", "command_center", {}, {}),
+    ("utility", "support", "options_view", "support_short", "command_center", {}, {"window": "support"}),
+    ("utility", "tickets", "options_view", "nav_tickets", "command_center", {}, {"window": "my-tickets"}),
+    ("utility", "codex", "options_view", "codex_short", "command_center", {}, {"window": "codex"}),
+    ("utility", "rules", "options_view", "rules_short", "command_center", {}, {"window": "rules"}),
+    ("utility", "imprint", "options_view", "imprint_short", "command_center", {}, {"window": "imprint"}),
+    ("utility", "legal", "legal_view", "cookie_notice_privacy", "command_center", {}, {}),
+    ("utility", "news", "news_view", "sidebar_version_title", "command_center", {}, {}),
+    ("utility", "logout", "logout", "nav_logout", "command_center", {}, {"top": True}),
+)
 
 
 def v2_world_mode() -> str:
@@ -45,6 +106,27 @@ def build_v2_texts() -> Dict[str, str]:
         key: text
         for key, text in get_locale_dict().items()
         if key in exact or (key.startswith(_TEXT_PREFIXES) and not key.endswith("_desc"))
+    }
+
+
+def _page_name(text: Dict[str, str], label: str, key: str) -> str:
+    name = text.get(label) or key
+    return f"{text.get('nav_buildings', '')}: {name}" if key.startswith("bld_") else name
+
+
+def build_v2_pages() -> Dict[str, Any]:
+    """The classic pages as windows of the 3D world, labelled in the player's language."""
+    from flask import url_for
+
+    from .i18n import get_locale_dict
+
+    text = get_locale_dict()
+    return {
+        "groups": [{"key": key, "name": text.get("nav_section_" + key) or key} for key in V2_GROUPS],
+        "list": [
+            {"group": group, "key": key, "name": _page_name(text, label, key), "home": home, "url": url_for(endpoint, **args), **options}
+            for group, key, endpoint, label, home, args, options in V2_PAGES
+        ],
     }
 
 

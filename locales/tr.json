@@ -9405,5 +9405,22 @@
   "v2_fx_energy": "Enerji",
   "v2_fx_bonus": "Bonus",
   "v2_fx_level": "Seviye",
-  "v2_fx_capacity": "Kapasite"
+  "v2_fx_capacity": "Kapasite",
+  "v2_menu": "Komuta",
+  "v2_cockpit": "Klasik kokpit",
+  "v2_debris": "Enkaz alanı",
+  "v2_colony_name": "Yeni koloninin adı",
+  "v2_speed": "Hız",
+  "v2_more": "Tüm ayrıntılar",
+  "v2_cargo": "Yük",
+  "v2_returning": "Dönüş",
+  "v2_recall": "Geri çağır",
+  "v2_cancel": "İptal et",
+  "v2_cancel_sure": "Gerçekten iptal edilsin mi?",
+  "v2_cancelled": "Emir iptal edildi",
+  "v2_waiting": "Bekliyor",
+  "v2_waves": "Saldırı dalgaları",
+  "v2_damage": "Hasarın",
+  "v2_auto_on": "Otomatiği aç",
+  "v2_auto_off": "Otomatiği kapat"
 }

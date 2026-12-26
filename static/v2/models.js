@@ -110,6 +110,25 @@ const BUILD = {
     block(k, 12, -4, 5, 7, 4.6, { acc: 1 }); if (n > 0) tank(k, 11, 4.6, 1.6, 3.6); if (n > 1) tank(k, 14.6, 3.4, 1.6, 4.4);
   },
 };
+// Takt der bewegten Teile aus den Mesh-Paketen: Name (ohne Zahl) -> Bewegung(o, t, i)
+const spin = v => (o, t) => { o.rotation.y = t * v; };
+const ANIM = {
+  command_center: { ring: spin(.4) }, metal_mine: { arm: (o, t, i) => { o.rotation.y = Math.sin(t * .35 + i * 1.9) * .55; } },
+  crystal_mine: { drill: (o, t) => { o.rotation.y = t * 3; o.position.y = o.userData.y - .5 + Math.sin(t * .7) * .9; } },
+  planet_core_nexus: { ring: (o, t, i) => { o.rotation.y = t * (i % 2 ? -.8 : .6); o.position.y = o.userData.y + Math.sin(t * 1.1 + i) * .3; } },
+  radar_array: { dish: spin(.25) }, nanofactory: { cube: (o, t) => { o.rotation.set(Math.sin(t * .4) * .4, t * .5, 0); o.position.y = o.userData.y + Math.sin(t) * .3; } },
+  solar_plant: { pan: (o, t) => { o.rotation.set(.55 + Math.sin(t * .12) * .1, 0, Math.sin(t * .1) * .3); } }, research_lab: { atom: (o, t) => { o.rotation.set(t * .6, t * .8, 0); o.position.y = o.userData.y + Math.sin(t * 1.2) * .25; } },
+  shield_generator: { ring: (o, t, i) => { o.rotation.set(Math.sin(t * .4 + i) * .5, t * (.7 - i * .4), Math.cos(t * .3 + i * 2) * .5); } }, academy: { orb: (o, t) => { o.rotation.y = t * .5; o.position.y = o.userData.y + Math.sin(t * .8) * .25; } },
+  defense_factory: { gun: (o, t, i) => { o.rotation.y = Math.sin(t * .4 + i * 2) * .9; } }, orbital_shipyard: { hook: (o, t, i) => { o.position.x = Math.sin(t * .22 + i * 2) * 5; } },
+};
+const STEAM = { geothermal_nexus: [[0, 10.4, 0]], fuel_cell_plant: [[5.6, 11.4, -4.8]], metal_mine: [[9.8, 8.6, -7]] };
+const PIT = { metal_mine: [9.7, 7.4], crystal_mine: [8.7, 6.4], geothermal_nexus: [7.5, 4.2], planet_core_nexus: [6.8, 3.4] }; // Grubenradius und Tiefe im Gelaende
+const LIT = { command_center: '70,190,255', crystal_mine: '60,180,255', planet_core_nexus: '255,60,200', geothermal_nexus: '255,90,20', radar_array: '50,240,140', crystal_storage: '60,180,255', nanofactory: '150,80,255', terraformer: '60,230,130', research_lab: '70,180,255', shield_generator: '70,190,255', academy: '160,90,255', defense_factory: '255,50,50', orbital_shipyard: '80,190,255' };
+// Gebaeude bis Ausbaustufe n: fertige Meshes, sonst Baukasten
+function house(key, n, a) {
+  a.steam = []; if (!Mesh.has(key)) { const k = new Kit(); BUILD[key](k, n, a); const g = k.build(); a.forEach(([o]) => g.add(o)); return g; }
+  const g = Mesh.make(key, n), P = g.userData.parts; a.steam = STEAM[key] || []; for (const p in P) { const f = ANIM[key]?.[p.replace(/\d+$/, '')], i = Number(p.match(/\d+$/)?.[0] || 0); P[p].userData.y = P[p].position.y; if (f) a.push([P[p], t => f(P[p], t, i)]); } return g;
+}
 // Platz und Hoehe: x, z, Radius, Hoehe, Blickrichtung
 const PLACE = {
   command_center: [0, -2, 13, 2.2, 0], metal_mine: [-46, -36, 11, 4, .3], crystal_mine: [-19, -42, 11, 4.4, .1], planet_core_nexus: [12, -44, 10.5, 3.6, 0], geothermal_nexus: [42, -40, 12, 3.8, -.3], radar_array: [68, -26, 9, 10, -.5],
@@ -137,8 +156,10 @@ const CRAFT = {
   seed_ark(k) { k.add('dark', G.cyl(1.2, 1.2, 9, 20), 0, 0, -4, X90).add('glass', G.cyl(1.9, 1.9, 5, 24), 0, 0, -3, X90).add('leaf', G.cyl(1.5, 1.5, 4.6, 12), 0, 0, -2.8, X90).add('grn', G.tor(1.95, .08), 0, 0, -3).add('grn', G.tor(1.95, .08), 0, 0, 2).add('hull', G.dome(1.9), 0, 0, -3.1, -X90).add('hull', G.bev(3.4, 2.6, 2.4, .7), 0, -1.3, 3.8).add('met', G.tor(3.3, .22), 0, 0, -.5).add('hull', G.box(6.4, .2, .4), 0, -.1, -.5).add('hull', G.box(.4, 6.4, .2), 0, -3.2, -.5); for (const s of [-1, 1]) engine(k, s * .9, 0, 5, .6); },
 };
 const craftCache = {};
-const craft = key => (craftCache[key] ??= (() => { const k = new Kit(); CRAFT[key](k); return k.build(); })()).clone();
+const craft = key => (craftCache[key] ??= Mesh.has(key) ? Mesh.make(key) : (() => { const k = new Kit(); CRAFT[key](k); return k.build(); })()).clone();
 
+const tail = {}; // Heck und Farbe des Antriebs
+const jetOf = key => tail[key] ??= [new T.Box3().setFromObject(craft(key)).max.z, { ironclad_frigate: '#ff8a3a', mule_courier: '#ff8a3a', spark_drone: '#a86aff' }[key] || '#58d8ff'];
 // ---------- Leviathan: Kette aus Panzerringen, schwimmt durch den Himmel ----------
 function leviathan() {
   const g = new T.Group(), N = 30, seg = []; const skin = new T.MeshStandardMaterial({ color: '#2c4654', roughness: .5, metalness: .3, map: pMap, bumpMap: pBump, bumpScale: .08 });

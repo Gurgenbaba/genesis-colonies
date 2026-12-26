@@ -9405,5 +9405,22 @@
   "v2_fx_energy": "Energia",
   "v2_fx_bonus": "Premia",
   "v2_fx_level": "Poziom",
-  "v2_fx_capacity": "Zdolność"
+  "v2_fx_capacity": "Zdolność",
+  "v2_menu": "Dowodzenie",
+  "v2_cockpit": "Klasyczny kokpit",
+  "v2_debris": "Pole szczątków",
+  "v2_colony_name": "Nazwa nowej kolonii",
+  "v2_speed": "Prędkość",
+  "v2_more": "Wszystkie szczegóły",
+  "v2_cargo": "Ładunek",
+  "v2_returning": "Powrót",
+  "v2_recall": "Zawróć",
+  "v2_cancel": "Anuluj",
+  "v2_cancel_sure": "Na pewno anulować?",
+  "v2_cancelled": "Zlecenie anulowane",
+  "v2_waiting": "Oczekuje",
+  "v2_waves": "Fale ataku",
+  "v2_damage": "Twoje obrażenia",
+  "v2_auto_on": "Włącz automat",
+  "v2_auto_off": "Wyłącz automat"
 }

@@ -9405,5 +9405,22 @@
   "v2_fx_energy": "Énergie",
   "v2_fx_bonus": "Bonus",
   "v2_fx_level": "Niveau",
-  "v2_fx_capacity": "Capacité"
+  "v2_fx_capacity": "Capacité",
+  "v2_menu": "Commandement",
+  "v2_cockpit": "Cockpit classique",
+  "v2_debris": "Champ de débris",
+  "v2_colony_name": "Nom de la nouvelle colonie",
+  "v2_speed": "Vitesse",
+  "v2_more": "Tous les détails",
+  "v2_cargo": "Fret",
+  "v2_returning": "Retour",
+  "v2_recall": "Rappeler",
+  "v2_cancel": "Annuler",
+  "v2_cancel_sure": "Vraiment annuler ?",
+  "v2_cancelled": "Ordre annulé",
+  "v2_waiting": "En attente",
+  "v2_waves": "Vagues d'attaque",
+  "v2_damage": "Tes dégâts",
+  "v2_auto_on": "Activer auto",
+  "v2_auto_off": "Désactiver auto"
 }

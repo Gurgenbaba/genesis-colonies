@@ -2595,7 +2595,7 @@ def research_view():
 @require_login
 def v2_world_view():
     """GC-V2-WORLD-001: 3D world on the live game APIs. Flag off -> 404."""
-    from game.v2_world import THREE_JS_URL, build_v2_texts, is_v2_world_enabled_for
+    from game.v2_world import THREE_JS_URL, build_v2_pages, build_v2_texts, is_v2_world_enabled_for
 
     user_id = int(session["user_id"])
     if not is_v2_world_enabled_for(user_id):
@@ -2603,7 +2603,7 @@ def v2_world_view():
     return render_template(
         "v2_world.html",
         three_js_url=THREE_JS_URL,
-        v2_boot={"csrf": generate_csrf_token(), "text": build_v2_texts()},
+        v2_boot={"csrf": generate_csrf_token(), "text": build_v2_texts(), "pages": build_v2_pages()},
     )
 
 

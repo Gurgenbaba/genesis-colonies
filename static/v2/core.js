@@ -43,21 +43,23 @@ const pMap = tex(panel(false), true, true), pBump = tex(panel(true));
 function dusty(m) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uDust: U.dust, uTop: U.top, uNoise: U.noise });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vLy;varying vec3 vWn;varying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLy=position.y;vWn=mat3(modelMatrix)*normal;vWp=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLy;varying vec3 vWn;varying vec3 vWp;uniform vec3 uDust;uniform float uTop;uniform sampler2D uNoise;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat dn=texture2D(uNoise,vWp.xz*.045+vWp.y*.06).r;float dg=smoothstep(3.6,-.4,vLy+dn*3.-1.5);float up=smoothstep(.5,.95,normalize(vWn).y)*uTop;diffuseColor.rgb=mix(diffuseColor.rgb,uDust,clamp(dg*.6+up*(.05+.6*dn),0.,.8));');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aO;varying vec2 vO;varying float vLy;varying vec3 vWn;varying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=aO;vLy=position.y;vWn=mat3(modelMatrix)*normal;vWp=(modelMatrix*vec4(position,1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vO;varying float vLy;varying vec3 vWn;varying vec3 vWp;uniform vec3 uDust;uniform float uTop;uniform sampler2D uNoise;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat dn=texture2D(uNoise,vWp.xz*.045+vWp.y*.06).r;float dg=smoothstep(3.6,-.4,vLy+dn*3.-1.5);float up=smoothstep(.5,.95,normalize(vWn).y)*uTop;diffuseColor.rgb*=1.-vO.x*.55;diffuseColor.rgb+=vO.y*(1.-vO.x)*smoothstep(.3,.6,texture2D(uNoise,vWp.xz*.11+vWp.y*.13).g)*vec3(.17,.165,.16);diffuseColor.rgb=mix(diffuseColor.rgb,uDust,clamp(dg*.6+up*(.05+.6*dn),0.,.8)*uTop*(1.-vO.x*.6));')
+      .replace('#include <aomap_fragment>', 'float ao=1.-vO.x*.9;reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=ao*ao;');
   }; return m;
 }
 const std = (color, rough, metal, o = {}) => dusty(new T.MeshStandardMaterial({ color, roughness: rough, metalness: metal, map: pMap, bumpMap: pBump, bumpScale: .05, ...o }));
 const glow = (c, i) => new T.MeshStandardMaterial({ color: '#111', emissive: c, emissiveIntensity: i, roughness: .4 });
 const MAT = {
-  hull: std('#cfccc4', .62, .25), dark: std('#4a5058', .55, .55), acc: std('#c8641e', .6, .2), met: std('#9aa3aa', .32, .9), conc: std('#8c867e', .95, 0),
+  gun: std('#626a73', .44, .62), blk: std('#262a30', .5, .6), gold: std('#a8803a', .34, .85), rust: std('#8a5334', .7, .35), tan: std('#8f8064', .72, .25), ylw: std('#94700f', .42, .45),
+  hull: std('#aeb0b2', .55, .35), dark: std('#4a5058', .55, .55), acc: std('#c8641e', .6, .2), met: std('#9aa3aa', .32, .9), conc: std('#8c867e', .95, 0),
   win: dusty(new T.MeshStandardMaterial({ map: tex(winCanvas(false), true, true), emissiveMap: tex(winCanvas(true), true, true), emissive: '#ffffff', emissiveIntensity: 1, roughness: .25, metalness: .4 })),
   glass: new T.MeshStandardMaterial({ color: '#7fc4d6', roughness: .06, metalness: .2, transparent: true, opacity: .3, side: T.DoubleSide, depthWrite: false }),
   sol: new T.MeshStandardMaterial({ color: '#16264d', roughness: .16, metalness: .75, map: tex(canvas(128, 128, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#7a8499'; g.lineWidth = 3; for (let i = 0; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); } })) }),
-  cy: glow('#2fc8ff', 1.75), hot: glow('#ff6a14', 2.4), grn: glow('#3cf090', 1.5), red: glow('#ff2f3f', 3.4), vio: glow('#a058ff', 2), wht: glow('#fff0d2', 3), soil: std('#3b2a1c', 1, 0), leaf: new T.MeshStandardMaterial({ color: '#3f9a4c', roughness: .8 }),
+  cy: glow('#2fc8ff', 1.75), hot: glow('#ff6a14', 2.4), grn: glow('#3cf090', 1.5), red: glow('#ff2030', 1.9), vio: glow('#9a4dff', 2.2), mag: glow('#ff3fd0', 2.2), amb: glow('#ffb52e', 2), lava: glow('#ff4a08', 3.2), ingot: std('#b4552a', .3, .9), cryst: new T.MeshStandardMaterial({ color: '#7fd8ff', emissive: '#1590e0', emissiveIntensity: .9, roughness: .12, metalness: .1 }), wht: glow('#fff0d2', 3), soil: std('#3b2a1c', 1, 0), leaf: new T.MeshStandardMaterial({ color: '#3f9a4c', roughness: .8 }),
 };
-const ENVM = ['hull', 'dark', 'acc', 'met', 'conc', 'win', 'glass', 'sol'];
+const ENVM = ['gun', 'blk', 'gold', 'rust', 'tan', 'ylw', 'hull', 'dark', 'acc', 'met', 'conc', 'win', 'glass', 'sol'];
 
 // ---------- Baukasten: viele Teile, wenige Zeichenaufrufe ----------
 const G = {
@@ -95,7 +97,7 @@ class Kit {
   }
 }
 const halo = (c, s, o = 1) => { const e = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: c, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: o })); e.scale.setScalar(s); return e; };
-const drop = o => o.traverse(e => { e.geometry?.dispose(); });
+const drop = o => o.traverse(e => { if (!e.geometry?.userData.keep) e.geometry?.dispose(); });
 
 // ---------- Himmel ----------
 const NOISE3 = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
