@@ -16,14 +16,14 @@
 <body class="gate landing">
 <canvas id="world" aria-hidden="true"></canvas><div id="shade"></div>
 <header id="bar">
-  <a class="brand" href="#start">Genesis <b>Colonies</b></a>
+  <a class="brand" href="#start">{% set brand = T('landing_title').split(' ', 1) %}{{ brand[0] }} <b>{{ brand[1] if brand|length > 1 else '' }}</b></a>
   <nav><a class="btn quiet" data-warp href="{{ GC_NETWORK_AUTHORITY_URL }}/login">{{ T("landing_server_login") }}</a><a class="btn" href="#universes">{{ T("landing_cta_play") }}</a></nav>
 </header>
 <nav id="rail" aria-label="Genesis Colonies"></nav>
 <main id="flow">
   <section id="start" data-shot="hero" data-name="{{ T('landing_title') }}">
     <div class="copy">
-      <h1>Genesis <b>Colonies</b></h1>
+      <h1>{% set brand = T('landing_title').split(' ', 1) %}{{ brand[0] }} <b>{{ brand[1] if brand|length > 1 else '' }}</b></h1>
       <p class="lead">{{ T("landing_tagline") }}</p>
       <p class="acts"><a class="btn big" href="#universes">{{ T("landing_server_choose") }}</a>{% if trailer.get("has_video") %}<button class="btn big quiet" type="button" data-trailer>{{ T("landing_trailer_watch") }}</button>{% endif %}</p>
     </div>
