@@ -1,6 +1,6 @@
 // Fertige Meshes aus tools/v2_meshes laden (gzip, Differenzen, 16-Bit-Punkte). Fehlt ein Paket, bleiben die Baukasten-Modelle.
 const Mesh = (() => {
-  const lib = {}, geo = {}, K = { sol: .5, win: 1 / 9 };
+  const lib = {}, geo = {}, K = { sol: .5, win: 1 / 9, shard: .22, shard2: .3 };
   async function load(url) {
     try {
       const r = await fetch(url); if (!r.ok || !window.DecompressionStream) return false;

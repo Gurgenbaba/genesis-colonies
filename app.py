@@ -1923,6 +1923,22 @@ def _use_poll_live_path(finish_source: str) -> bool:
 # AUTH ROUTES
 # --------------------------------------------------------------------------
 
+def _home_url() -> str:
+    from game.v2_world import home_endpoint
+
+    return url_for(home_endpoint(session.get("user_id")))
+
+
+@app.context_processor
+def inject_v2_shell():
+    """Signed-out pages (login, register, legal, ...) sit in the 3D scene once the world is on for everyone."""
+    from game.v2_world import THREE_JS_URL, v2_world_mode
+
+    if v2_world_mode() == "on" and (not session.get("user_id") or request.endpoint in ("discord_welcome", "verify_email", "shop_return_view")):
+        return {"gc_shell": "v2_gate.html", "three_js_url": THREE_JS_URL}
+    return {"gc_shell": "base.html"}
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     error = None
@@ -1944,7 +1960,7 @@ def login():
             if user:
                 login_user(user)
                 flash(T("msg_login_success"), "success")
-                return redirect(url_for("overview"))
+                return redirect(_home_url())
 
             error = T("msg_login_failed") or "Ungültiger Benutzername oder falsches Passwort."
 
@@ -2077,7 +2093,7 @@ def auth_discord_callback():
         )
         return finish_authority_login(redirect(welcome))
     flash(T("msg_discord_login_success"), "success")
-    return finish_authority_login(redirect(url_for("overview")), oauth_target)
+    return finish_authority_login(redirect(_home_url()), oauth_target)
 
 
 @app.route("/welcome/discord")
@@ -2171,7 +2187,7 @@ def register():
                         except Exception:
                             logger.exception("mail hub opt-in request failed after register user_id=%s", uid)
                     flash(T("msg_register_success_verify") or T("msg_register_success"), "success")
-                    return redirect(url_for("overview"))
+                    return redirect(_home_url())
 
     prefilled_referral = (
         request.args.get("ref")
@@ -2282,9 +2298,13 @@ def reset_password(token: str):
 def landing():
     user = get_current_user()
     if user and user.get("id"):
-        return redirect(url_for("overview"))
+        return redirect(_home_url())
     from game.landing_media import resolve_landing_media
 
+    from game.v2_world import THREE_JS_URL, v2_world_mode
+
+    if v2_world_mode() == "on":
+        return render_template("v2_landing.html", landing_media=resolve_landing_media(), three_js_url=THREE_JS_URL)
     return render_template("landing.html", landing_media=resolve_landing_media())
 
 

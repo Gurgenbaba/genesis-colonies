@@ -160,22 +160,7 @@ const craft = key => (craftCache[key] ??= Mesh.has(key) ? Mesh.make(key) : (() =
 
 const tail = {}; // Heck und Farbe des Antriebs
 const jetOf = key => tail[key] ??= [new T.Box3().setFromObject(craft(key)).max.z, { ironclad_frigate: '#ff8a3a', mule_courier: '#ff8a3a', spark_drone: '#a86aff' }[key] || '#58d8ff'];
-// ---------- Leviathan: Kette aus Panzerringen, schwimmt durch den Himmel ----------
-function leviathan() {
-  const g = new T.Group(), N = 30, seg = []; const skin = new T.MeshStandardMaterial({ color: '#2c4654', roughness: .5, metalness: .3, map: pMap, bumpMap: pBump, bumpScale: .08 });
-  for (let i = 0; i < N; i++) {
-    const u = i / (N - 1), r = 2.9 * Math.pow(Math.sin(Math.PI * Math.min(1, .16 + u * .84)), .8) * (1 - u * .35) + .25, o = new T.Group(), b = new T.Mesh(new T.SphereGeometry(r, 20, 12), skin); b.scale.set(1.15, .85, .72); b.castShadow = true; o.add(b);
-    const f = new T.Mesh(G.tap(.22, r * 1.1, r * .9, 1, .3), skin); f.position.y = r * .6; f.rotation.x = .5; o.add(f);
-    if (i % 2 === 0) for (const s of [-1, 1]) { const e = new T.Mesh(new T.SphereGeometry(.17 + r * .03, 8, 6), MAT.cy); e.position.set(s * r * 1.04, r * .1, 0); o.add(e); }
-    if (i === 5 || i === 11 || i === 16) for (const s of [-1, 1]) { const w = new T.Group(), m = new T.Mesh(new T.ConeGeometry(1, 8 - i * .2, 4).scale(1.5, 1, .12).rotateZ(-s * X90).translate(s * 4.4, 0, 0), skin); m.castShadow = true; w.add(m); w.position.x = s * r * .8; o.add(w); (g.userData.fins ??= []).push([w, s, i]); }
-    if (i === 0) for (const s of [-1, 1]) { const e = new T.Mesh(new T.SphereGeometry(.4, 12, 8), MAT.cy); e.position.set(s * r * .8, .5, -r * .5); o.add(e); }
-    if (i === N - 1) { const m = new T.Mesh(new T.ConeGeometry(1.2, 5, 4).scale(2.6, 1, .14).rotateX(-X90).translate(0, 0, 1.6), skin); o.add(m); }
-    g.add(o); seg.push(o);
-  }
-  g.userData.swim = (t, path) => { const p = new T.Vector3(), q = new T.Vector3(); seg.forEach((o, i) => { const v = t - i * .115; path(v, p); path(v + .06, q); o.position.copy(p); o.lookAt(o.parent.localToWorld(q)); o.rotateY(Math.PI); }); g.userData.fins.forEach(([w, s, i]) => { w.rotation.z = s * Math.sin(t * 1.3 - i * .2) * .45; }); };
-  return g;
-}
-// ---------- Planetenfresser: lebender Ring aus Zaehnen um einen gluehenden Schlund ----------
+// ---------- Platzhalter, bis das Modell eines Titanen geladen ist: Ring aus Zaehnen um einen gluehenden Schlund ----------
 function eater() {
   const g = new T.Group(), k = new Kit(); k.add('dark', G.tor(5, 1.7, TAU, 48)).add('hull', G.tor(5.4, 1.15, TAU, 9)).ring(22, 6.2, (x, y, w, i) => k.add('dark', G.cone(.8, 3.6 + i % 3, 6), x, y, 0, 0, 0, w - X90)).ring(14, 3.6, (x, y, w) => k.add('hull', G.cone(.42, 2.4, 6), x, y, 0, 0, 0, w + X90)).ring(22, 5.2, (x, y) => k.add('red', G.sph(.22, TAU, 8), x, y, 1.6)); const body = k.build(false); g.add(body);
   const maw = new T.Mesh(new T.CircleGeometry(4.6, 48), new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending, uniforms: { t: U.time }, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 u;uniform float t;${NOISE3}void main(){float r=length(u),a=atan(u.y,u.x);float n=f3(vec3(cos(a+r*5.-t)*2.,sin(a+r*5.-t)*2.,r*4.+t*.6));vec3 c=mix(vec3(4.,1.1,.25),vec3(1.6,.06,.12),r)*pow(n*1.5,3.)*(1.-r)*2.4+vec3(6.,2.4,.8)*pow(max(0.,1.-r*3.),2.);gl_FragColor=vec4(c,1.);}` })); g.add(maw);

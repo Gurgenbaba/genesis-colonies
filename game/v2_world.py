@@ -96,6 +96,11 @@ def is_v2_world_enabled_for(player_id: int | None) -> bool:
     return str(int(player_id)) in {part.strip() for part in raw.split(",")}
 
 
+def home_endpoint(player_id: int | None) -> str:
+    """Where a signed-in player lands: the 3D world when it is on for them, else the classic overview."""
+    return "v2_world_view" if player_id and is_v2_world_enabled_for(player_id) else "overview"
+
+
 def build_v2_texts() -> Dict[str, str]:
     """Only the strings the page needs, in the player's language."""
     from .i18n import get_locale_dict

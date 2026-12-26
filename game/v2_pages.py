@@ -44,7 +44,7 @@ V2_PAGE_TEXTS: Dict[str, tuple] = {
     "politics": ("gd_", "gdp_"),
     "auction": ("auction_",),
     "inventory": ("inv_", "inventory_", "cb_", "timekeeper_", "vault_"),
-    "shop": ("shop_", "playercard_name_style"),
+    "shop": ("shop_", "playercard_name_style", "legal_ack_", "legal_tab_", "legal_shop_"),
     "lottery": ("sl_",),
     "vote": ("vote_",),
     "referrals": ("referral_",),

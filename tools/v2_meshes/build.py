@@ -1,4 +1,4 @@
-"""Baut static/v2/meshes/<paket>.bin aus ships.py, city.py oder deck.py.
+"""Baut static/v2/meshes/<paket>.bin aus ships.py, city.py, deck.py oder titans.py.
 
 blender -b --factory-startup --python tools/v2_meshes/build.py -- <paket>            ganzes Paket
 blender ... -- <paket> name [name ...]                                               nur messen
@@ -19,7 +19,7 @@ import kit  # noqa: E402
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["ships"]
 which, names = args[0], args[1:]
 mod = importlib.import_module(which)
-table = list(next(v for k, v in vars(mod).items() if k in ("SHIPS", "CITY", "DECK")))
+table = list(next(v for k, v in vars(mod).items() if k in ("SHIPS", "CITY", "DECK", "TITANS")))
 share = names[0].split("/") if names and "/" in names[0] else None
 tmp = lambda i: os.path.join(tempfile.gettempdir(), f"gc_v2_{which}_{i}.pickle")  # noqa: E731
 out = {}
@@ -43,6 +43,8 @@ else:
 if not names or share and share[0] == "merge":
     path = os.path.join(HERE, "..", "..", "static", "v2", "meshes", which + ".bin")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    raw = kit.pack(out, path)
-    tris = sum(len(c[2]) for ch, _ in out.values() for c in ch.values())
-    print(f"MESH {which}: {tris} Dreiecke, {raw / 1024:.0f} KB roh, {os.path.getsize(path) / 1024:.0f} KB gepackt")
+    # Titanen einzeln: jede Seite laedt nur den, den sie zeigt
+    for path, part in [(path.replace(which + ".bin", f"titan_{k}.bin"), {k: v}) for k, v in out.items()] if which == "titans" else [(path, out)]:
+        raw = kit.pack(part, path)
+        tris = sum(len(c[2]) for ch, _ in part.values() for c in ch.values())
+        print(f"MESH {os.path.basename(path)}: {tris} Dreiecke, {raw / 1024:.0f} KB roh, {os.path.getsize(path) / 1024:.0f} KB gepackt")

@@ -51,6 +51,8 @@ function dusty(m) {
 }
 const std = (color, rough, metal, o = {}) => dusty(new T.MeshStandardMaterial({ color, roughness: rough, metalness: metal, map: pMap, bumpMap: pBump, bumpScale: .05, ...o }));
 const glow = (c, i) => new T.MeshStandardMaterial({ color: '#111', emissive: c, emissiveIntensity: i, roughness: .4 });
+// Kristall: dunkles Blau mit hellen Bruchkanten und Blitzadern
+const shardTex = hot => tex(canvas(256, 256, g => { const q = rng(hot ? 5 : 9); g.fillStyle = hot ? '#1766c8' : '#06265e'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 90; i++) { const x = q() * 256, y = q() * 256, a = q() * TAU, l = 14 + q() * 46; g.fillStyle = `rgba(${hot ? '120,205,255' : '30,130,255'},${.06 + q() * .22})`; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.lineTo(x + Math.cos(a + .5) * l * .7, y + Math.sin(a + .5) * l * .7); g.fill(); } for (let i = 0; i < 16; i++) { let x = q() * 256, y = q() * 256, a = q() * TAU; g.strokeStyle = `rgba(190,238,255,${.25 + q() * .6})`; g.lineWidth = .6 + q() * 1.6; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 7; j++) { a += (q() - .5) * 1.5; x += Math.cos(a) * 15; y += Math.sin(a) * 15; g.lineTo(x, y); } g.stroke(); } }), true, true);
 const MAT = {
   gun: std('#626a73', .44, .62), blk: std('#262a30', .5, .6), gold: std('#a8803a', .34, .85), rust: std('#8a5334', .7, .35), tan: std('#8f8064', .72, .25), ylw: std('#94700f', .42, .45),
   hull: std('#aeb0b2', .55, .35), dark: std('#4a5058', .55, .55), acc: std('#c8641e', .6, .2), met: std('#9aa3aa', .32, .9), conc: std('#8c867e', .95, 0),
@@ -58,8 +60,11 @@ const MAT = {
   glass: new T.MeshStandardMaterial({ color: '#7fc4d6', roughness: .06, metalness: .2, transparent: true, opacity: .3, side: T.DoubleSide, depthWrite: false }),
   sol: new T.MeshStandardMaterial({ color: '#16264d', roughness: .16, metalness: .75, map: tex(canvas(128, 128, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#7a8499'; g.lineWidth = 3; for (let i = 0; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); } })) }),
   cy: glow('#2fc8ff', 1.75), hot: glow('#ff6a14', 2.4), grn: glow('#3cf090', 1.5), red: glow('#ff2030', 1.9), vio: glow('#9a4dff', 2.2), mag: glow('#ff3fd0', 2.2), amb: glow('#ffb52e', 2), lava: glow('#ff4a08', 3.2), ingot: std('#b4552a', .3, .9), cryst: new T.MeshStandardMaterial({ color: '#7fd8ff', emissive: '#1590e0', emissiveIntensity: .9, roughness: .12, metalness: .1 }), wht: glow('#fff0d2', 3), soil: std('#3b2a1c', 1, 0), leaf: new T.MeshStandardMaterial({ color: '#3f9a4c', roughness: .8 }),
+  // Titanen: Haut, Panzer, Zaehne, Adern, Kern, Kristall
+  hide: std('#12181d', .62, .3), plate: std('#262d34', .42, .55), plate2: std('#3a434c', .46, .5), horn: std('#7b8790', .38, .15), vein: glow('#16dcd2', 2.3), core: glow('#8af4ff', 4.2),
+  shard: new T.MeshStandardMaterial({ color: '#123a70', emissive: '#ffffff', emissiveMap: shardTex(0), emissiveIntensity: 1.5, roughness: .14, metalness: .2 }), shard2: new T.MeshStandardMaterial({ color: '#4a90c8', emissive: '#ffffff', emissiveMap: shardTex(1), emissiveIntensity: 1.7, roughness: .1, metalness: 0 }),
 };
-const ENVM = ['gun', 'blk', 'gold', 'rust', 'tan', 'ylw', 'hull', 'dark', 'acc', 'met', 'conc', 'win', 'glass', 'sol'];
+const ENVM = ['gun', 'blk', 'gold', 'rust', 'tan', 'ylw', 'hull', 'dark', 'acc', 'met', 'conc', 'win', 'glass', 'sol', 'hide', 'plate', 'plate2', 'horn', 'shard', 'shard2'];
 
 // ---------- Baukasten: viele Teile, wenige Zeichenaufrufe ----------
 const G = {
@@ -100,7 +105,7 @@ const halo = (c, s, o = 1) => { const e = new T.Sprite(new T.SpriteMaterial({ ma
 const drop = o => o.traverse(e => { if (!e.geometry?.userData.keep) e.geometry?.dispose(); });
 
 // ---------- Himmel ----------
-const NOISE3 = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+const NOISE3 = `float h3(vec3 p){p=fract(p*.3183099+vec3(.1,.23,.41));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float f3(vec3 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n3(p);p=p*2.03+7.1;a*=.5;}return s;}`;
 const skyMat = space => new T.ShaderMaterial({

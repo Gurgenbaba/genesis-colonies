@@ -118,7 +118,22 @@ def test_mesh_packs_hold_every_ship_and_building():
 
 
 def test_mesh_packs_stay_light():
-    assert sum(p.stat().st_size for p in (V2 / "meshes").glob("*.bin")) < 2_500_000
+    packs = {p.stem: p.stat().st_size for p in (V2 / "meshes").glob("*.bin")}
+    titans = {k: v for k, v in packs.items() if k.startswith("titan_")}
+    assert sum(packs.values()) - sum(titans.values()) < 2_500_000
+    # Titans are fetched one at a time, only when one is on screen.
+    assert titans and max(titans.values()) < 600_000
+    assert "titan_" not in (ROOT / "templates" / "v2_world.html").read_text(encoding="utf-8").split("GC_V2_TITANS")[0]
+
+
+def test_every_titan_has_its_own_body_and_only_the_leviathan_has_wings():
+    keys = {p.stem for p in (ROOT / "static" / "img" / "bosses").glob("*.webp") if not p.stem.startswith("_")}
+    assert keys == {"ancient_leviathan", "planet_eater", "rogue_ai_nexus", "void_titan"}
+    src, page = (V2 / "titans.js").read_text(encoding="utf-8"), (ROOT / "templates" / "v2_world.html").read_text(encoding="utf-8")
+    for key in keys:
+        pack = _pack(f"titan_{key}")
+        assert f'"{key}"'.encode() in pack and f"{key}(p, t)" in src and key in page
+        assert (b'"wingL"' in pack) == (key == "ancient_leviathan")
 
 
 def test_every_classic_page_is_reachable_from_the_world():
@@ -205,3 +220,70 @@ def test_every_text_the_client_uses_exists_in_all_locales():
     for path in sorted((ROOT / "locales").glob("*.json")):
         texts = json.loads(path.read_text(encoding="utf-8"))
         assert not {key for key in used if not texts.get(key)}, path.name
+
+
+# ---------- Before the login: start page, forms and account pages in the 3D scene ----------
+GATE_PAGES = ("/login", "/register", "/forgot-password", "/reset-password/nope", "/verify-email/nope", "/legal/terms")
+
+
+def _guest(client):
+    with client.session_transaction() as sess:
+        sess.clear()
+    return client
+
+
+def test_signed_out_pages_stay_classic_while_the_world_is_not_on(client, monkeypatch):
+    c = _guest(client)
+    for mode in ("off", "test"):
+        monkeypatch.setenv("GC_V2_WORLD", mode)
+        for url in ("/", *GATE_PAGES):
+            html = c.get(url).get_data(as_text=True)
+            assert "v2/gate" not in html, (mode, url)
+
+
+def test_start_page_flies_and_keeps_every_way_in(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    c = _guest(client)
+    html = c.get("/").get_data(as_text=True)
+    assert "v2/gate-start.js" in html and "landing_" not in html
+    for doc in ("imprint", "privacy", "terms", "withdrawal"):
+        assert f"/legal/{doc}" in html
+    keys = re.findall(r"data-world=\"(\w+)\"", html)
+
+    assert len(keys) >= 1 and html.count("data-warp") >= 3
+    shots = set(re.findall(r'data-shot="(\w+)"', html)) - {"colony"}
+    gate = (V2 / "gate.js").read_text(encoding="utf-8")
+    assert shots and all(re.search(rf"\b{shot}: \[\[", gate) for shot in shots)
+
+
+def test_forms_keep_their_fields_in_the_scene(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    c = _guest(client)
+    fields = {
+        "/login": ("username", "password", "csrf_token"),
+        "/register": ("username", "email", "password", "password2", "referral_code", "age_ok", "legal_ack", "mail_updates", "csrf_token"),
+        "/forgot-password": ("email", "csrf_token"),
+    }
+    for url in GATE_PAGES:
+        res = c.get(url)
+        html = res.get_data(as_text=True)
+        assert res.status_code == 200 and "v2/gate-ui.js" in html, url
+        for name in fields.get(url, ()):
+            assert f'name="{name}"' in html, (url, name)
+
+
+def test_login_lands_in_the_world_only_when_it_is_on(client, monkeypatch):
+    for mode, target in (("on", "/v2"), ("off", "/overview")):
+        monkeypatch.setenv("GC_V2_WORLD", mode)
+        c = _guest(client)
+        token = re.search(r'name="csrf_token"[^>]*value="([^"]+)"', c.get("/login").get_data(as_text=True))
+        res = c.post("/login", data={"username": "v2_user", "password": "secret123", "csrf_token": token[1] if token else ""})
+        assert res.status_code == 302 and res.headers["Location"].endswith(target), mode
+        assert c.get("/").headers["Location"].endswith(target)
+
+
+def test_checkout_asks_for_both_confirmations():
+    text = (V2 / "decks.js").read_text(encoding="utf-8")
+    pay = text[text.index("async function pay("):text.index("function till(")]
+    assert pay.index("!f.agb || !f.digital") < pay.index("/api/shop/checkout")
+    assert "/legal/withdrawal" in text and "/legal/terms" in text

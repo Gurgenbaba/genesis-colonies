@@ -1,0 +1,81 @@
+{# GC-V2-WORLD-001: start page as one camera flight. Every section is a stop of the flight (static/v2/gate-start.js). #}
+{% set names = {"overview": "nav_overview", "galaxy": "nav_galaxy", "fleet": "nav_fleet", "empire": "nav_empire", "politics": "nav_galactic_politics", "worldboss": "nav_world_boss", "story": "nav_story", "inventory": "nav_inventory", "auctions": "nav_auction_house", "research": "nav_research"} %}
+{% macro systems(keys) %}<dl class="systems">{% for key in keys %}<div><dt>{{ T(names.get(key, "landing_sys_" ~ key ~ "_title")) }}</dt><dd>{{ T("landing_sys_" ~ key ~ "_text") }}</dd></div>{% endfor %}</dl>{% endmacro %}
+{% set gs = GAME_SETTINGS if GAME_SETTINGS is defined and GAME_SETTINGS else {} %}
+{% set ps = PLAYER_STATS if PLAYER_STATS is defined and PLAYER_STATS else {} %}
+{% set trailer = (landing_media or {}).get("trailer", {}) %}
+{% set gate_worlds = [] %}
+{% for u in GC_NETWORK_UNIVERSES %}{% set _ = gate_worlds.append({"key": u.key, "open": true if u.open else false}) %}{% endfor %}
+<!DOCTYPE html>
+<html lang="{{ GC_LOCALE }}">
+<head>
+<title>{{ T("title") }}</title>
+<meta name="description" content="{{ T('landing_tagline') }} {{ T('landing_systems_sub') }}">
+{% include "partials/v2_gate_head.html" %}
+</head>
+<body class="gate landing">
+<canvas id="world" aria-hidden="true"></canvas><div id="shade"></div>
+<header id="bar">
+  <a class="brand" href="#start">Genesis <b>Colonies</b></a>
+  <nav><a class="btn quiet" data-warp href="{{ GC_NETWORK_AUTHORITY_URL }}/login">{{ T("landing_server_login") }}</a><a class="btn" href="#universes">{{ T("landing_cta_play") }}</a></nav>
+</header>
+<nav id="rail" aria-label="Genesis Colonies"></nav>
+<main id="flow">
+  <section id="start" data-shot="hero" data-name="{{ T('landing_title') }}">
+    <div class="copy">
+      <h1>Genesis <b>Colonies</b></h1>
+      <p class="lead">{{ T("landing_tagline") }}</p>
+      <p class="acts"><a class="btn big" href="#universes">{{ T("landing_server_choose") }}</a>{% if trailer.get("has_video") %}<button class="btn big quiet" type="button" data-trailer>{{ T("landing_trailer_watch") }}</button>{% endif %}</p>
+    </div>
+  </section>
+  <section id="fleet" data-shot="wing" data-side="right" class="right" data-name="{{ T('nav_fleet') }}">
+    <div class="copy"><h2>{{ T("landing_vision_conquer") }}</h2>{{ systems(("fleet", "galaxy", "empire", "politics")) }}</div>
+  </section>
+  <section id="titans" data-shot="titan" data-side="low" class="low" data-name="{{ T('landing_sys_titans_title') }}">
+    <div class="copy"><h2>{{ T("landing_sys_titans_title") }}</h2><p class="lead">{{ T("landing_sys_titans_text") }}</p>{{ systems(("worldboss", "story")) }}</div>
+  </section>
+  <section id="colony" data-shot="colony" class="tall" data-name="{{ T('landing_vision_colonies') }}">
+    <div class="copy"><h2>{{ T("landing_vision_colonies") }}</h2>{{ systems(("overview", "auctions", "inventory")) }}</div>
+    <div class="copy"><h2>{{ T("landing_vision_research") }}</h2>{{ systems(("research", "commander")) }}</div>
+  </section>
+  <section id="universes" data-shot="worlds" data-side="none" class="mid" data-name="{{ T('landing_server_select_title') }}">
+    <div class="copy"><h2>{{ T("landing_server_select_title") }}</h2><p>{{ T("landing_server_select_sub") }}</p></div>
+    <div class="unis" style="--n:{{ GC_NETWORK_UNIVERSES|length }}">
+      {% for u in GC_NETWORK_UNIVERSES %}
+      {% set own = "dev" if u.authority else ("uni1" if u.key == "uni1" else "") %}
+      {% set target = "" if u.authority else "?network_target=" ~ u.key %}
+      {% set entry = u.url if u.authority else GC_NETWORK_AUTHORITY_URL %}
+      <article class="uni{% if not u.open %} shut{% endif %}" data-world="{{ u.key }}">
+        <h3>{{ T("landing_server_" ~ own ~ "_name") if own else u.label }}</h3>
+        <p class="state">{{ T("landing_server_live") if u.open else T("landing_server_preparing") }}</p>
+        {% if own %}<p>{{ T("landing_server_" ~ own ~ "_desc") }}</p><p class="meta">{{ T("landing_server_" ~ own ~ "_meta") }}</p>{% endif %}
+        <p class="acts">{% if u.open %}<a class="btn" data-warp href="{{ entry }}/register{{ target }}">{{ T("landing_server_register") }}</a><a class="btn quiet" data-warp href="{{ entry }}/login{{ target }}">{{ T("landing_server_login") }}</a>{% else %}<button class="btn quiet" type="button" disabled>{{ T("landing_server_soon") }}</button>{% endif %}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  <section id="end" data-shot="end" class="mid" data-name="{{ T('landing_network_heading') }}">
+    <div class="copy"><h2>{{ T("landing_final_heading") }}</h2>
+      <p class="acts"><a class="btn big" href="#universes">{{ T("landing_server_choose") }}</a></p>
+    </div>
+    <dl class="figures">
+      <div><dd>{{ ps.get("online_now", 0)|fmt_int }}</dd><dt>{{ T("landing_network_online_label") }}</dt></div>
+      <div><dd>{{ ps.get("total_players", 0)|fmt_int }}</dd><dt>{{ T("landing_network_registered_label") }}</dt></div>
+      <div><dd>{{ gs.get("galaxy_count", 1)|fmt_int }}</dd><dt>{{ T("landing_label_galaxies") }}</dt></div>
+    </dl>
+    {% set speeds = [("admin_label_production_speed", "production_speed"), ("admin_label_build_speed", "build_speed"), ("admin_label_research_speed", "research_speed"), ("admin_balance_shipyard_speed", "shipyard_speed")] %}
+    {% set fleet = [gs.get("fleet_speed_war", 1)|float, gs.get("fleet_speed_holding", 1)|float, gs.get("fleet_speed_peaceful", 1)|float] %}
+    <h3 class="sub">{{ T("landing_speeds_heading") }}</h3>
+    <dl class="figures small">
+      {% for label, key in speeds %}<div><dd>×{{ "%.1f"|format(gs.get(key, gs.get("speed", 1) if key == "build_speed" else 1)|float) }}</dd><dt>{{ T(label) }}</dt></div>{% endfor %}
+      {% if fleet[0] == fleet[1] == fleet[2] %}<div><dd>×{{ "%.1f"|format(fleet[0]) }}</dd><dt>{{ T("admin_label_fleet_speeds") }}</dt></div>
+      {% else %}{% for label in ("war", "holding", "peaceful") %}<div><dd>×{{ "%.1f"|format(fleet[loop.index0]) }}</dd><dt>{{ T("admin_label_fleet_speed_" ~ label) }}</dt></div>{% endfor %}{% endif %}
+    </dl>
+    <footer>{% for doc in ("imprint", "privacy", "terms", "withdrawal") %}<a href="{{ url_for('legal_view', doc=doc) }}">{{ T("legal_tab_" ~ doc) }}</a>{% endfor %}</footer>
+  </section>
+</main>
+{% if trailer.get("has_video") %}<dialog id="trailer" aria-label="{{ T('landing_trailer_watch') }}"><form method="dialog"><button class="btn quiet" aria-label="{{ T('close') }}">×</button></form><video controls playsinline preload="none">{% for src in trailer.get("sources", []) %}<source src="{{ url_for('static', filename=src.src, v=GC_ASSET_VERSION) }}" type="{{ src.type }}">{% endfor %}</video></dialog>{% endif %}
+{% include "partials/cookie_notice.html" %}
+{% include "partials/v2_gate_scripts.html" %}
+</body>
+</html>

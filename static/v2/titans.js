@@ -1,0 +1,59 @@
+'use strict';
+// Titanen aus Blender (tools/v2_meshes/titans.py): vier eigene Koerper, Fluegel hat nur der Leviathan
+const TITAN = {
+  ancient_leviathan(p, t) { // Schwingen schlagen langsam, der Koerper folgt
+    const w = Math.sin(t * 1.15), l = Math.sin(t * 1.15 - .7);
+    for (const [k, s] of [['R', 1], ['L', -1]]) {
+      p['wing' + k].rotation.set(l * .1, -s * (.05 + l * .1), s * (w * .3 - .04)); p['fin' + k].rotation.set(Math.sin(t * .9 + s) * .16, 0, s * Math.sin(t * .9) * .2); p['back' + k].rotation.set(Math.sin(t * .9 - 1) * .14, 0, s * Math.sin(t * .9 - 1) * .2);
+    }
+    p.tail1.rotation.set(Math.sin(t * 1.15 - 1.2) * .1, Math.sin(t * .55) * .14, 0); p.tail2.rotation.set(Math.sin(t * 1.15 - 2) * .16, Math.sin(t * .55 - .8) * .22, 0);
+    p.jaw.rotation.x = -.05 - Math.pow(Math.max(0, Math.sin(t * .37)), 6) * .3; return -w * .45;
+  },
+  planet_eater(p, t) { // Schweif windet sich, Kiefer oeffnet sich weit
+    for (let i = 1; i < 5; i++) p['tail' + i].rotation.set(Math.sin(t * .8 - i * .8) * .07 * Math.sqrt(i), Math.sin(t * .6 - i * .9) * .13, Math.sin(t * .5 - i) * .06);
+    for (const [k, s] of [['R', 1], ['L', -1]]) { p['fin' + k].rotation.set(Math.sin(t * .8 + s * .4) * .2, 0, s * Math.sin(t * .8) * .16); p['back' + k].rotation.set(Math.sin(t * .8 - 1.2) * .2, 0, s * Math.sin(t * .8 - 1) * .16); }
+    p.jaw.rotation.x = .1 - Math.pow(Math.sin(t * .42) * .5 + .5, 3) * .34; return Math.sin(t * .8) * .3;
+  },
+  rogue_ai_nexus(p, t) { // Ring dreht, Drohnen schweben
+    p.ring.rotation.y = t * .12; for (let i = 1; i < 4; i++) { const d = p['drone' + i]; d.userData.y ??= d.position.y; d.position.y = d.userData.y + Math.sin(t * .8 + i * 2) * .35; d.rotation.z = Math.sin(t * .5 + i) * .25; }
+    return Math.sin(t * .4) * .2;
+  },
+  void_titan(p, t) { // atmet, hebt das Schwert, Kanonen suchen Ziele, Truemmer kreisen
+    const b = Math.sin(t * .9); p.head.rotation.set(b * .04, Math.sin(t * .35) * .22, 0);
+    p.armL.rotation.set(-.1 - Math.pow(Math.max(0, Math.sin(t * .4)), 4) * .55, 0, -.05 + b * .03); p.armR.rotation.set(Math.sin(t * .5) * .1, 0, .05 - b * .03); p.legL.rotation.set(-.06 + b * .03, 0, -.03); p.legR.rotation.set(.1 - b * .03, 0, .03);
+    p.gunL.rotation.set(Math.sin(t * .3) * .12, Math.sin(t * .27) * .1, 0); p.gunR.rotation.set(Math.sin(t * .33 + 2) * .12, Math.sin(t * .3 + 1) * .1, 0); p.orbit1.rotation.y = t * .1; p.orbit2.rotation.y = -t * .07; return b * .18;
+  },
+};
+// Blitze: Anker als [Teil, x, y, z] -> [Teil, x, y, z]; zucken alle paar Bilder neu
+const ARCS = {
+  ancient_leviathan: ['R', 'L'].flatMap((k, i) => { const s = i ? -1 : 1, w = 'wing' + k; return [[w, 2, 1.2, .8, w, 9, 5.6, 5], [w, 5, 3, 1, w, 7, 3.4, 7], [w, 7, 4.6, 1.5, w, 10.5, 6.5, 6], ['', 1.8, 1.4, 1, w, 4, 2, 3]].map(q => q.map(v => v).map((v, j) => j === 1 || j === 5 ? v * s : v)); }),
+  planet_eater: [['', -1.2, 1.4, -7.4, 'jaw', -.9, -1.3, -2.6], ['', 1.2, 1.4, -7.6, 'jaw', .9, -1.3, -2.8]],
+  rogue_ai_nexus: [['', -3.2, 1, -4, 'drone1', 0, 0, 0], ['', 3.4, 2, -3.2, 'drone2', 0, 0, 0], ['', 1, -3.2, -3.6, 'drone3', 0, 0, 0], ['', -3.2, 1, -4, 'drone1', 0, 0, 0], ['', 3.4, 2, -3.2, 'drone2', 0, 0, 0]],
+  void_titan: [['gunR', 0, .6, 1, '', 2.6, 4.8, .5], ['gunL', 0, .6, 1, '', -2.6, 4.8, .5], ['armL', -2.6, -7.2, -3.5, 'armL', -4.8, -9.2, -9], ['armL', -3, -7.4, -5, 'armL', -5.5, -9.6, -10.5]],
+};
+function arcs(o, p, key) {
+  const L = ARCS[key], N = 15, P = new Float32Array(L.length * N * 6), g = new T.BufferGeometry(), at = new T.BufferAttribute(P, 3), a = new T.Vector3(), b = new T.Vector3(), q = new T.Vector3(), r = new T.Vector3(); g.setAttribute('position', at);
+  const m = new T.LineSegments(g, new T.LineBasicMaterial({ color: C3(key === 'ancient_leviathan' || key === 'void_titan' ? '#58b8ff' : '#5cf6ff').multiplyScalar(5), transparent: true, blending: T.AdditiveBlending, depthWrite: false })); m.frustumCulled = false; o.add(m); let n = 0;
+  const put = (v, k, x, y, z) => { v.set(x, y, z); for (let e = p[k]; e && e !== o; e = e.parent) { e.updateMatrix(); v.applyMatrix4(e.matrix); } return v; };
+  return t => { const f = t * 14 | 0; if (f === n) return; n = f; let i = 0; for (const [k, x, y, z, l, u, v, w] of L) { const on = Math.sin(f * 12.9 + i) > -.2; put(a, k, x, y, z); put(b, l, u, v, w); const d = a.distanceTo(b) * .05; q.copy(a); for (let j = 1; j <= N; j++) { r.copy(a).lerp(b, on ? j / N : 0); if (on && j < N) r.x += (Math.random() - .5) * d * 2, r.y += (Math.random() - .5) * d * 2, r.z += (Math.random() - .5) * d * 2; P.set([q.x, q.y, q.z, r.x, r.y, r.z], i); i += 6; q.copy(r); } } at.needsUpdate = true; };
+}
+const TITAN_R = { ancient_leviathan: 13, planet_eater: 12, rogue_ai_nexus: 11, void_titan: 11 };
+const TITAN_YAW = { ancient_leviathan: .85, planet_eater: 1.05, rogue_ai_nexus: .35, void_titan: .3 };
+const titanWait = {}, needTitan = key => titanWait[key] ??= (window.GC_V2_TITANS || {})[key] ? Mesh.load(window.GC_V2_TITANS[key]) : Promise.resolve(false); // erst laden, wenn er gebraucht wird
+function titan(key, r = 10) { // r = halbe Groesse in der Szene
+  if (!TITAN[key]) key = 'ancient_leviathan'; const g = new T.Group(), u = g.userData; u.key = key;
+  if (Mesh.has(key)) {
+    const o = Mesh.make(key, 0), p = o.userData.parts, k = r / TITAN_R[key];
+    for (let i = 4; i > 1; i--) { const a = p['tail' + (i - 1)], b = p['tail' + i]; if (a && b) { b.position.sub(a.position); a.add(b); } } // Glieder haengen aneinander
+    o.scale.setScalar(k); g.add(o); u.parts = p; const zap = arcs(o, p, key); u.tick = t => { o.position.y = TITAN[key](p, t) * k; zap(t); };
+  } else { const o = eater(); o.scale.setScalar(r / 9); g.add(o); u.tick = o.userData.tick; }
+  const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+  u.fly = (t, path, body = t) => { // fliegt eine Bahn und legt sich in die Kurve
+    path(t, a); path(t + .05, b); path(t + .3, c); g.position.copy(a); g.up.set(0, 1, 0); g.lookAt(b); g.rotateY(Math.PI); b.sub(a); c.sub(a);
+    g.rotateZ(clamp(Math.atan2(b.x * c.z - b.z * c.x, b.x * c.x + b.z * c.z) * .9, -.5, .5)); u.tick(body);
+  };
+  const flies = key === 'ancient_leviathan' || key === 'planet_eater'; // Maschine und Riese ziehen aufrecht, dem Betrachter zugewandt
+  u.roam = (t, path, eye) => { if (flies) return u.fly(t, path); path(t, a); g.position.copy(a); u.face(eye, t); u.tick(t); };
+  u.face = (eye, t) => { g.getWorldPosition(a); g.rotation.set(0, Math.atan2(eye.x - a.x, eye.z - a.z) + Math.PI + TITAN_YAW[key] + Math.sin(t * .23) * .22, 0); };
+  u.tick(0); return g;
+}
