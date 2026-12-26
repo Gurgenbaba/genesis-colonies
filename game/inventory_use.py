@@ -76,6 +76,14 @@ def _finish_inventory_due_work(
         )
         if isinstance(result, dict):
             last_result = result
+            if result.get("skipped_locked_planets"):
+                # Another transaction is finishing this player's queues: nothing was delivered here,
+                # so no value may be consumed on top of it.
+                last_result = {
+                    **result,
+                    "ok": False,
+                    "errors": [*(result.get("errors") or []), "queue_busy"],
+                }
         # Domain-targeted finishers already loop their own due head(s). Do not
         # keep retrying because an unrelated queue on the same planet is due.
         if domains:

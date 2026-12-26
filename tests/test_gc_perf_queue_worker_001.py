@@ -165,7 +165,7 @@ def test_postgres_planet_try_lock_is_nonblocking_skip_locked(monkeypatch):
     busy = _FakeConn(None)
     assert dbmod.try_lock_planet_for_update(busy, 175) is False
     assert len(busy.calls) == 1
-    assert "FOR UPDATE SKIP LOCKED" in busy.calls[0][0]
+    assert "FOR NO KEY UPDATE SKIP LOCKED" in busy.calls[0][0]
     assert busy.calls[0][1] == (175,)
 
     free = _FakeConn({"id": 175})
