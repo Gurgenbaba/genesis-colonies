@@ -192,7 +192,7 @@ const World = (() => {
   }
   const lim = () => { const c = CAM[view], h = c.home; c.to[0] = clamp(c.to[0], h[0] - c.pan[0], h[0] + c.pan[0]); c.to[2] = clamp(c.to[2], h[2] - c.pan[1], h[2] + c.pan[1]); c.to[4] = clamp(c.to[4], h[4] - c.az, h[4] + c.az); c.to[5] = clamp(c.to[5], c.pol[0], c.pol[1]); };
   function input(el) {
-    const pt = new Map(), desk = new T.Plane(new T.Vector3(0, 1, 0), -Halls.TY); let moved = 0, gap = 0, edgeT = 0, grab = null;
+    const pt = new Map(), desk = new T.Plane(new T.Vector3(0, 1, 0), typeof Halls === 'undefined' ? 0 : -Halls.TY) /* Start und Anmeldung laden keine Hallen */; let moved = 0, gap = 0, edgeT = 0, grab = null;
     const pick = (e, soft) => { const b = el.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - b.x) / b.width * 2 - 1, 1 - (e.clientY - b.y) / b.height * 2), cam); const L = []; SC[view].traverseVisible(o => { if (o.userData.pick) L.push(o); }); return ray.intersectObjects(L, false)[0]?.object.userData.pick || null; };
     el.addEventListener('pointerdown', e => { pt.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; grab = view === 'hall' && Halls.now?.drag && !focus && pt.size === 1 ? pick(e)?.k : null; try { el.setPointerCapture(e.pointerId); } catch { } });
     el.addEventListener('pointermove', e => {

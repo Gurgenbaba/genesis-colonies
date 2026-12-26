@@ -339,3 +339,15 @@ def test_templates_saved_in_the_world_can_be_bulk_launched():
         js = (V2 / name).read_text(encoding="utf-8")
         call = js[js.index("'/api/fleet/presets',"):][:900]
         assert all(key in call for key in ("mission_type", "target_galaxy", "target_system", "target_position", "speed_percent", "resources")), name
+
+
+def test_world_input_starts_without_the_halls_script(client, monkeypatch):
+    """Landing and login load world.js without halls.js, so start-up must not touch Halls unguarded."""
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    with client.session_transaction() as sess:
+        sess.clear()
+    html = client.get("/login").get_data(as_text=True)
+    assert "v2/world.js" in html and "v2/halls.js" not in html
+    world = (V2 / "world.js").read_text(encoding="utf-8")
+    start = world[world.index("function input(el)"):world.index("const pick = ")]
+    assert "typeof Halls === 'undefined'" in start and start.count("Halls.") == 1
