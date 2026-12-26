@@ -73,6 +73,7 @@ V2_PAGES = (
     ("utility", "imprint", "options_view", "imprint_short", "command_center", {}, {"window": "imprint"}),
     ("utility", "legal", "legal_view", "cookie_notice_privacy", "command_center", {}, {}),
     ("utility", "news", "news_view", "sidebar_version_title", "command_center", {}, {}),
+    ("utility", "admin", "admin_panel", "nav_admin", "command_center", {}, {"admin": True}),
     ("utility", "logout", "logout", "nav_logout", "command_center", {}, {"top": True}),
 )
 
@@ -102,6 +103,12 @@ def home_endpoint(player_id: int | None) -> str:
     return "v2_world_view" if player_id and is_v2_world_enabled_for(player_id) else "overview"
 
 
+def _is_admin() -> bool:
+    from .auth import get_current_user
+
+    return bool((get_current_user() or {}).get("is_admin"))
+
+
 def wants_classic_overview(player_id: int) -> bool:
     """False sends the request on to the 3D world. ``?classic=1`` is remembered until /v2 is opened again."""
     from flask import request, session
@@ -127,6 +134,8 @@ def world_target(endpoint: str) -> str | None:
         key = next((row[1] for row in V2_PAGES if row[2] == endpoint and not args), None)
     # Links with their own target (a message, a system, a promo code) keep their page.
     if wants_classic_overview(int(player_id)) or key is None or set(args) - {"tab"}:
+        return None
+    if key == "admin" and not _is_admin():
         return None
     return "" if key == "overview" else key
 
@@ -156,11 +165,13 @@ def build_v2_pages() -> Dict[str, Any]:
     from .i18n import current_locale, get_locale_dict
 
     text = get_locale_dict(current_locale())
+    admin = _is_admin()
     return {
         "groups": [{"key": key, "name": text.get("nav_section_" + key) or key} for key in V2_GROUPS],
         "list": [
             {"group": group, "key": key, "name": _page_name(text, label, key), "home": home, "url": url_for(endpoint, **args), **options}
             for group, key, endpoint, label, home, args, options in V2_PAGES
+            if admin or not options.get("admin")
         ],
     }
 
