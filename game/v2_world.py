@@ -110,8 +110,25 @@ def wants_classic_overview(player_id: int) -> bool:
         return True
     if request.args.get("classic"):
         session["v2_classic"] = True
-    in_page = request.headers.get("X-PJAX") or request.headers.get("Sec-Fetch-Dest") in ("iframe", "empty")
+    in_page = request.headers.get("X-PJAX") or request.headers.get("Sec-Fetch-Dest", "document") != "document"
     return bool(in_page or session.get("v2_classic"))
+
+
+def world_target(endpoint: str) -> str | None:
+    """Where an old page address leads with the 3D world on: ``""`` = the colony, ``"key"`` = a hall."""
+    from flask import request, session
+
+    player_id = session.get("user_id")
+    if request.method != "GET" or not player_id or endpoint in ("logout", "legal_view", "chat_popout_view"):
+        return None
+    args = request.args.to_dict()
+    key = next((row[1] for row in V2_PAGES if row[2] == endpoint and row[5].get("tab", "") == args.get("tab", "") and not row[6].get("window")), None)
+    if key is None:  # e.g. /buildings without a tab
+        key = next((row[1] for row in V2_PAGES if row[2] == endpoint and not args), None)
+    # Links with their own target (a message, a system, a promo code) keep their page.
+    if wants_classic_overview(int(player_id)) or key is None or set(args) - {"tab"}:
+        return None
+    return "" if key == "overview" else key
 
 
 def build_v2_texts() -> Dict[str, str]:

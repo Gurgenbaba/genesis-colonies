@@ -329,7 +329,7 @@ def test_promo_link_lands_in_the_shop_hall_only_when_the_world_is_on(client, mon
         assert sess["shop_promo_code"]["code"] == "NOVA"
     assert client.get("/api/v2/page/shop").get_json()["data"]["promo"] == "NOVA"
     assert client.get("/shop?cancelled=1").headers["Location"].endswith("/v2#shop/cart")
-    assert client.get("/shop").status_code == 200  # the classic page stays reachable
+    assert client.get("/shop").headers["Location"].endswith("/v2#shop")  # the classic page stays reachable
     assert client.get("/shop?promo=NOVA", headers={"Sec-Fetch-Dest": "iframe"}).status_code == 200
 
 
@@ -391,3 +391,29 @@ def test_the_old_overview_leads_into_the_world_unless_classic_was_chosen(client,
     assert client.get("/overview").status_code == 302
     # the fallback without 3D must not bounce back into the world
     assert "/overview?classic=1" in (V2 / "live.js").read_text(encoding="utf-8")
+
+
+def test_old_page_addresses_open_their_hall(client, monkeypatch):
+    assert client.get("/ranking").status_code == 200
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    for old, new in {"/ranking": "#ranking", "/buildings": "#bld_resources", "/buildings?tab=military": "#bld_military", "/fleet": "#fleet", "/options": "#options"}.items():
+        assert client.get(old).headers["Location"].endswith("/v2" + new), old
+    # windows inside the world, page fragments and links with their own target stay as they are
+    assert client.get("/ranking", headers={"Sec-Fetch-Dest": "iframe"}).status_code == 200
+    assert client.get("/ranking", headers={"X-PJAX": "1"}).status_code == 200
+    assert client.get("/galaxy?galaxy=1&system=2").status_code == 200
+    assert client.get("/legal").status_code == 200
+    client.get("/overview?classic=1")
+    assert client.get("/ranking").status_code == 200
+
+
+def test_every_hall_an_old_address_leads_to_exists():
+    from game.v2_world import V2_PAGES
+
+    decks = (V2 / "decks.js").read_text(encoding="utf-8")
+    native = re.search(r"const NATIVE = \{(.*?)\};", (V2 / "live.js").read_text(encoding="utf-8"), re.S).group(1)
+    for row in V2_PAGES:
+        if row[2] in ("logout", "legal_view", "chat_popout_view"):
+            continue
+        key = row[1]
+        assert re.search(rf"\b{key}\s*[:=]", decks) or re.search(rf"\bDEF\.{key}\b", decks) or f"{key}:" in native, key

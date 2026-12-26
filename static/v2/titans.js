@@ -35,17 +35,31 @@ function arcs(o, p, key) {
   const L = ARCS[key], N = 15, P = new Float32Array(L.length * N * 6), g = new T.BufferGeometry(), at = new T.BufferAttribute(P, 3), a = new T.Vector3(), b = new T.Vector3(), q = new T.Vector3(), r = new T.Vector3(); g.setAttribute('position', at);
   const m = new T.LineSegments(g, new T.LineBasicMaterial({ color: C3(key === 'ancient_leviathan' || key === 'void_titan' ? '#58b8ff' : '#5cf6ff').multiplyScalar(5), transparent: true, blending: T.AdditiveBlending, depthWrite: false })); m.frustumCulled = false; o.add(m); let n = 0;
   const put = (v, k, x, y, z) => { v.set(x, y, z); for (let e = p[k]; e && e !== o; e = e.parent) { e.updateMatrix(); v.applyMatrix4(e.matrix); } return v; };
-  return t => { const f = t * 14 | 0; if (f === n) return; n = f; let i = 0; for (const [k, x, y, z, l, u, v, w] of L) { const on = Math.sin(f * 12.9 + i) > -.2; put(a, k, x, y, z); put(b, l, u, v, w); const d = a.distanceTo(b) * .05; q.copy(a); for (let j = 1; j <= N; j++) { r.copy(a).lerp(b, on ? j / N : 0); if (on && j < N) r.x += (Math.random() - .5) * d * 2, r.y += (Math.random() - .5) * d * 2, r.z += (Math.random() - .5) * d * 2; P.set([q.x, q.y, q.z, r.x, r.y, r.z], i); i += 6; q.copy(r); } } at.needsUpdate = true; };
+  const cool = m.material.color.clone(), hot = C3('#ff5a2a').multiplyScalar(7);
+  return (t, w = 0, hit = 0) => { m.material.color.copy(cool).lerp(hot, w).multiplyScalar(1 + hit * 2); const f = t * (14 + w * 10) | 0; if (f === n) return; n = f; let i = 0; for (const [k, x, y, z, l, u, v, w] of L) { const on = Math.sin(f * 12.9 + i) > -.2; put(a, k, x, y, z); put(b, l, u, v, w); const d = a.distanceTo(b) * .05; q.copy(a); for (let j = 1; j <= N; j++) { r.copy(a).lerp(b, on ? j / N : 0); if (on && j < N) r.x += (Math.random() - .5) * d * 2, r.y += (Math.random() - .5) * d * 2, r.z += (Math.random() - .5) * d * 2; P.set([q.x, q.y, q.z, r.x, r.y, r.z], i); i += 6; q.copy(r); } } at.needsUpdate = true; };
 }
 const TITAN_R = { ancient_leviathan: 13, planet_eater: 12, rogue_ai_nexus: 11, void_titan: 11 };
 const TITAN_YAW = { ancient_leviathan: .85, planet_eater: 1.05, rogue_ai_nexus: .35, void_titan: .3 };
 const titanWait = {}, needTitan = key => titanWait[key] ??= (window.GC_V2_TITANS || {})[key] ? Mesh.load(window.GC_V2_TITANS[key]) : Promise.resolve(false); // erst laden, wenn er gebraucht wird
 function titan(key, r = 10) { // r = halbe Groesse in der Szene
-  if (!TITAN[key]) key = 'ancient_leviathan'; const g = new T.Group(), u = g.userData; u.key = key;
+  if (!TITAN[key]) key = 'ancient_leviathan'; const g = new T.Group(), u = g.userData; u.key = key; const mood = u.mood = { hit: 0, rage: 0, dead: 0 };
   if (Mesh.has(key)) {
     const o = Mesh.make(key, 0), p = o.userData.parts, k = r / TITAN_R[key];
     for (let i = 4; i > 1; i--) { const a = p['tail' + (i - 1)], b = p['tail' + i]; if (a && b) { b.position.sub(a.position); a.add(b); } } // Glieder haengen aneinander
-    o.scale.setScalar(k); g.add(o); u.parts = p; const zap = arcs(o, p, key); u.tick = t => { o.position.y = TITAN[key](p, t) * k; zap(t); };
+    o.scale.setScalar(k); g.add(o); u.parts = p; const zap = arcs(o, p, key), glow = halo('#ff3a1a', 30, 0); glow.position.z = -2; g.add(glow); let last = 0, clock = 0, w = 0, base = null;
+    // Stimmung: Treffer wirft den Koerper zurueck, Wut beschleunigt ihn und faerbt die Blitze, der Tod reisst ihn in seine Teile
+    u.tick = t => {
+      const dt = clamp(t - last, 0, .1); last = t; w += (mood.rage - w) * Math.min(1, dt * 2); clock = Math.abs(t - clock) > 1e3 || !w && !mood.dead ? t : clock + dt * (1 + w * 1.1); const h = mood.hit, d = mood.dead;
+      if (!d) {
+        if (base) { for (const [e, q, r] of base) { e.position.copy(q); e.rotation.copy(r); } base = null; o.scale.setScalar(k); }
+        const y = TITAN[key](p, clock), j = h * h * .5 + w * .06; if (p.jaw) p.jaw.rotation.x -= w * .16 + h * .22; if (p.head) p.head.rotation.x += h * .3;
+        o.position.set(Math.sin(t * 61) * j * k, (y + Math.sin(t * 47) * j) * k, h * 1.6 * k); o.rotation.set(-h * .16, Math.sin(t * 38) * h * .05, Math.sin(t * 29) * h * .07); glow.scale.setScalar(r * 3.2); glow.material.opacity = w * (.26 + Math.sin(t * 5) * .1);
+      } else {
+        base ??= o.children.map(e => [e, e.position.clone(), e.rotation.clone()]); base.forEach(([e, q, r0], i) => { if (e.isLineSegments) return; const a = i * 2.4, f = d * d * 9; e.position.set(q.x * (1 + d * .6) + Math.cos(a) * f, q.y * (1 + d * .4) + Math.sin(a * 1.7) * f, q.z + Math.sin(a) * f); e.rotation.set(r0.x + d * d * Math.sin(a) * 1.8, r0.y + d * d * Math.cos(a) * 1.8, r0.z + d * d * Math.sin(a * 2)); });
+        o.position.set(Math.sin(t * 61) * .4 * k, -d * d * 2 * k, 0); o.rotation.z = d * d * .7; o.scale.setScalar(k * (1 - Math.pow(d, 7))); glow.scale.setScalar(r * (3 + d * 2)); glow.material.opacity = d * .7;
+      }
+      zap(t, Math.max(w, d), h);
+    };
   } else { const o = eater(); o.scale.setScalar(r / 9); g.add(o); u.tick = o.userData.tick; }
   const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
   u.fly = (t, path, body = t) => { // fliegt eine Bahn und legt sich in die Kurve
