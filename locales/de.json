@@ -9407,7 +9407,6 @@
   "v2_fx_level": "Stufe",
   "v2_fx_capacity": "Kapazität",
   "v2_menu": "Kommando",
-  "v2_cockpit": "Klassisches Cockpit",
   "v2_debris": "Trümmerfeld",
   "v2_colony_name": "Name der neuen Kolonie",
   "v2_speed": "Tempo",
@@ -9510,5 +9509,6 @@
   "v2_kind": "Art",
   "v2_pick_target": "Vorlage geladen. Wähle jetzt ein Ziel.",
   "v2_earlier": "Früher",
-  "v2_later": "Später"
+  "v2_later": "Später",
+  "v2_flight_kind": "Auftrag"
 }

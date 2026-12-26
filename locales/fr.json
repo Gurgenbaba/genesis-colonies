@@ -9407,7 +9407,6 @@
   "v2_fx_level": "Niveau",
   "v2_fx_capacity": "Capacité",
   "v2_menu": "Commandement",
-  "v2_cockpit": "Cockpit classique",
   "v2_debris": "Champ de débris",
   "v2_colony_name": "Nom de la nouvelle colonie",
   "v2_speed": "Vitesse",
@@ -9510,5 +9509,6 @@
   "v2_kind": "Type",
   "v2_pick_target": "Modèle chargé. Choisissez une cible.",
   "v2_earlier": "Plus tôt",
-  "v2_later": "Plus tard"
+  "v2_later": "Plus tard",
+  "v2_flight_kind": "Mission"
 }

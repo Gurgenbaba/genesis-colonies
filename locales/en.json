@@ -9407,7 +9407,6 @@
   "v2_fx_level": "Level",
   "v2_fx_capacity": "Capacity",
   "v2_menu": "Command",
-  "v2_cockpit": "Classic cockpit",
   "v2_debris": "Debris field",
   "v2_colony_name": "Name of the new colony",
   "v2_speed": "Speed",
@@ -9510,5 +9509,6 @@
   "v2_kind": "Type",
   "v2_pick_target": "Template loaded. Now pick a target.",
   "v2_earlier": "Earlier",
-  "v2_later": "Later"
+  "v2_later": "Later",
+  "v2_flight_kind": "Mission"
 }

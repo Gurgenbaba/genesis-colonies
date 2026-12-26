@@ -9407,7 +9407,6 @@
   "v2_fx_level": "Poziom",
   "v2_fx_capacity": "Zdolność",
   "v2_menu": "Dowodzenie",
-  "v2_cockpit": "Klasyczny kokpit",
   "v2_debris": "Pole szczątków",
   "v2_colony_name": "Nazwa nowej kolonii",
   "v2_speed": "Prędkość",
@@ -9510,5 +9509,6 @@
   "v2_kind": "Rodzaj",
   "v2_pick_target": "Szablon wczytany. Wybierz cel.",
   "v2_earlier": "Wcześniej",
-  "v2_later": "Później"
+  "v2_later": "Później",
+  "v2_flight_kind": "Misja"
 }

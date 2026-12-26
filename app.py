@@ -6799,6 +6799,16 @@ def shop_view():
 
     from game.shop import serialize_catalog_for_client
     from game.story.free_shop import get_free_shop_state
+    from game.v2_world import is_v2_world_enabled_for
+
+    # Shared promo links and a cancelled payment land in the 3D shop hall when the 3D world is on.
+    if (request.args.get("promo") or request.args.get("cancelled")) and request.headers.get("Sec-Fetch-Dest") != "iframe":
+        if is_v2_world_enabled_for(int(session["user_id"])):
+            if request.args.get("promo"):
+                _set_shop_promo_sticky(str(request.args["promo"]).strip())
+            if request.args.get("cancelled"):
+                flash(T("shop_cancelled"), "info")
+            return redirect(url_for("v2_world_view") + ("#shop" if request.args.get("promo") else "#shop/cart"))
 
     shop_state = {"ready": False, "enabled": False, "products": [], "providers": []}
     free_shop_state: Dict[str, Any] = {

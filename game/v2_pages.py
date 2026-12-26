@@ -69,7 +69,9 @@ V2_PAGE_TEXTS: Dict[str, tuple] = {
     "evolution": ("pe_", "trait_", "spec_"),
     "techtree": ("techtree_", "effect_"),
     "banned": ("banned_",),
-    "options": ("options_", "mail_updates_", "overview_planet_", "planet_"),
+    "options": ("options_", "mail_updates_", "overview_planet_", "planet_", "discord_unlink"),
+    "cockpit": ("overview_", "wb_", "titan_mission_", "nav_live_events", "network_universe", "options_p"),
+    "stage": ("buildings_stage_", "buildings_nav_tab_"),
     "codex": ("codex_band", "codex_title", "codex_faq_title", "codex_locked"),
     "chat": ("chat_",),
     "search": ("search_",),
@@ -149,6 +151,46 @@ def _profile(uid: int) -> Dict[str, Any]:
     return out
 
 
+def _cockpit(uid: int, conn: Any) -> Dict[str, Any]:
+    from flask import current_app, url_for
+
+    from .overview_page import build_overview_live_events, build_planet_meta
+    from .planet_evolution.repository import get_context_planet
+    from .world_boss_companions import build_overview_companions
+
+    env = current_app.jinja_env.globals
+    here, authority = env.get("GC_NETWORK_UNIVERSE_KEY"), env.get("GC_NETWORK_AUTHORITY_KEY")
+    universes = []
+    for row in env.get("GC_NETWORK_UNIVERSES") or []:  # same ways in as the classic universe switcher
+        if not env.get("GC_NETWORK_ENABLED") or not row.get("open"):
+            continue
+        if row.get("current"):
+            url = ""
+        elif row.get("authority"):
+            url = f"{row['url']}/overview"
+        elif here == authority:
+            url = url_for("network_universe_enter", target_key=row["key"])
+        else:
+            url = f"{env.get('GC_NETWORK_AUTHORITY_URL')}/network/universe/{row['key']}/enter"
+        universes.append({"key": row["key"], "label": row["label"], "url": url})
+    row = conn.execute("SELECT name FROM players WHERE id = ?;", (int(uid),)).fetchone()
+    return {
+        "commander": str(row["name"] if row else ""),
+        "planet": build_planet_meta(dict(get_context_planet(uid, conn=conn)), conn=conn),
+        "companions": build_overview_companions(uid, conn=conn),
+        "live": build_overview_live_events(user_id=uid, conn=conn),
+        "universes": universes if len(universes) > 1 else [],
+    }
+
+
+def _stage(uid: int, conn: Any) -> Dict[str, Any]:
+    from .buildings import resolve_stage_layout
+    from .planet_evolution.repository import get_active_planet_id
+
+    planet_id = int(get_active_planet_id(uid, conn=conn) or 0)
+    return {"planet_id": planet_id, "layout": resolve_stage_layout(planet_id, conn=conn)}
+
+
 def _banned() -> Dict[str, Any]:
     from .admin import get_public_ban_list
 
@@ -156,9 +198,10 @@ def _banned() -> Dict[str, Any]:
 
 
 def _options(uid: int) -> Dict[str, Any]:
+    from .discord_auth import discord_link_snapshot
     from .options import get_options_snapshot
 
-    return {"options": get_options_snapshot(uid)}
+    return {"options": get_options_snapshot(uid), "discord": discord_link_snapshot(uid)}
 
 
 def _codex(uid: int, conn: Any) -> Dict[str, Any]:
@@ -187,6 +230,8 @@ def _legal(uid: int, conn: Any) -> Dict[str, Any]:
 
 
 V2_LOADERS: Dict[str, Callable[[int, Any], Dict[str, Any]]] = {
+    "cockpit": _cockpit,
+    "stage": _stage,
     "empire": _empire,
     "trader": _trader,
     "login_rewards": _login_rewards,
@@ -221,7 +266,9 @@ def v2_page_texts(key: str) -> Dict[str, str]:
 
 
 def load_v2_page(key: str, user_id: int) -> Dict[str, Any] | None:
-    from flask import current_app
+    import time
+
+    from flask import current_app, session
 
     from .db import begin_write_transaction, db, rollback
     from .i18n import get_locale_dict
@@ -234,6 +281,10 @@ def load_v2_page(key: str, user_id: int) -> Dict[str, Any] | None:
             endpoint, args = adapter.match(path, method="GET")
             response = current_app.make_response(current_app.view_functions[endpoint](**args))
             out[name] = response.get_json(silent=True) or {}
+        if key == "shop":  # the code from a promo link, also while the cart is still empty
+            sticky = session.get("shop_promo_code") or {}
+            alive = isinstance(sticky, dict) and float(sticky.get("expires_at") or 0) >= time.time()
+            out["promo"] = str(sticky.get("code") or "") if alive else ""
         if key == "news":  # the entries are all in the timeline again
             out["news"].pop("entries", None)
     elif key == "banned":

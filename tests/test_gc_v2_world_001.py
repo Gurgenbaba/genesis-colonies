@@ -186,14 +186,14 @@ def test_every_hall_gets_its_data(client, monkeypatch):
 
 
 def test_every_page_is_a_hall_or_a_room():
-    """No page may silently fall back to the classic tables; the cockpit is the classic UI on purpose."""
+    """No page may silently fall back to the classic tables."""
     from game.v2_world import V2_PAGES
 
     decks = (V2 / "decks.js").read_text(encoding="utf-8")
     native = re.search(r"const NATIVE = \{(.*?)\};", (V2 / "live.js").read_text(encoding="utf-8"), re.S).group(1)
     halls = set(re.findall(r"\b([a-z_]+): \{ scene:", decks)) | set(re.findall(r"DEF\.([a-z_]+) = ", decks))
     keys = {page[1] for page in V2_PAGES if not page[6].get("top")}
-    assert keys - halls - set(re.findall(r"(\w+): \(\) =>", native)) == {"cockpit"}
+    assert keys - halls - set(re.findall(r"(\w+): \(\) =>", native)) == set()
 
 
 def test_locked_codex_articles_stay_secret(client, monkeypatch):
@@ -213,7 +213,7 @@ def test_only_the_own_profile_offers_unlocks(client, monkeypatch):
 
 def test_every_text_the_client_uses_exists_in_all_locales():
     used = set()
-    for name in ("live.js", "decks.js", "pages.js"):
+    for name in ("live.js", "decks.js", "pages.js", "voice.js"):
         used |= set(re.findall(r"'(v2_[a-z0-9_]+[a-z0-9])'", (V2 / name).read_text(encoding="utf-8")))
     used |= set(re.findall(r"T\('(v2_[a-z0-9_]+)'\)", (ROOT / "templates" / "v2_world.html").read_text(encoding="utf-8")))
     assert len(used) > 20
@@ -287,3 +287,55 @@ def test_checkout_asks_for_both_confirmations():
     pay = text[text.index("async function pay("):text.index("function till(")]
     assert pay.index("!f.agb || !f.digital") < pay.index("/api/shop/checkout")
     assert "/legal/withdrawal" in text and "/legal/terms" in text
+
+
+# ---------- The last classic-only functions ----------
+def _hall(client, key):
+    return client.get(f"/api/v2/page/{key}").get_json()["data"]
+
+
+def test_stage_layout_round_trip(client, monkeypatch):
+    """What is dragged on the 3D stage is the same stored layout the classic page shows."""
+    from game.buildings import BASE_COST
+
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    before = _hall(client, "stage")["layout"]
+    assert set(before) <= set(BASE_COST) and len(before) > 15
+    body = {"positions": [{"building_key": "metal_mine", "left_pct": 61, "top_pct": 22}]}
+    assert client.post("/api/buildings/stage-layout", json=body).get_json()["ok"]
+    moved = _hall(client, "stage")["layout"]
+    assert (moved["metal_mine"]["left_pct"], moved["metal_mine"]["top_pct"]) == (61.0, 22.0)
+    assert moved["solar_plant"] == before["solar_plant"]
+    assert client.post("/api/buildings/stage-layout", json={"reset": True}).get_json()["ok"]
+    assert _hall(client, "stage")["layout"] == before
+
+
+def test_cockpit_and_options_carry_the_header_functions(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    cockpit = _hall(client, "cockpit")
+    assert cockpit["commander"] and cockpit["planet"]["relocation"]["can_start"] in (True, False)
+    assert len(cockpit["companions"]["slots"]) == 4 and isinstance(cockpit["live"], list)
+    discord = _hall(client, "options")["discord"]
+    assert discord["discord_linked"] is False and "discord_unlink_requires_password" in discord
+
+
+def test_promo_link_lands_in_the_shop_hall_only_when_the_world_is_on(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "off")
+    assert client.get("/shop?promo=NOVA").status_code == 200
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    response = client.get("/shop?promo=NOVA")
+    assert response.status_code == 302 and response.headers["Location"].endswith("/v2#shop")
+    with client.session_transaction() as sess:
+        assert sess["shop_promo_code"]["code"] == "NOVA"
+    assert client.get("/api/v2/page/shop").get_json()["data"]["promo"] == "NOVA"
+    assert client.get("/shop?cancelled=1").headers["Location"].endswith("/v2#shop/cart")
+    assert client.get("/shop").status_code == 200  # the classic page stays reachable
+    assert client.get("/shop?promo=NOVA", headers={"Sec-Fetch-Dest": "iframe"}).status_code == 200
+
+
+def test_templates_saved_in_the_world_can_be_bulk_launched():
+    """A bulk launch needs mission and target; both ways of saving must send them."""
+    for name in ("decks.js", "live.js"):
+        js = (V2 / name).read_text(encoding="utf-8")
+        call = js[js.index("'/api/fleet/presets',"):][:900]
+        assert all(key in call for key in ("mission_type", "target_galaxy", "target_system", "target_position", "speed_percent", "resources")), name

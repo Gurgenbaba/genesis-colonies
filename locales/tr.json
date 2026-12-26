@@ -9407,7 +9407,6 @@
   "v2_fx_level": "Seviye",
   "v2_fx_capacity": "Kapasite",
   "v2_menu": "Komuta",
-  "v2_cockpit": "Klasik kokpit",
   "v2_debris": "Enkaz alanı",
   "v2_colony_name": "Yeni koloninin adı",
   "v2_speed": "Hız",
@@ -9510,5 +9509,6 @@
   "v2_kind": "Tür",
   "v2_pick_target": "Şablon yüklendi. Şimdi bir hedef seç.",
   "v2_earlier": "Daha önce",
-  "v2_later": "Daha sonra"
+  "v2_later": "Daha sonra",
+  "v2_flight_kind": "Görev"
 }
