@@ -351,3 +351,43 @@ def test_world_input_starts_without_the_halls_script(client, monkeypatch):
     world = (V2 / "world.js").read_text(encoding="utf-8")
     start = world[world.index("function input(el)"):world.index("const pick = ")]
     assert "typeof Halls === 'undefined'" in start and start.count("Halls.") == 1
+
+
+@pytest.mark.parametrize("lang", ["en", "de", "tr"])
+def test_every_v2_text_follows_the_players_language(client, monkeypatch, lang):
+    """The page and the hall data used to fall back to German names for everybody."""
+    from game import i18n
+
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    i18n.set_player_locale(client.uid, lang)
+    want = i18n.get_locale_dict(lang)
+    html = client.get("/v2").get_data(as_text=True)
+    boot = json.loads(re.search(r'<script id="gc-v2" type="application/json">(.*?)</script>', html, re.S).group(1))
+    assert want["v2_classic"] in html
+    wrong = [key for key, text in boot["text"].items() if text != want[key]]
+    assert not wrong, wrong[:5]
+    hall = client.get("/api/v2/page/stage").get_json()
+    assert hall["text"] and all(text == want[key] for key, text in hall["text"].items())
+
+
+def test_planet_strip_never_reaches_under_the_main_buttons():
+    css = (V2 / "world.css").read_text(encoding="utf-8")
+    strip = re.search(r"^#worlds\{([^}]*)\}", css, re.M).group(1)
+    assert "wrap-reverse" in strip and "50vw - var(--nav" in strip and "overflow-y:auto" in strip
+    assert "'--nav'" in (V2 / "live.js").read_text(encoding="utf-8")
+
+
+def test_the_old_overview_leads_into_the_world_unless_classic_was_chosen(client, monkeypatch):
+    assert client.get("/overview").status_code == 200
+    assert 'href="/v2"' not in client.get("/overview").get_data(as_text=True)
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    assert client.get("/overview").headers["Location"].endswith("/v2")
+    assert client.get("/overview", headers={"X-PJAX": "1"}).status_code == 200
+    classic = client.get("/overview?classic=1")
+    assert classic.status_code == 200 and 'href="/v2"' in classic.get_data(as_text=True)
+    assert client.get("/overview").status_code == 200
+    world = client.get("/v2").get_data(as_text=True)
+    assert 'href="/overview?classic=1"' in world
+    assert client.get("/overview").status_code == 302
+    # the fallback without 3D must not bounce back into the world
+    assert "/overview?classic=1" in (V2 / "live.js").read_text(encoding="utf-8")

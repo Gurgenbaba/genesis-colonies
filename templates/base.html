@@ -242,6 +242,10 @@
                 <span class="gc-admin-badge" aria-label="Administrator">ADMIN</span>
               {% endif %}
             </div>
+            {% if V2_WORLD_ON %}
+              <a href="{{ url_for('v2_world_view') }}" target="_top" data-no-pjax
+                 class="gc-btn gc-btn-primary gc-btn-sm">{{ T('v2_to_world') }}</a>
+            {% endif %}
             <a href="{{ url_for('logout') }}"
                class="gc-btn gc-btn-outline gc-btn-sm logout-btn"
                aria-label="{{ T('nav_logout', 'Abmelden') }}">

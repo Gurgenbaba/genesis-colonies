@@ -1096,10 +1096,13 @@ def inject_globals():
     except Exception:
         header_prod_per_hour = {}
 
+    from game.v2_world import home_endpoint
+
     return dict(
         T=T,
         T_DATA=get_locale_dict(active_locale),
         GC_LOCALE=active_locale,
+        V2_WORLD_ON=home_endpoint(session.get("user_id")) == "v2_world_view",
         SUPPORTED_LANGUAGES=SUPPORTED_LANGUAGES,
         GC_ASSET_VERSION=get_asset_version(),
         GC_CLIENT_CONFIG=client_runtime_config,
@@ -2328,6 +2331,12 @@ def legal_view(doc: str | None = None):
 def overview():
     import time
 
+    from game.v2_world import wants_classic_overview
+
+    # With the 3D world on, the old overview only opens for players who ask for the classic view.
+    if not wants_classic_overview(int(session["user_id"])):
+        return redirect(url_for("v2_world_view"))
+
     from game.live_state import current_ssr_perf, finish_ssr_perf, start_ssr_perf
 
     start_ssr_perf("/overview")
@@ -2620,6 +2629,7 @@ def v2_world_view():
     user_id = int(session["user_id"])
     if not is_v2_world_enabled_for(user_id):
         abort(404)
+    session.pop("v2_classic", None)
     return render_template(
         "v2_world.html",
         three_js_url=THREE_JS_URL,

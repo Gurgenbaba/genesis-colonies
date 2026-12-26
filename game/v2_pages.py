@@ -259,10 +259,10 @@ def with_texts(value: Any, text: Dict[str, str]) -> Any:
 
 
 def v2_page_texts(key: str) -> Dict[str, str]:
-    from .i18n import get_locale_dict
+    from .i18n import current_locale, get_locale_dict
 
     prefixes = V2_PAGE_TEXTS.get(key)
-    return {k: v for k, v in get_locale_dict().items() if k.startswith(prefixes)} if prefixes else {}
+    return {k: v for k, v in get_locale_dict(current_locale()).items() if k.startswith(prefixes)} if prefixes else {}
 
 
 def load_v2_page(key: str, user_id: int) -> Dict[str, Any] | None:
@@ -271,7 +271,7 @@ def load_v2_page(key: str, user_id: int) -> Dict[str, Any] | None:
     from flask import current_app, session
 
     from .db import begin_write_transaction, db, rollback
-    from .i18n import get_locale_dict
+    from .i18n import current_locale, get_locale_dict
 
     out: Dict[str, Any] = {}
     key = "support" if key == "tickets" else key
@@ -303,4 +303,4 @@ def load_v2_page(key: str, user_id: int) -> Dict[str, Any] | None:
             conn.close()
     else:
         return None
-    return with_texts(out, get_locale_dict())
+    return with_texts(out, get_locale_dict(current_locale()))
