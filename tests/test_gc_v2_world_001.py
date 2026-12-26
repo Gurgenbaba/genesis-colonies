@@ -1,0 +1,341 @@
+"""GC-V2-WORLD-001 - the 3D world page: flag isolation, page data, client/server key contract."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+import os
+from pathlib import Path
+
+import pytest
+
+import game.db as dbmod
+import game.models as models
+
+ROOT = Path(__file__).resolve().parent.parent
+V2 = ROOT / "static" / "v2"
+
+
+@pytest.fixture(scope="module")
+def template_db(tmp_path_factory):
+    path = tmp_path_factory.mktemp("gc_v2_template") / "template.db"
+    env = {**os.environ, "GC_DB_PATH": str(path), "GC_SKIP_MIGRATION_CHECK": "1"}
+    result = subprocess.run([sys.executable, str(ROOT / "migrate.py")], cwd=str(ROOT), capture_output=True, text=True, env=env)
+    assert result.returncode == 0, result.stderr or result.stdout
+    return path
+
+
+@pytest.fixture()
+def client(template_db, tmp_path, monkeypatch):
+    db_file = tmp_path / "v2.db"
+    shutil.copy(template_db, db_file)
+    monkeypatch.setenv("GC_SKIP_MIGRATION_CHECK", "1")
+    monkeypatch.setenv("GC_DB_PATH", str(db_file))
+    monkeypatch.setattr(dbmod, "DB_PATH", db_file)
+    monkeypatch.setattr(models, "DB_PATH", db_file)
+    monkeypatch.delenv("GC_V2_WORLD", raising=False)
+    monkeypatch.delenv("GC_V2_WORLD_USER_IDS", raising=False)
+    models.init_db()
+    ok, err, info = models.create_user("v2_user", "secret123")
+    assert ok, err
+    from app import app as flask_app
+
+    c = flask_app.test_client()
+    with c.session_transaction() as sess:
+        sess["user_id"] = int(info["id"])
+        sess["username"] = "v2_user"
+    c.uid = int(info["id"])
+    return c
+
+
+def test_flag_is_off_by_default(client):
+    assert client.get("/v2").status_code == 404
+    assert client.get("/api/v2/research").status_code == 404
+
+
+def test_test_mode_is_an_allow_list(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "test")
+    assert client.get("/v2").status_code == 404
+    monkeypatch.setenv("GC_V2_WORLD_USER_IDS", f"999999; {client.uid}")
+    assert client.get("/v2").status_code == 200
+
+
+def test_page_carries_texts_and_token(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    html = client.get("/v2").get_data(as_text=True)
+    boot = json.loads(re.search(r'<script id="gc-v2" type="application/json">(.*?)</script>', html, re.S).group(1))
+    assert boot["csrf"]
+    from game.research import RESEARCH_TECHS
+
+    for key in ("building_metal_mine", "fleet_ship_falcon_interceptor", "defense_flak_array", "troop_militia", "v2_upgrade", *RESEARCH_TECHS):
+        assert boot["text"].get(key), key
+
+
+def test_page_has_exactly_one_state_poller(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    html = client.get("/v2").get_data(as_text=True)
+    assert "main.js" not in html and html.count("v2/live.js") == 1
+    others = [p for p in (ROOT / "templates").rglob("*.html") if p.name != "v2_world.html"]
+    assert not [p.name for p in others if "v2/live.js" in p.read_text(encoding="utf-8")]
+
+
+def test_research_endpoint_is_read_only(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    body = client.get("/api/v2/research").get_json()
+    from game.research import RESEARCH_TECHS
+
+    assert body["ok"] and {t["key"] for t in body["techs"]} == set(RESEARCH_TECHS)
+    assert body["jobs"] == []
+
+
+def test_every_building_and_ship_has_a_model():
+    from game.buildings import BASE_COST
+    from game.fleet_defs import SHIPS
+
+    src = (V2 / "models.js").read_text(encoding="utf-8")
+    for key in BASE_COST:
+        assert re.search(rf"\b{key}\b", src), f"no 3D model for building {key}"
+    missing = {key for key in SHIPS if not re.search(rf"\b{key}\b", src)}
+    assert not missing, missing
+
+
+def _pack(name):
+    import gzip
+
+    return gzip.decompress((V2 / "meshes" / f"{name}.bin").read_bytes())
+
+
+def test_mesh_packs_hold_every_ship_and_building():
+    from game.buildings import BASE_COST
+    from game.fleet_defs import SHIPS
+
+    ships, city = _pack("ships"), _pack("city")
+    assert not {k for k in SHIPS if f'"{k}"'.encode() not in ships}
+    assert not {k for k in BASE_COST if f'"{k}"'.encode() not in city}
+
+
+def test_mesh_packs_stay_light():
+    packs = {p.stem: p.stat().st_size for p in (V2 / "meshes").glob("*.bin")}
+    titans = {k: v for k, v in packs.items() if k.startswith("titan_")}
+    assert sum(packs.values()) - sum(titans.values()) < 2_500_000
+    # Titans are fetched one at a time, only when one is on screen.
+    assert titans and max(titans.values()) < 600_000
+    assert "titan_" not in (ROOT / "templates" / "v2_world.html").read_text(encoding="utf-8").split("GC_V2_TITANS")[0]
+
+
+def test_every_titan_has_its_own_body_and_only_the_leviathan_has_wings():
+    keys = {p.stem for p in (ROOT / "static" / "img" / "bosses").glob("*.webp") if not p.stem.startswith("_")}
+    assert keys == {"ancient_leviathan", "planet_eater", "rogue_ai_nexus", "void_titan"}
+    src, page = (V2 / "titans.js").read_text(encoding="utf-8"), (ROOT / "templates" / "v2_world.html").read_text(encoding="utf-8")
+    for key in keys:
+        pack = _pack(f"titan_{key}")
+        assert f'"{key}"'.encode() in pack and f"{key}(p, t)" in src and key in page
+        assert (b'"wingL"' in pack) == (key == "ancient_leviathan")
+
+
+def test_every_classic_page_is_reachable_from_the_world():
+    """The classic menus are the yardstick: whatever they link must have a window in the 3D world."""
+    from game.v2_world import V2_PAGES
+
+    files = ["sidebar", "sidebar_right", "sidebar_system_mobile", "sidebar_utility_mobile", "bottom_utility_bar", "header_icon_rail"]
+    src = "".join((ROOT / "templates" / "partials" / f"{name}.html").read_text(encoding="utf-8") for name in files)
+    linked = set(re.findall(r"url_for\(\s*'([a-z_]+)'", src)) - {"static", "admin_panel"}
+    windows = set(re.findall(r'data-special-open-window="([a-z-]+)"', src)) - {"chat"}
+    assert len(linked) > 20 and not linked - {page[2] for page in V2_PAGES}
+    assert not windows - {page[6].get("window") for page in V2_PAGES}
+
+
+def test_every_window_answers_and_is_named(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    from game.buildings import BASE_COST
+
+    html = client.get("/v2").get_data(as_text=True)
+    pages = json.loads(re.search(r'<script id="gc-v2" type="application/json">(.*?)</script>', html, re.S).group(1))["pages"]
+    assert len({p["key"] for p in pages["list"]}) == len(pages["list"])
+    for page in pages["list"]:
+        assert page["name"] and page["name"] != page["key"] and page["home"] in BASE_COST, page
+        if not page.get("top"):
+            response = client.get(page["url"], follow_redirects=True)
+            assert response.status_code == 200 and response.headers.get("X-Frame-Options", "SAMEORIGIN") == "SAMEORIGIN", page["url"]
+
+
+def _hall_keys() -> set:
+    from game.v2_pages import V2_APIS, V2_LOADERS
+
+    return {*V2_APIS, *V2_LOADERS}
+
+
+def test_hall_data_needs_login_and_flag(client, monkeypatch):
+    assert client.get("/api/v2/page/ranking").status_code == 404
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    assert client.get("/api/v2/page/ranking").status_code == 200
+    assert client.get("/api/v2/page/nope").status_code == 404
+    with client.session_transaction() as sess:
+        sess.clear()
+    assert client.get("/api/v2/page/ranking").status_code in (302, 401)
+
+
+def test_every_hall_gets_its_data(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    for key in sorted(_hall_keys() | {"options", "banned", "profile", "tickets", "imprint"}):
+        response = client.get(f"/api/v2/page/{key}")
+        assert response.status_code == 200 and response.get_json()["ok"], key
+
+
+def test_every_page_is_a_hall_or_a_room():
+    """No page may silently fall back to the classic tables."""
+    from game.v2_world import V2_PAGES
+
+    decks = (V2 / "decks.js").read_text(encoding="utf-8")
+    native = re.search(r"const NATIVE = \{(.*?)\};", (V2 / "live.js").read_text(encoding="utf-8"), re.S).group(1)
+    halls = set(re.findall(r"\b([a-z_]+): \{ scene:", decks)) | set(re.findall(r"DEF\.([a-z_]+) = ", decks))
+    keys = {page[1] for page in V2_PAGES if not page[6].get("top")}
+    assert keys - halls - set(re.findall(r"(\w+): \(\) =>", native)) == set()
+
+
+def test_locked_codex_articles_stay_secret(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    articles = client.get("/api/v2/page/codex").get_json()["data"]["articles"]
+    locked = [a for a in articles if a.get("locked")]
+    assert len(articles) > 10 and not [a for a in locked if a.get("sections") or a.get("summary")]
+
+
+def test_only_the_own_profile_offers_unlocks(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    ok, err, info = models.create_user("v2_other", "secret123")
+    assert ok, err
+    assert "cyan" in client.get("/api/v2/page/profile").get_json()["data"]["unlocked"]["theme"]
+    assert "unlocked" not in client.get(f"/api/v2/page/profile?player={info['id']}").get_json()["data"]
+
+
+def test_every_text_the_client_uses_exists_in_all_locales():
+    used = set()
+    for name in ("live.js", "decks.js", "pages.js", "voice.js"):
+        used |= set(re.findall(r"'(v2_[a-z0-9_]+[a-z0-9])'", (V2 / name).read_text(encoding="utf-8")))
+    used |= set(re.findall(r"T\('(v2_[a-z0-9_]+)'\)", (ROOT / "templates" / "v2_world.html").read_text(encoding="utf-8")))
+    assert len(used) > 20
+    for path in sorted((ROOT / "locales").glob("*.json")):
+        texts = json.loads(path.read_text(encoding="utf-8"))
+        assert not {key for key in used if not texts.get(key)}, path.name
+
+
+# ---------- Before the login: start page, forms and account pages in the 3D scene ----------
+GATE_PAGES = ("/login", "/register", "/forgot-password", "/reset-password/nope", "/verify-email/nope", "/legal/terms")
+
+
+def _guest(client):
+    with client.session_transaction() as sess:
+        sess.clear()
+    return client
+
+
+def test_signed_out_pages_stay_classic_while_the_world_is_not_on(client, monkeypatch):
+    c = _guest(client)
+    for mode in ("off", "test"):
+        monkeypatch.setenv("GC_V2_WORLD", mode)
+        for url in ("/", *GATE_PAGES):
+            html = c.get(url).get_data(as_text=True)
+            assert "v2/gate" not in html, (mode, url)
+
+
+def test_start_page_flies_and_keeps_every_way_in(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    c = _guest(client)
+    html = c.get("/").get_data(as_text=True)
+    assert "v2/gate-start.js" in html and "landing_" not in html
+    for doc in ("imprint", "privacy", "terms", "withdrawal"):
+        assert f"/legal/{doc}" in html
+    keys = re.findall(r"data-world=\"(\w+)\"", html)
+
+    assert len(keys) >= 1 and html.count("data-warp") >= 3
+    shots = set(re.findall(r'data-shot="(\w+)"', html)) - {"colony"}
+    gate = (V2 / "gate.js").read_text(encoding="utf-8")
+    assert shots and all(re.search(rf"\b{shot}: \[\[", gate) for shot in shots)
+
+
+def test_forms_keep_their_fields_in_the_scene(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    c = _guest(client)
+    fields = {
+        "/login": ("username", "password", "csrf_token"),
+        "/register": ("username", "email", "password", "password2", "referral_code", "age_ok", "legal_ack", "mail_updates", "csrf_token"),
+        "/forgot-password": ("email", "csrf_token"),
+    }
+    for url in GATE_PAGES:
+        res = c.get(url)
+        html = res.get_data(as_text=True)
+        assert res.status_code == 200 and "v2/gate-ui.js" in html, url
+        for name in fields.get(url, ()):
+            assert f'name="{name}"' in html, (url, name)
+
+
+def test_login_lands_in_the_world_only_when_it_is_on(client, monkeypatch):
+    for mode, target in (("on", "/v2"), ("off", "/overview")):
+        monkeypatch.setenv("GC_V2_WORLD", mode)
+        c = _guest(client)
+        token = re.search(r'name="csrf_token"[^>]*value="([^"]+)"', c.get("/login").get_data(as_text=True))
+        res = c.post("/login", data={"username": "v2_user", "password": "secret123", "csrf_token": token[1] if token else ""})
+        assert res.status_code == 302 and res.headers["Location"].endswith(target), mode
+        assert c.get("/").headers["Location"].endswith(target)
+
+
+def test_checkout_asks_for_both_confirmations():
+    text = (V2 / "decks.js").read_text(encoding="utf-8")
+    pay = text[text.index("async function pay("):text.index("function till(")]
+    assert pay.index("!f.agb || !f.digital") < pay.index("/api/shop/checkout")
+    assert "/legal/withdrawal" in text and "/legal/terms" in text
+
+
+# ---------- The last classic-only functions ----------
+def _hall(client, key):
+    return client.get(f"/api/v2/page/{key}").get_json()["data"]
+
+
+def test_stage_layout_round_trip(client, monkeypatch):
+    """What is dragged on the 3D stage is the same stored layout the classic page shows."""
+    from game.buildings import BASE_COST
+
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    before = _hall(client, "stage")["layout"]
+    assert set(before) <= set(BASE_COST) and len(before) > 15
+    body = {"positions": [{"building_key": "metal_mine", "left_pct": 61, "top_pct": 22}]}
+    assert client.post("/api/buildings/stage-layout", json=body).get_json()["ok"]
+    moved = _hall(client, "stage")["layout"]
+    assert (moved["metal_mine"]["left_pct"], moved["metal_mine"]["top_pct"]) == (61.0, 22.0)
+    assert moved["solar_plant"] == before["solar_plant"]
+    assert client.post("/api/buildings/stage-layout", json={"reset": True}).get_json()["ok"]
+    assert _hall(client, "stage")["layout"] == before
+
+
+def test_cockpit_and_options_carry_the_header_functions(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    cockpit = _hall(client, "cockpit")
+    assert cockpit["commander"] and cockpit["planet"]["relocation"]["can_start"] in (True, False)
+    assert len(cockpit["companions"]["slots"]) == 4 and isinstance(cockpit["live"], list)
+    discord = _hall(client, "options")["discord"]
+    assert discord["discord_linked"] is False and "discord_unlink_requires_password" in discord
+
+
+def test_promo_link_lands_in_the_shop_hall_only_when_the_world_is_on(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "off")
+    assert client.get("/shop?promo=NOVA").status_code == 200
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    response = client.get("/shop?promo=NOVA")
+    assert response.status_code == 302 and response.headers["Location"].endswith("/v2#shop")
+    with client.session_transaction() as sess:
+        assert sess["shop_promo_code"]["code"] == "NOVA"
+    assert client.get("/api/v2/page/shop").get_json()["data"]["promo"] == "NOVA"
+    assert client.get("/shop?cancelled=1").headers["Location"].endswith("/v2#shop/cart")
+    assert client.get("/shop").status_code == 200  # the classic page stays reachable
+    assert client.get("/shop?promo=NOVA", headers={"Sec-Fetch-Dest": "iframe"}).status_code == 200
+
+
+def test_templates_saved_in_the_world_can_be_bulk_launched():
+    """A bulk launch needs mission and target; both ways of saving must send them."""
+    for name in ("decks.js", "live.js"):
+        js = (V2 / name).read_text(encoding="utf-8")
+        call = js[js.index("'/api/fleet/presets',"):][:900]
+        assert all(key in call for key in ("mission_type", "target_galaxy", "target_system", "target_position", "speed_percent", "resources")), name

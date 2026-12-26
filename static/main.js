@@ -21499,7 +21499,8 @@
         _applyShopPromoPrices([]);
       }
       // External provider checkout — allowed navigation exception. Do not apply empty state.
-      window.location.assign(String(res.checkout_url));
+      // Inside the 3D world the shop is a frame: providers refuse to be framed, so the whole tab goes.
+      (window.top || window).location.assign(String(res.checkout_url));
       return true;
     }
     if (res?.ok && res.fulfilled) {

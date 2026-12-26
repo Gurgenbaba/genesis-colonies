@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends gc_shell|default("base.html", true) %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/landing-universe-selector.css', v=GC_ASSET_VERSION) }}">
@@ -185,7 +185,7 @@
           <p class="auth-hint auth-hint-compact">{{ T("register_hint_referral", "Creator-Code deines Partners oder klassischer Referral-Code — zählt für beide.") }}</p>
         </div>
 
-        <p class="auth-hint auth-hint-compact">Sicheres Passwort empfohlen.</p>
+        <p class="auth-hint auth-hint-compact">{{ T("register_help_password") }}</p>
 
         <label class="auth-check auth-check--legal">
           <input type="checkbox" name="age_ok" value="1" required data-register-age>

@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 
 from .db import begin_write_transaction, commit, db, is_integrity_error, rollback, table_exists
 from .models import create_user, get_homeworld
+from .v2_world import home_endpoint
 
 AUTHORITY_KEY_DEFAULT = "dev"
 HANDOFF_TTL_SECONDS = 90
@@ -653,7 +654,7 @@ def _network_before_request():
             return redirect(f"{authority_url()}/options", code=302)
         if endpoint in {"login", "register"}:
             if session.get("user_id"):
-                return redirect(url_for("overview"))
+                return redirect(url_for(home_endpoint(session.get("user_id"))))
             authority_target = _authority_auth_url(endpoint, universe)
             target_host = (urlsplit(authority_target).hostname or "").lower()
             request_host = str(request.host or "").split(":", 1)[0].strip().lower()
@@ -745,7 +746,7 @@ def _network_handoff():
     if not network_enabled():
         return ("Genesis Network authentication is not configured.", 503)
     if is_authority():
-        return redirect(url_for("overview") if session.get("user_id") else url_for("login"), code=302)
+        return redirect(url_for(home_endpoint(session.get("user_id"))) if session.get("user_id") else url_for("login"), code=302)
 
     ok, reason, local_user = consume_handoff(str(request.args.get("token") or ""))
     if not ok or not local_user:
@@ -754,7 +755,7 @@ def _network_handoff():
     from .auth import login_user
 
     login_user(local_user)
-    return redirect(url_for("overview"), code=302)
+    return redirect(url_for(home_endpoint(session.get("user_id"))), code=302)
 
 
 def install_network_auth(app) -> None:

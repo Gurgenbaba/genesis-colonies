@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="{{ GC_LOCALE }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Genesis Colonies</title>
+<link rel="icon" href="{{ url_for('static', filename='img/res/Energie.webp') }}" type="image/webp">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&family=Orbitron:wght@600;800&family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="{{ url_for('static', filename='v2/world.css') }}?v={{ GC_ASSET_VERSION }}">
+</head>
+<body>
+<canvas id="world" aria-label="{{ T('v2_colony') }}"></canvas>
+<div id="labels"></div>
+<div id="load"><b>Genesis Colonies</b><span>{{ T('v2_loading') }}</span></div>
+<header class="hud" id="top"><h1 id="place"></h1><div id="res"></div></header>
+<a class="hud" id="classic" href="{{ url_for('overview') }}">{{ T('v2_classic') }}</a>
+<nav class="hud" id="worlds" aria-label="{{ T('v2_planets') }}"></nav>
+<nav class="hud" id="nav">
+  <button data-v="system"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2"><circle cx="14" cy="14" r="3.5" fill="currentColor"/><ellipse cx="14" cy="14" rx="12" ry="6"/><circle cx="25" cy="12" r="2" fill="currentColor"/></svg>{{ T('v2_system') }}</button>
+  <button data-v="orbit"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 25a17 17 0 0 1 24 0"/><path d="M14 3l5 11-5-3-5 3z" fill="currentColor"/></svg>{{ T('v2_orbit') }}</button>
+  <button data-v="colony"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 23h24M5 23a9 9 0 0 1 18 0"/><path d="M11 23v-5h6v5M14 14V6"/></svg>{{ T('v2_colony') }}</button>
+  <button data-menu aria-haspopup="dialog"><svg viewBox="0 0 28 28" fill="currentColor"><path d="M4 4h8v8H4zM16 4h8v8h-8zM4 16h8v8H4zM16 16h8v8h-8z"/></svg>{{ T('v2_menu') }}<b id="unread" hidden></b></button>
+</nav>
+<div class="hud" id="hop" hidden><button data-hop="-1" aria-label="{{ T('v2_prev') }}">‹</button><input id="coord" inputmode="numeric" aria-label="{{ T('v2_system') }}"><button data-hop="1" aria-label="{{ T('v2_next') }}">›</button></div>
+<div class="hud" id="jobs"></div>
+<div id="pop" role="dialog" hidden></div>
+<div id="room" role="dialog" aria-modal="true"></div>
+<div id="boss" hidden></div>
+<div id="deck" hidden></div>
+<div id="menu" role="dialog" aria-label="{{ T('v2_menu') }}" hidden></div>
+<div id="page" role="dialog" aria-modal="true" hidden></div>
+<div id="toast" role="status"></div>
+<script id="gc-v2" type="application/json">{{ v2_boot|tojson }}</script>
+<script>window.GC_V2_FLASH = {{ get_flashed_messages(with_categories=true)|tojson }}; window.GC_V2_MESHES = {{ {"ships": url_for("static", filename="v2/meshes/ships.bin") ~ "?v=" ~ GC_ASSET_VERSION, "city": url_for("static", filename="v2/meshes/city.bin") ~ "?v=" ~ GC_ASSET_VERSION, "deck": url_for("static", filename="v2/meshes/deck.bin") ~ "?v=" ~ GC_ASSET_VERSION}|tojson }}; window.GC_V2_TITANS = { {% for k in ('ancient_leviathan', 'planet_eater', 'rogue_ai_nexus', 'void_titan') %}{{ k }}: {{ (url_for("static", filename="v2/meshes/titan_" ~ k ~ ".bin") ~ "?v=" ~ GC_ASSET_VERSION)|tojson }}, {% endfor %}};</script>
+<script src="{{ three_js_url }}" crossorigin="anonymous"></script>
+{% for name in ('core', 'mesh', 'models', 'titans', 'halls', 'world', 'pages', 'voice', 'decks', 'live') %}<script src="{{ url_for('static', filename='v2/' ~ name ~ '.js') }}?v={{ GC_ASSET_VERSION }}"></script>
+{% endfor %}</body>
+</html>

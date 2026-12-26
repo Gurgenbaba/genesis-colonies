@@ -1923,6 +1923,22 @@ def _use_poll_live_path(finish_source: str) -> bool:
 # AUTH ROUTES
 # --------------------------------------------------------------------------
 
+def _home_url() -> str:
+    from game.v2_world import home_endpoint
+
+    return url_for(home_endpoint(session.get("user_id")))
+
+
+@app.context_processor
+def inject_v2_shell():
+    """Signed-out pages (login, register, legal, ...) sit in the 3D scene once the world is on for everyone."""
+    from game.v2_world import THREE_JS_URL, v2_world_mode
+
+    if v2_world_mode() == "on" and (not session.get("user_id") or request.endpoint in ("discord_welcome", "verify_email", "shop_return_view")):
+        return {"gc_shell": "v2_gate.html", "three_js_url": THREE_JS_URL}
+    return {"gc_shell": "base.html"}
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     error = None
@@ -1944,7 +1960,7 @@ def login():
             if user:
                 login_user(user)
                 flash(T("msg_login_success"), "success")
-                return redirect(url_for("overview"))
+                return redirect(_home_url())
 
             error = T("msg_login_failed") or "Ungültiger Benutzername oder falsches Passwort."
 
@@ -2077,7 +2093,7 @@ def auth_discord_callback():
         )
         return finish_authority_login(redirect(welcome))
     flash(T("msg_discord_login_success"), "success")
-    return finish_authority_login(redirect(url_for("overview")), oauth_target)
+    return finish_authority_login(redirect(_home_url()), oauth_target)
 
 
 @app.route("/welcome/discord")
@@ -2171,7 +2187,7 @@ def register():
                         except Exception:
                             logger.exception("mail hub opt-in request failed after register user_id=%s", uid)
                     flash(T("msg_register_success_verify") or T("msg_register_success"), "success")
-                    return redirect(url_for("overview"))
+                    return redirect(_home_url())
 
     prefilled_referral = (
         request.args.get("ref")
@@ -2282,9 +2298,13 @@ def reset_password(token: str):
 def landing():
     user = get_current_user()
     if user and user.get("id"):
-        return redirect(url_for("overview"))
+        return redirect(_home_url())
     from game.landing_media import resolve_landing_media
 
+    from game.v2_world import THREE_JS_URL, v2_world_mode
+
+    if v2_world_mode() == "on":
+        return render_template("v2_landing.html", landing_media=resolve_landing_media(), three_js_url=THREE_JS_URL)
     return render_template("landing.html", landing_media=resolve_landing_media())
 
 
@@ -2589,6 +2609,46 @@ def research_view():
         active_planet_id=int(planet["id"]),
         active_planet_name=str(planet.get("name") or ""),
     )
+
+
+@app.route("/v2")
+@require_login
+def v2_world_view():
+    """GC-V2-WORLD-001: 3D world on the live game APIs. Flag off -> 404."""
+    from game.v2_world import THREE_JS_URL, build_v2_pages, build_v2_texts, is_v2_world_enabled_for
+
+    user_id = int(session["user_id"])
+    if not is_v2_world_enabled_for(user_id):
+        abort(404)
+    return render_template(
+        "v2_world.html",
+        three_js_url=THREE_JS_URL,
+        v2_boot={"csrf": generate_csrf_token(), "player_id": user_id, "text": build_v2_texts(), "pages": build_v2_pages()},
+    )
+
+
+@app.route("/api/v2/page/<key>")
+@require_login_api
+def api_v2_page(key: str):
+    from game.v2_pages import load_v2_page, v2_page_texts
+    from game.v2_world import is_v2_world_enabled_for
+
+    user_id = int(session["user_id"])
+    data = load_v2_page(key, user_id) if is_v2_world_enabled_for(user_id) else None
+    if data is None:
+        abort(404)
+    return jsonify({"ok": True, "data": data, "text": v2_page_texts(key)})
+
+
+@app.route("/api/v2/research")
+@require_login_api
+def api_v2_research():
+    from game.v2_world import build_v2_research, is_v2_world_enabled_for
+
+    user_id = int(session["user_id"])
+    if not is_v2_world_enabled_for(user_id):
+        abort(404)
+    return jsonify({"ok": True, **build_v2_research(user_id)})
 
 
 @app.route("/research_start/<tech_key>")
@@ -6739,6 +6799,16 @@ def shop_view():
 
     from game.shop import serialize_catalog_for_client
     from game.story.free_shop import get_free_shop_state
+    from game.v2_world import is_v2_world_enabled_for
+
+    # Shared promo links and a cancelled payment land in the 3D shop hall when the 3D world is on.
+    if (request.args.get("promo") or request.args.get("cancelled")) and request.headers.get("Sec-Fetch-Dest") != "iframe":
+        if is_v2_world_enabled_for(int(session["user_id"])):
+            if request.args.get("promo"):
+                _set_shop_promo_sticky(str(request.args["promo"]).strip())
+            if request.args.get("cancelled"):
+                flash(T("shop_cancelled"), "info")
+            return redirect(url_for("v2_world_view") + ("#shop" if request.args.get("promo") else "#shop/cart"))
 
     shop_state = {"ready": False, "enabled": False, "products": [], "providers": []}
     free_shop_state: Dict[str, Any] = {
