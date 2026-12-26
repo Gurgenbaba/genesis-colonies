@@ -647,6 +647,24 @@ def finish_player_research_jobs(
     completed = 0
     research_completions: list[dict] = []
 
+    if get_db_backend() == "postgres":
+        # GC-PG-DEADLOCK-190: this deletes account rows and grants XP on the homeworld. Claim both
+        # without waiting; a contended pass leaves the job queued for the worker's next beat.
+        cur.execute(
+            "SELECT 1 FROM research_queue WHERE user_id = ? AND finish_at <= ? LIMIT 1;",
+            (int(user_id), due_cutoff),
+        )
+        if not cur.fetchone():
+            return 0
+        from .db import try_claim_player_queue_finish, try_lock_planet_for_update
+        from .models import get_homeworld
+
+        if not try_claim_player_queue_finish(conn, int(user_id)):
+            return 0
+        homeworld_id = int((get_homeworld(int(user_id), conn=conn) or {}).get("id") or 0)
+        if homeworld_id and not try_lock_planet_for_update(conn, homeworld_id):
+            return 0
+
     while True:
         cur.execute(
             "SELECT * FROM research_queue WHERE user_id = ? ORDER BY finish_at ASC, id ASC;",
@@ -714,6 +732,50 @@ def finish_player_research_jobs(
         _run_optional_side_effect(conn, f"dir_research:{user_id}", _emit_research)
 
     return completed
+
+
+# GC-PG-DEADLOCK-190: how long a single-planet (user action) finish retries a contended claim.
+# Holding locks while waiting without a limit is what closes a deadlock cycle.
+_FINISH_CLAIM_WAIT_S = 1.5
+_FINISH_CLAIM_POLL_S = 0.025
+
+
+def _claim_with_retry(claim, wait_s: float) -> bool:
+    deadline = time.monotonic() + max(0.0, float(wait_s))
+    while True:
+        if claim():
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(_FINISH_CLAIM_POLL_S)
+
+
+def _planets_with_queue_rows(conn, planet_ids: List[int]) -> Set[int]:
+    """Planets with any queue row. Idle planets are never locked by a finish pass (PostgreSQL)."""
+    if not planet_ids:
+        return set()
+    from .queue_poll import _optional_due_queue_readiness
+
+    evolution_ready, shipyard_ready, defense_ready, troop_ready = _optional_due_queue_readiness(conn)
+    tables = ["build_queue"]
+    if evolution_ready:
+        tables += ["planet_research_queue", "planet_ascension_queue"]
+    if shipyard_ready:
+        tables.append("shipyard_queue")
+    if defense_ready:
+        tables.append("defense_queue")
+    if troop_ready:
+        tables.append("troop_queue")
+    found: Set[int] = set()
+    for offset in range(0, len(planet_ids), 500):
+        chunk = [int(pid) for pid in planet_ids[offset : offset + 500]]
+        marks = ",".join("?" for _ in chunk)
+        rows = conn.execute(
+            " UNION ".join(f"SELECT planet_id FROM {t} WHERE planet_id IN ({marks})" for t in tables) + ";",
+            tuple(chunk * len(tables)),
+        ).fetchall()
+        found.update(int(r["planet_id"]) for r in rows)
+    return found
 
 
 def _resolve_planet_targets(
@@ -870,16 +932,34 @@ def finish_due_work(
             else []
         )
 
+        from .db import try_claim_player_queue_finish, try_lock_planet_for_update
         from .options import vacation_freezes_account_progress
 
-        for pid_planet, pid_player in planet_targets:
-            # GC-PG-QUEUE-LOCK-001: background workers must never wait behind
-            # an active request that already owns this planet. Claim the planet
-            # first and let the next heartbeat retry a contended scope.
-            if skip_locked_planets:
-                from .db import try_lock_planet_for_update
+        on_postgres = get_db_backend() == "postgres"
+        # GC-PG-QUEUE-LOCK-001 / GC-PG-DEADLOCK-190: claim planet, then player, and never wait
+        # for another planet while holding one. Workers and account-wide passes skip a contended
+        # scope (the next beat retries); a single-planet pass retries for a bounded time.
+        claim_wait_s = (
+            _FINISH_CLAIM_WAIT_S if planet_id is not None and not skip_locked_planets else 0.0
+        )
+        player_claims: Dict[int, bool] = {}
 
-                if not try_lock_planet_for_update(conn, pid_planet):
+        def _claim_player(uid: int) -> bool:
+            if uid not in player_claims:
+                player_claims[uid] = _claim_with_retry(
+                    lambda: try_claim_player_queue_finish(conn, uid), claim_wait_s
+                )
+            return player_claims[uid]
+
+        if on_postgres and planet_targets:
+            pending = _planets_with_queue_rows(conn, [p for p, _ in planet_targets])
+            planet_targets = [t for t in planet_targets if t[0] in pending]
+
+        for pid_planet, pid_player in planet_targets:
+            if on_postgres or skip_locked_planets:
+                if not _claim_with_retry(
+                    lambda: try_lock_planet_for_update(conn, pid_planet), claim_wait_s
+                ) or not _claim_player(pid_player):
                     result["skipped_locked_planets"].append(int(pid_planet))
                     continue
             if vacation_freezes_account_progress(pid_player, conn=conn):
@@ -1105,13 +1185,15 @@ def finish_due_work(
 
                 if account_wide_sync:
                     synced = sync_derived_state_after_queue_finish(
-                        player_ids=affected_players,
+                        player_ids=sorted(affected_players),
                         conn=conn,
+                        skip_locked=True,
                     )
                 else:
                     synced = sync_derived_state_after_queue_finish(
-                        planet_ids=affected_planets,
+                        planet_ids=sorted(affected_planets),
                         conn=conn,
+                        skip_locked=True,
                     )
                 result["derived_sync_count"] = int(synced)
 

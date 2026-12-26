@@ -199,7 +199,14 @@ def queue_planet_research(
 
         from ..queue_engine import finish_due_work
 
-        finish_due_work(planet_id=int(planet_id), conn=conn, source="planet_research")
+        # The planet lock is held here; fleets and relocations have their own workers.
+        finish_due_work(
+            planet_id=int(planet_id),
+            conn=conn,
+            source="planet_research",
+            include_fleet=False,
+            include_relocations=False,
+        )
 
         planet = get_planet_row(planet_id, conn=conn)
         if not planet:
