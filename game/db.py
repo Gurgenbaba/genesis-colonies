@@ -573,33 +573,61 @@ def sqlite_write_lock() -> Generator[None, None, None]:
 
 
 def lock_planet_for_update(conn: DbConn, planet_id: int) -> None:
-    """Postgres: row-level lock before queue/spend. SQLite: no-op (IMMEDIATE covers writers)."""
+    """Postgres: row-level lock before queue/spend. SQLite: no-op (IMMEDIATE covers writers).
+
+    GC-PG-DEADLOCK-190: ``FOR NO KEY UPDATE`` is what a plain ``UPDATE planets`` takes. It still
+    excludes every other planet lock, UPDATE and DELETE, but not the ``FOR KEY SHARE`` a foreign key
+    check needs. The stronger ``FOR UPDATE`` made each INSERT into a child table (planet_ships, ...)
+    wait for the planet and closed deadlock cycles.
+    """
     if get_db_backend() != "postgres":
         return
-    conn.execute("SELECT id FROM planets WHERE id = ? FOR UPDATE;", (int(planet_id),))
+    conn.execute("SELECT id FROM planets WHERE id = ? FOR NO KEY UPDATE;", (int(planet_id),))
 
 
 def try_lock_planet_for_update(conn: DbConn, planet_id: int) -> bool:
-    """Claim a planet without waiting. Used by background queue workers only.
+    """Claim a planet without waiting (a row this transaction already holds counts as claimed).
 
     PostgreSQL returns ``False`` when another transaction already owns the
-    planet row lock (``FOR UPDATE SKIP LOCKED``). SQLite already serializes
+    planet row lock (``FOR NO KEY UPDATE SKIP LOCKED``). SQLite already serializes
     writers with ``BEGIN IMMEDIATE`` and therefore always returns ``True``.
     """
     if get_db_backend() != "postgres":
         return True
     row = conn.execute(
-        "SELECT id FROM planets WHERE id = ? FOR UPDATE SKIP LOCKED;",
+        "SELECT id FROM planets WHERE id = ? FOR NO KEY UPDATE SKIP LOCKED;",
         (int(planet_id),),
     ).fetchone()
     return row is not None
 
 
 def lock_player_for_update(conn: DbConn, user_id: int) -> None:
-    """Postgres: serialize research queue mutations per player."""
+    """Postgres: serialize research queue mutations per player.
+
+    Lock order (GC-PG-DEADLOCK-190): planets by ascending id first, then the player.
+    """
     if get_db_backend() != "postgres":
         return
-    conn.execute("SELECT id FROM players WHERE id = ? FOR UPDATE;", (int(user_id),))
+    conn.execute("SELECT id FROM players WHERE id = ? FOR NO KEY UPDATE;", (int(user_id),))
+
+
+_QUEUE_FINISH_LOCK_CLASS = 190_001
+
+
+def try_claim_player_queue_finish(conn: DbConn, player_id: int) -> bool:
+    """Become the only transaction that finishes queue jobs of this player. Never waits.
+
+    Finishing jobs on two colonies touches the same account rows (battle pass, directives, score
+    marker) in a job dependent order. One finisher per player removes that lock cycle. The claim is
+    re-entrant and ends with the transaction. SQLite already serializes writers.
+    """
+    if get_db_backend() != "postgres":
+        return True
+    row = conn.execute(
+        "SELECT pg_try_advisory_xact_lock(?, ?) AS claimed;",
+        (_QUEUE_FINISH_LOCK_CLASS, int(player_id)),
+    ).fetchone()
+    return bool(row and row["claimed"])
 
 
 @contextmanager

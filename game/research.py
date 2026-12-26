@@ -1031,15 +1031,16 @@ def queue_research(player: dict, tech_key: str, user_id: Optional[int] = None, *
             return False, vac_reason, None
 
         begin_write_transaction(conn)
-        lock_player_for_update(conn, uid)
-        now = time.time()
-
         planet = _research_resource_planet(uid, conn)
         if not planet or not planet.get("id"):
             rollback(conn)
             return False, "no_homeworld", None
 
         planet_id = int(planet["id"])
+        # Lock order (GC-PG-DEADLOCK-190): planet, then player.
+        lock_planet_for_update(conn, planet_id)
+        lock_player_for_update(conn, uid)
+        now = time.time()
 
         from .queue_engine import finish_due_work
 
@@ -1247,12 +1248,14 @@ def cancel_research_job(user_id: int, job_id: int):
     finished_any = False
     try:
         begin_write_transaction(conn)
+        resource_planet = _research_resource_planet(uid, conn)
+        # Lock order (GC-PG-DEADLOCK-190): planet, then player.
+        lock_planet_for_update(conn, int(resource_planet["id"]))
         lock_player_for_update(conn, uid)
         now = time.time()
 
         from .queue_engine import finish_due_work
 
-        resource_planet = _research_resource_planet(uid, conn)
         engine_result = finish_due_work(
             player_id=uid,
             planet_id=int(resource_planet["id"]),

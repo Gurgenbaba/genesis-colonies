@@ -346,6 +346,15 @@ def _finish_due_troop_jobs_impl(planet_id: int, *, conn, now: float) -> int:
     bar_lvl = max(1, _barracks_level_for_planet(planet_id, conn=conn) or 1)
     cur = conn.cursor()
 
+    from .db import get_db_backend, try_lock_planet_for_update
+
+    if get_db_backend() == "postgres":
+        # GC-PG-DEADLOCK-190: only the planet owner delivers, from rows read under that lock.
+        if not list_troop_queue_rows(planet_id, conn=conn):
+            return 0
+        if not try_lock_planet_for_update(conn, int(planet_id)):
+            return 0
+
     while True:
         rows = list_troop_queue_rows(planet_id, conn=conn)
         if not rows:
@@ -440,8 +449,8 @@ def enqueue_troop_train(
             begin_write_transaction(conn)
             began_tx = True
         # Finish-before-mutate (troops domain only — avoid nested global finish).
-        finish_planet_troop_jobs(int(planet_id), conn=conn)
         lock_planet_for_update(conn, int(planet_id))
+        finish_planet_troop_jobs(int(planet_id), conn=conn)
         bld = get_planet_buildings(int(planet_id), conn=conn) or {}
         bar_lvl = int(barracks_level) if barracks_level is not None else int(bld.get("barracks") or 0)
         req_lvl = int(spec.get("required_barracks_level") or 1)
