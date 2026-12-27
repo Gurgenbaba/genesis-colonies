@@ -158,6 +158,13 @@ def test_trees_draw_real_requirements(client, monkeypatch):
     assert '"requirements": cfg.get("requirements") or {}' in Path(planet_research.__file__).read_text(encoding="utf-8")
 
 
+def test_high_quality_stays_light_on_graphics_memory():
+    core, world = ((V2 / f"{name}.js").read_text(encoding="utf-8") for name in ("core", "world"))
+    assert "mapSize.setScalar(Q.by(1536, 1536, 2048))" in world and "!fit(c.sun, true)" in world
+    assert "R11F_G11F_B10F" in core and "{ format: T.RGBAFormat }" in core, "the old colour format stays as fallback"
+    assert "if(h>=sea&&g>-.45)" in core
+
+
 def test_a_newer_room_replaces_a_change_still_running():
     world = (V2 / "world.js").read_text(encoding="utf-8")
     hall = world[world.index("hall(spec, done) {"):world.index("}, blur()")]
@@ -183,7 +190,7 @@ def test_weak_machines_get_a_lighter_world():
     core, world = ((V2 / f"{k}.js").read_text(encoding="utf-8") for k in ("core", "world"))
     page = (V2 / "pages.js").read_text(encoding="utf-8")
     assert "swiftshader" in core and "gc_v2_quality" in core and "gc_v2_drop" in core
-    assert "Q.by(0, 2, 4)" in world and "Q.by(1536, 2048, 4096)" in world
+    assert "Q.by(0, 2, 4)" in world and "Q.by(1536, 1536, 2048)" in world
     assert "lowQ" not in world and "gc_v2_tiny', null" in core
     assert all(f"'{k}'" in page for k in ("auto", "high", "mid", "low"))
 
