@@ -9554,5 +9554,8 @@
   "v2_dig_mine": "Madeni aç",
   "v2_dig_plant": "Fabrikayı aç",
   "v2_dig_store": "Depoyu aç",
-  "v2_dig_close": "Kapat"
+  "v2_dig_close": "Kapat",
+  "v2_sheet_open": "Veri sayfası",
+  "v2_sheet_roi": "Kendini amorti eder",
+  "v2_sheet_weak": "Zayıf olduğu"
 }

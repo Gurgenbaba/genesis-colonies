@@ -657,3 +657,20 @@ def test_every_building_grows_and_the_mines_show_server_numbers():
     for key in re.findall(r"one\('([a-z_]+)', '([a-z_]+)'", live):
         assert set(key) <= set(keys), "mine and storage must be real buildings"
     assert "fetch(" not in (V2 / "dig.js").read_text(encoding="utf-8"), "clicking the mine is show only"
+
+
+def test_data_sheets_come_as_numbers_and_the_classic_card_stays(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    for url in ("/api/ships/falcon_interceptor", "/api/defense-units/slug_launcher", "/api/troop-units/militia"):
+        r = client.get(url + "?format=json").get_json()
+        assert r["ok"] and r["data"]["attack"] > 0 and r["data"]["text"] and not r["data"]["text"].endswith("_desc")
+        assert client.get(url).mimetype == "text/html"
+    assert client.get("/api/ships/nope?format=json").status_code == 404
+    sheet = (V2 / "sheet.js").read_text(encoding="utf-8")
+    assert "technical-data" in sheet and "<table" not in sheet
+    assert 'id="sheet"' in client.get("/v2").get_data(as_text=True)
+
+
+def test_chat_room_shows_its_members():
+    decks = (V2 / "decks.js").read_text(encoding="utf-8")
+    assert "/api/chat/rooms/members" in decks and "/api/chat/players" in decks

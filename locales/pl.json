@@ -9554,5 +9554,8 @@
   "v2_dig_mine": "Otwórz kopalnię",
   "v2_dig_plant": "Otwórz fabrykę",
   "v2_dig_store": "Otwórz magazyn",
-  "v2_dig_close": "Zamknij"
+  "v2_dig_close": "Zamknij",
+  "v2_sheet_open": "Karta danych",
+  "v2_sheet_roi": "Zwraca się po",
+  "v2_sheet_weak": "Podatny na"
 }

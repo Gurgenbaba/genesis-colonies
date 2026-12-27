@@ -9554,5 +9554,8 @@
   "v2_dig_mine": "Abrir mina",
   "v2_dig_plant": "Abrir fábrica",
   "v2_dig_store": "Abrir almacén",
-  "v2_dig_close": "Cerrar"
+  "v2_dig_close": "Cerrar",
+  "v2_sheet_open": "Ficha técnica",
+  "v2_sheet_roi": "Se amortiza en",
+  "v2_sheet_weak": "Vulnerable a"
 }

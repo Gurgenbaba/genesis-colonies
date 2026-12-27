@@ -13550,6 +13550,8 @@ def api_ship_detail(ship_key: str):
             ),
             404,
         )
+    if request.args.get("format") == "json":  # 3D world draws the card itself
+        return jsonify({"ok": True, "data": {**card, "text": T(card.get("description_key", ""), "")}})
     return render_template("partials/ship_detail_view.html", card=card)
 
 
@@ -13592,6 +13594,8 @@ def api_defense_detail(defense_key: str):
             ),
             404,
         )
+    if request.args.get("format") == "json":  # 3D world draws the card itself
+        return jsonify({"ok": True, "data": {**card, "text": T(card.get("description_key", ""), "")}})
     return render_template("partials/defense_detail_view.html", card=card)
 
 
@@ -13622,6 +13626,8 @@ def api_troop_detail(troop_key: str):
             ),
             404,
         )
+    if request.args.get("format") == "json":  # 3D world draws the card itself
+        return jsonify({"ok": True, "data": {**card, "text": T(card.get("description_key", ""), "")}})
     return render_template("partials/troop_detail_view.html", card=card)
 
 
