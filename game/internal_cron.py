@@ -386,6 +386,14 @@ def run_maintenance_bag(*, force: bool = False, source: str = "embedded_cron") -
     payload["fleet_tick"] = fleet_payload
 
     try:
+        from game.discord_interactions import run_giveaway_tick
+
+        payload["discord_giveaways"] = run_giveaway_tick()
+    except Exception as exc:
+        logger.exception("maintenance bag discord giveaways failed")
+        payload["discord_giveaways"] = {"ok": False, "error": str(exc)}
+
+    try:
         from game.options import maybe_run_due_account_deletions
 
         payload["account_deletions"] = maybe_run_due_account_deletions(
