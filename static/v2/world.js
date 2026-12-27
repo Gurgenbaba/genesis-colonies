@@ -196,7 +196,7 @@ const World = (() => {
   }
   const lim = () => { const c = CAM[view], h = c.home; c.to[0] = clamp(c.to[0], h[0] - c.pan[0], h[0] + c.pan[0]); c.to[2] = clamp(c.to[2], h[2] - c.pan[1], h[2] + c.pan[1]); c.to[4] = clamp(c.to[4], h[4] - c.az, h[4] + c.az); c.to[5] = clamp(c.to[5], c.pol[0], c.pol[1]); };
   function input(el) {
-    const pt = new Map(), desk = new T.Plane(new T.Vector3(0, 1, 0), typeof Halls === 'undefined' ? 0 : -Halls.TY) /* Start und Anmeldung laden keine Hallen */; let moved = 0, gap = 0, edgeT = 0, grab = null;
+    const pt = new Map(), desk = new T.Plane(new T.Vector3(0, 1, 0), typeof Halls === 'undefined' ? 0 : -Halls.TY) /* Start und Anmeldung laden keine Hallen */; let moved = 0, gap = 0, grab = null;
     const pick = (e, soft) => { const b = el.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - b.x) / b.width * 2 - 1, 1 - (e.clientY - b.y) / b.height * 2), cam); const L = []; SC[view].traverseVisible(o => { if (o.userData.pick) L.push(o); }); return ray.intersectObjects(L, false)[0]?.object.userData.pick || null; };
     el.addEventListener('pointerdown', e => { pt.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; grab = view === 'hall' && Halls.now?.drag && !focus && pt.size === 1 ? pick(e)?.k : null; try { el.setPointerCapture(e.pointerId); } catch { } });
     el.addEventListener('pointermove', e => {
@@ -206,7 +206,7 @@ const World = (() => {
       if (moved > 6) { if (view === 'hall' && Halls.now.spec.scene === 'star') { const k = c.cur[3] / H * .75; c.to[0] = clamp(c.to[0] - dx * k, -c.pan[0], c.pan[0]); c.to[1] = clamp(c.to[1] + dy * k, -c.pan[1], c.pan[1]); } else if (view === 'colony' && !(e.buttons & 2)) { const k = c.cur[3] / H * 1.15, s = Math.sin(c.cur[4]), q = Math.cos(c.cur[4]); c.to[0] -= (dx * q + dy * s * 1.6) * k; c.to[2] -= (-dx * s + dy * q * 1.6) * k; } else { c.to[4] -= dx * .004; c.to[5] -= dy * .003; } lim(); cb.move?.(); }
     });
     const up = e => { if (!pt.delete(e.pointerId)) return; gap = 0; const held = grab; grab = null; if (held && moved >= 7) { const g = Halls.now?.at[held]?.g; if (g) { g.position.y = Halls.TY; cb.drop?.(held, ...Halls.pct(g.position.x, g.position.z)); } return; } if (e.type === 'pointerup' && moved < 7 && !focus && !fight) cb.pick?.(pick(e), e); }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', e => e.preventDefault());
-    const zoom = d => { const c = CAM[view], n = c.to[3] + d, now = performance.now(); if (now < edgeT) return; if (view === 'hall') { c.to[3] = clamp(n, c.min, c.max); return; } if (n > c.max * 1.06 && view !== 'system') { edgeT = now + 1100; return cb.edge?.(-1); } if (n < c.min * .94 && view !== 'colony') { edgeT = now + 1100; return cb.edge?.(1); } c.to[3] = clamp(n, c.min, c.max); cb.move?.(); };
+    const zoom = d => { const c = CAM[view]; c.to[3] = clamp(c.to[3] + d, c.min, c.max); if (view !== 'hall') cb.move?.(); }; // stays in the scene: only the buttons change the view
     addEventListener('wheel', e => { if (focus || fight || e.target !== el && !e.target.closest?.('#labels')) return; e.preventDefault(); if (e.ctrlKey) return; zoom(clamp(e.deltaY, -120, 120) * CAM[view].home[3] * .0011); }, { passive: false });
   }
   function hover(p) { const k = p && p.t + (p.k || ''); if (k === hov) return; hov = k; r.domElement.style.cursor = p ? 'pointer' : 'grab'; cb.hover?.(p); }
