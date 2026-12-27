@@ -14,6 +14,7 @@ import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
 from game.admin_audit import list_admin_audit, write_admin_audit
+from game.auth import signal_ban_change
 from game.config import get_app_version, is_debug_enabled, is_production
 from game.db import db, resolve_db_path, table_exists, write_mutex_depth
 from game.health import build_health_report
@@ -501,6 +502,7 @@ def ban_player_api(admin_id: int, player_id: int, body: Dict[str, Any]) -> Dict[
         conn.commit()
     finally:
         conn.close()
+    signal_ban_change()
 
     audit(
         admin_id,
@@ -523,6 +525,7 @@ def unban_player_api(admin_id: int, player_id: int) -> Dict[str, Any]:
         conn.commit()
     finally:
         conn.close()
+    signal_ban_change()
 
     audit(admin_id, "unban_player", target_type="player", target_id=player_id)
     return get_player_detail(player_id)

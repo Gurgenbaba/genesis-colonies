@@ -9511,5 +9511,12 @@
   "v2_pick_target": "Şablon yüklendi. Şimdi bir hedef seç.",
   "v2_earlier": "Daha önce",
   "v2_later": "Daha sonra",
-  "v2_flight_kind": "Görev"
+  "v2_flight_kind": "Görev",
+  "v2_validation": "Konu veya metin eksik ya da çok kısa",
+  "v2_recipient_not_found": "Böyle bir oyuncu yok",
+  "v2_recipient_ambiguous": "Bu ad birden fazla oyuncuyla eşleşiyor. Oyuncu ID’sini kullan",
+  "v2_concurrent_cap": "Zaten yeterince titan etkin. “Force” ile yine de çıkar",
+  "v2_boss_key_already_active": "Bu titan zaten etkin. “Force” onu değiştirir",
+  "v2_coords_occupied": "Orada zaten bir titan var",
+  "v2_already_claimed": "Ödül zaten alındı"
 }

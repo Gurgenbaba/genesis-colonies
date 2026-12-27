@@ -9511,5 +9511,12 @@
   "v2_pick_target": "Modèle chargé. Choisissez une cible.",
   "v2_earlier": "Plus tôt",
   "v2_later": "Plus tard",
-  "v2_flight_kind": "Mission"
+  "v2_flight_kind": "Mission",
+  "v2_validation": "L’objet ou le texte manque ou est trop court",
+  "v2_recipient_not_found": "Ce joueur n’existe pas",
+  "v2_recipient_ambiguous": "Ce nom correspond à plusieurs joueurs. Utilise l’ID du joueur",
+  "v2_concurrent_cap": "Assez de titans sont déjà actifs. « Force » passe outre",
+  "v2_boss_key_already_active": "Ce titan est déjà actif. « Force » le remplace",
+  "v2_coords_occupied": "Un titan s’y trouve déjà",
+  "v2_already_claimed": "La récompense a déjà été récupérée"
 }

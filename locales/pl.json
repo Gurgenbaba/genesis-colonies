@@ -9511,5 +9511,12 @@
   "v2_pick_target": "Szablon wczytany. Wybierz cel.",
   "v2_earlier": "Wcześniej",
   "v2_later": "Później",
-  "v2_flight_kind": "Misja"
+  "v2_flight_kind": "Misja",
+  "v2_validation": "Brakuje tematu lub treści albo są za krótkie",
+  "v2_recipient_not_found": "Taki gracz nie istnieje",
+  "v2_recipient_ambiguous": "Nazwa pasuje do kilku graczy. Użyj ID gracza",
+  "v2_concurrent_cap": "Aktywnych tytanów jest już dość. „Force” to pomija",
+  "v2_boss_key_already_active": "Ten tytan jest już aktywny. „Force” go zastąpi",
+  "v2_coords_occupied": "Tam już jest tytan",
+  "v2_already_claimed": "Nagroda została już odebrana"
 }

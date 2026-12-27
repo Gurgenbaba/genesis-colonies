@@ -80,7 +80,7 @@ V2_PAGE_TEXTS: Dict[str, tuple] = {
     "search": ("search_",),
     "profile": ("playercard_",),
     "logistics": ("logistics_",),
-    "world_boss": ("wb_", "overview_companion", "titan_mission_"),
+    "world_boss": ("wb_", "overview_companion", "titan_mission_", "inv_container_"),
     "fleet": ("fleet_",),
 }
 

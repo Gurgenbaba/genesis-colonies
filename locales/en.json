@@ -9511,5 +9511,12 @@
   "v2_pick_target": "Template loaded. Now pick a target.",
   "v2_earlier": "Earlier",
   "v2_later": "Later",
-  "v2_flight_kind": "Mission"
+  "v2_flight_kind": "Mission",
+  "v2_validation": "Subject or text is missing or too short",
+  "v2_recipient_not_found": "This player does not exist",
+  "v2_recipient_ambiguous": "The name matches several players. Use the player ID",
+  "v2_concurrent_cap": "Enough titans are active already. “Force” spawns one anyway",
+  "v2_boss_key_already_active": "This titan is already active. “Force” replaces it",
+  "v2_coords_occupied": "A titan is already there",
+  "v2_already_claimed": "The reward has already been collected"
 }

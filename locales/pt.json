@@ -9511,5 +9511,12 @@
   "v2_pick_target": "Modelo carregado. Escolha um alvo.",
   "v2_earlier": "Mais cedo",
   "v2_later": "Mais tarde",
-  "v2_flight_kind": "Missão"
+  "v2_flight_kind": "Missão",
+  "v2_validation": "O assunto ou o texto está em falta ou é demasiado curto",
+  "v2_recipient_not_found": "Este jogador não existe",
+  "v2_recipient_ambiguous": "O nome corresponde a vários jogadores. Usa o ID do jogador",
+  "v2_concurrent_cap": "Já há titãs suficientes ativos. Com “Force” aparece na mesma",
+  "v2_boss_key_already_active": "Este titã já está ativo. “Force” substitui-o",
+  "v2_coords_occupied": "Já há um titã aí",
+  "v2_already_claimed": "A recompensa já foi recolhida"
 }
