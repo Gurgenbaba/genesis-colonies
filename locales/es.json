@@ -9518,5 +9518,13 @@
   "v2_concurrent_cap": "Ya hay suficientes titanes activos. Con «Force» aparece igualmente",
   "v2_boss_key_already_active": "Este titán ya está activo. «Force» lo sustituye",
   "v2_coords_occupied": "Ya hay un titán ahí",
-  "v2_already_claimed": "La recompensa ya se ha recogido"
+  "v2_already_claimed": "La recompensa ya se ha recogido",
+  "v2_tree_road": "Camino hasta aquí",
+  "v2_tree_opens": "Desbloquea",
+  "v2_quality": "Calidad gráfica",
+  "v2_quality_auto": "Automática",
+  "v2_quality_high": "Alta",
+  "v2_quality_mid": "Media",
+  "v2_quality_low": "Baja",
+  "v2_quality_hint": "Baja alivia los equipos lentos, la batería y los ventiladores. El mundo se recarga después."
 }

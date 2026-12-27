@@ -121,10 +121,50 @@ def test_mesh_packs_hold_every_ship_and_building():
 def test_mesh_packs_stay_light():
     packs = {p.stem: p.stat().st_size for p in (V2 / "meshes").glob("*.bin")}
     titans = {k: v for k, v in packs.items() if k.startswith("titan_")}
-    assert sum(packs.values()) - sum(titans.values()) < 2_500_000
+    assert sum(packs[k] for k in ("ships", "city", "deck")) < 2_500_000
+    # Everything the halls show comes later, only when a room asks for it.
+    assert set(packs) - set(titans) == {"ships", "city", "deck", "gear", "loot"} and packs["gear"] + packs["loot"] < 2_000_000
+    page = (ROOT / "templates" / "v2_world.html").read_text(encoding="utf-8")
+    assert "gear.bin" not in page.split("GC_V2_PACKS")[0] and "loot.bin" not in page.split("GC_V2_PACKS")[0]
     # Titans are fetched one at a time, only when one is on screen.
     assert titans and max(titans.values()) < 600_000
     assert "titan_" not in (ROOT / "templates" / "v2_world.html").read_text(encoding="utf-8").split("GC_V2_TITANS")[0]
+
+
+def test_every_flat_picture_has_a_model():
+    """Halls and rooms show models, not pictures: a new picture in one of these folders needs one too."""
+    src = (V2 / "gear.js").read_text(encoding="utf-8")
+    table = src[src.index("const MAP"):src.index("const LOOT")]
+    names = b"".join(_pack(k) for k in ("gear", "loot"))
+    folders = {"research": 12, "defense": 7, "troops": 3, "evo": 7, "collectibles": 13, "badges": 11, "lootboxes": 10, "classes": 5}
+    for folder, least in folders.items():
+        stems = {re.sub(r"-(sm|md|lg)$", "", p.stem) for p in (ROOT / "static" / "img" / folder).glob("*.webp")}
+        stems = {k for k in stems if not k.startswith("_")}
+        assert len(stems) >= least, folder
+        missing = {k for k in stems if not re.search(rf"[ {{']{re.escape(k)}'?:", table) and f'"{k}"'.encode() not in names}
+        assert not missing, (folder, missing)
+    ships, city = _pack("ships"), _pack("city")
+    for value in set(re.findall(r": '([#@!]?\w+)'", table)):
+        pack = {"#": ships, "@": city}.get(value[0], names)
+        if value[0] != "!":
+            assert f'"{value.lstrip("#@")}"'.encode() in pack, value
+
+
+def test_trees_draw_real_requirements(client, monkeypatch):
+    src = (V2 / "decks.js").read_text(encoding="utf-8")
+    assert "locked_choices" in src and "planet_research_any" in src
+    from game.planet_evolution import planet_research
+
+    assert '"requirements": cfg.get("requirements") or {}' in Path(planet_research.__file__).read_text(encoding="utf-8")
+
+
+def test_weak_machines_get_a_lighter_world():
+    core, world = ((V2 / f"{k}.js").read_text(encoding="utf-8") for k in ("core", "world"))
+    page = (V2 / "pages.js").read_text(encoding="utf-8")
+    assert "swiftshader" in core and "gc_v2_quality" in core and "gc_v2_drop" in core
+    assert "Q.by(0, 2, 4)" in world and "Q.by(1536, 2048, 4096)" in world
+    assert "lowQ" not in world and "gc_v2_tiny', null" in core
+    assert all(f"'{k}'" in page for k in ("auto", "high", "mid", "low"))
 
 
 def test_every_titan_has_its_own_body_and_only_the_leviathan_has_wings():
@@ -527,8 +567,8 @@ def test_world_limits_frame_rate_and_resolution():
     world = (V2 / "world.js").read_text(encoding="utf-8")
     frame = world[world.index("function frame(ms)"):world.index("function dodge(")]
     assert frame.index("1000 / rate(ms) - SLACK) return;") < frame.index("post.render(")
-    assert "!document.hasFocus() ? 15" in world and "? 60 : 30;" in world
+    assert "!document.hasFocus() ? Q.by(5, 10, 15)" in world and "Q.by(30, 60, 60) : Q.by(20, 30, 30);" in world
     # Slowness is judged by the browser's own beat, otherwise the 30 fps idle rate would look like a weak device.
-    assert "slow = gap > .03" in frame and "slow = raw" not in frame
-    assert "Math.sqrt(PIXELS / (W * H))" in world
+    assert "slow = gap > .04" in frame and "slow = raw" not in frame
+    assert "Math.sqrt(Q.by(.8e6, 2.1e6, 3.7e6) / (W * H))" in world
     assert "frameN %" not in world  # shadows follow time, not the screen's refresh rate

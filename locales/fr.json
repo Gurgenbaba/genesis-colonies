@@ -9518,5 +9518,13 @@
   "v2_concurrent_cap": "Assez de titans sont déjà actifs. « Force » passe outre",
   "v2_boss_key_already_active": "Ce titan est déjà actif. « Force » le remplace",
   "v2_coords_occupied": "Un titan s’y trouve déjà",
-  "v2_already_claimed": "La récompense a déjà été récupérée"
+  "v2_already_claimed": "La récompense a déjà été récupérée",
+  "v2_tree_road": "Chemin à suivre",
+  "v2_tree_opens": "Débloque",
+  "v2_quality": "Qualité graphique",
+  "v2_quality_auto": "Automatique",
+  "v2_quality_high": "Élevée",
+  "v2_quality_mid": "Moyenne",
+  "v2_quality_low": "Basse",
+  "v2_quality_hint": "Basse ménage les ordinateurs modestes, la batterie et les ventilateurs. Le monde se recharge ensuite."
 }

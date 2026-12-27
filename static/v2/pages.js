@@ -23,7 +23,7 @@ function open(key, url) {
 }
 function close() { if (!now) return; now = null; box.hidden = true; box.innerHTML = ''; document.body.classList.remove('paged'); World.pause(false); cfg.closed(); }
 function menu(v = document.getElementById('menu').hidden) {
-  const m = document.getElementById('menu'); if (v) { const esc = cfg.esc; m.innerHTML = `<button class="x" data-menu aria-label="×">×</button>` + cfg.groups.map(g => `<section><h2>${esc(g.name)}</h2><div>${cfg.list.filter(p => p.group === g.key).map(p => `<button data-page="${p.key}"><img src="${World.thumb('b', p.home)}" alt=""><span>${esc(p.name)}</span>${p.key === 'messages' && cfg.unread() ? `<b>${cfg.unread()}</b>` : ''}</button>`).join('')}</div></section>`).join(''); }
+  const m = document.getElementById('menu'); if (v) { const esc = cfg.esc; m.innerHTML = `<button class="x" data-menu aria-label="×">×</button>` + cfg.groups.map(g => `<section><h2>${esc(g.name)}</h2><div>${cfg.list.filter(p => p.group === g.key).map(p => `<button data-page="${p.key}"><img src="${World.thumb('b', p.home)}" alt=""><span>${esc(p.name)}</span>${p.key === 'messages' && cfg.unread() ? `<b>${cfg.unread()}</b>` : ''}</button>`).join('')}</div></section>`).join('') + `<section><h2>${esc(cfg.t('v2_quality'))}</h2><nav>${['auto', 'high', 'mid', 'low'].map(k => `<button data-quality="${k}" aria-pressed="${(Q.auto ? 'auto' : ['low', 'mid', 'high'][Q.l]) === k}">${esc(cfg.t('v2_quality_' + k))}</button>`).join('')}</nav><p>${esc(cfg.t('v2_quality_hint'))}</p></section>`; m.querySelectorAll('[data-quality]').forEach(b => b.addEventListener('click', () => Q.choose(b.dataset.quality))); }
   m.hidden = !v; if (v) m.scrollTop = 0;
 }
 return {

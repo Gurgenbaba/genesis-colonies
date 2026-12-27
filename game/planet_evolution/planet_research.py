@@ -375,6 +375,7 @@ def get_planet_research_status(
                     "max_level": int(cfg.get("max_level") or 1),
                     "requirements_met": req_ok,
                     "missing_requirements": missing,
+                    "requirements": cfg.get("requirements") or {},
                     "queue_count": q_count,
                     "is_active": bool(active),
                     "active_job": dict(active) if active else None,

@@ -9518,5 +9518,13 @@
   "v2_concurrent_cap": "Es sind schon genug Titanen aktiv. Mit „Force“ geht es trotzdem",
   "v2_boss_key_already_active": "Dieser Titan ist schon aktiv. „Force“ ersetzt ihn",
   "v2_coords_occupied": "Dort steht schon ein Titan",
-  "v2_already_claimed": "Belohnung ist schon abgeholt"
+  "v2_already_claimed": "Belohnung ist schon abgeholt",
+  "v2_tree_road": "Weg dorthin",
+  "v2_tree_opens": "Schaltet frei",
+  "v2_quality": "Bildqualität",
+  "v2_quality_auto": "Automatisch",
+  "v2_quality_high": "Hoch",
+  "v2_quality_mid": "Mittel",
+  "v2_quality_low": "Sparsam",
+  "v2_quality_hint": "Sparsam schont schwache Rechner, Akku und Lüfter. Die Welt lädt danach neu."
 }

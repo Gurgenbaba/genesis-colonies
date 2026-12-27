@@ -5,6 +5,18 @@ const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15,
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2, C3 = h => new T.Color(h);
 
+// ---------- Bildqualitaet: 0 sparsam, 1 mittel, 2 voll ----------
+// Automatisch nach Grafikkarte, von Hand im Menue. Bricht die Bildrate ein, merkt sich der Browser eine Stufe tiefer fuer eine Woche.
+const Q = (() => {
+  const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { } }; set('gc_v2_tiny', null);
+  const LOW = /swiftshader|llvmpipe|software|basic render|HD Graphics|GMA|UHD Graphics 6[01]\d|Mali-(4|T)|Mali-G[35]\d\b|Adreno[^\d]*[3-5]\d\d\b|PowerVR|Radeon(\(TM\))? (HD|R[2-5]\b)|GeForce (GT |[89]\d\d\dM?\b|\d10M?\b)|Quadro (K|FX)/i, MID = /Intel|Mali|Adreno|Vega|Radeon(\(TM\))? (Graphics|R7|\d{3}M)|GeForce (MX|GTX [4-9][0-6]\d|\d{3}M)|Apple GPU/i;
+  let gpu = ''; try { const g = document.createElement('canvas').getContext('webgl', { powerPreference: 'high-performance' }), x = g.getExtension('WEBGL_debug_renderer_info'); gpu = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); } catch { }
+  const small = Math.min(innerWidth, innerHeight) < 620 || (navigator.hardwareConcurrency || 8) < 5 || (navigator.deviceMemory || 8) < 4, pick = ['low', 'mid', 'high'].indexOf(get('gc_v2_quality')); let l = pick;
+  if (pick < 0) { l = LOW.test(gpu) ? 0 : MID.test(gpu) || small ? 1 : 2; const [d, t] = (get('gc_v2_drop') || '').split('@').map(Number); if (t && Date.now() - t < 6048e5) l = Math.min(l, d); }
+  document.documentElement.classList.add('q' + l);
+  return { l, gpu, auto: pick < 0, by: (a, b, c) => [a, b, c][Q.l], drop() { if (!Q.auto || !Q.l) return false; Q.l--; set('gc_v2_drop', Q.l + '@' + Date.now()); return true; }, choose(v) { set('gc_v2_quality', v === 'auto' ? null : v); set('gc_v2_drop', null); location.reload(); } };
+})();
+
 // ---------- Rauschen ----------
 const hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return mix(mix(hash(i, j), hash(i + 1, j), a), mix(hash(i, j + 1), hash(i + 1, j + 1), a), b); };
@@ -13,11 +25,11 @@ const ridge = (x, y, o = 5) => { let s = 0, a = .5, w = 1; for (let i = 0; i < o
 
 // ---------- Texturen ----------
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
-const tex = (c, rep = true, srgb = false) => { const t = new T.CanvasTexture(c); if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (srgb) t.encoding = T.sRGBEncoding; return t; };
+const tex = (c, rep = true, srgb = false) => { const t = new T.CanvasTexture(c); if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = Q.by(1, 4, 8); if (srgb) t.encoding = T.sRGBEncoding; return t; };
 const NOISE = (() => { // kachelbar
   const n = 256, d = new Uint8Array(n * n * 4), per = (x, y, p, s) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), h = (q, w) => hash((q % p + p) % p + s, (w % p + p) % p + s * 3); return mix(mix(h(i, j), h(i + 1, j), a), mix(h(i, j + 1), h(i + 1, j + 1), a), b); };
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (let c = 0; c < 4; c++) { let s = 0, a = .5; for (let o = 0; o < 5; o++) { const p = (c < 2 ? 4 : 12) << o; s += a * per(x / n * p, y / n * p, p, 11 + c * 7 + o); a *= .5; } d[(y * n + x) * 4 + c] = clamp((s - .2) * 1.55) * 255; }
-  const t = new T.DataTexture(d, n, n, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+  const t = new T.DataTexture(d, n, n, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Q.by(1, 4, 8); t.needsUpdate = true; return t;
 })();
 const panel = (bump) => canvas(512, 512, (g, w) => {
   const r = rng(7); g.fillStyle = bump ? '#999' : '#e4e4e4'; g.fillRect(0, 0, w, w);
@@ -49,7 +61,8 @@ function dusty(m) {
       .replace('#include <aomap_fragment>', 'float ao=1.-vO.x*.9;reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=ao*ao;');
   }; return m;
 }
-const std = (color, rough, metal, o = {}) => dusty(new T.MeshStandardMaterial({ color, roughness: rough, metalness: metal, map: pMap, bumpMap: pBump, bumpScale: .05, ...o }));
+const AMB = Q.l ? 1 : 2.8; // sparsame Oberflaechen spiegeln keine Umgebung, dafuer mehr Himmelslicht
+const std = (color, rough, metal, o = {}) => dusty(!Q.l ? new T.MeshLambertMaterial({ color: C3(color).multiplyScalar(1 + metal * .5), map: pMap, emissive: o.emissive || '#000', emissiveIntensity: o.emissiveIntensity ?? 1 }) : new T.MeshStandardMaterial({ color, roughness: rough, metalness: metal, map: pMap, ...(Q.l ? { bumpMap: pBump, bumpScale: .05 } : {}), ...o }));
 const glow = (c, i) => new T.MeshStandardMaterial({ color: '#111', emissive: c, emissiveIntensity: i, roughness: .4 });
 // Kristall: dunkles Blau mit hellen Bruchkanten und Blitzadern
 const shardTex = hot => tex(canvas(256, 256, g => { const q = rng(hot ? 5 : 9); g.fillStyle = hot ? '#1766c8' : '#06265e'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 90; i++) { const x = q() * 256, y = q() * 256, a = q() * TAU, l = 14 + q() * 46; g.fillStyle = `rgba(${hot ? '120,205,255' : '30,130,255'},${.06 + q() * .22})`; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.lineTo(x + Math.cos(a + .5) * l * .7, y + Math.sin(a + .5) * l * .7); g.fill(); } for (let i = 0; i < 16; i++) { let x = q() * 256, y = q() * 256, a = q() * TAU; g.strokeStyle = `rgba(190,238,255,${.25 + q() * .6})`; g.lineWidth = .6 + q() * 1.6; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 7; j++) { a += (q() - .5) * 1.5; x += Math.cos(a) * 15; y += Math.sin(a) * 15; g.lineTo(x, y); } g.stroke(); } }), true, true);
@@ -105,21 +118,21 @@ const halo = (c, s, o = 1) => { const e = new T.Sprite(new T.SpriteMaterial({ ma
 const drop = o => o.traverse(e => { if (!e.geometry?.userData.keep) e.geometry?.dispose(); });
 
 // ---------- Himmel ----------
-const NOISE3 = `float h3(vec3 p){p=fract(p*.3183099+vec3(.1,.23,.41));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+const noise3 = oct => `float h3(vec3 p){p=fract(p*.3183099+vec3(.1,.23,.41));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
-float f3(vec3 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n3(p);p=p*2.03+7.1;a*=.5;}return s;}`;
+float f3(vec3 p){float s=0.,a=.5;for(int i=0;i<${oct};i++){s+=a*n3(p);p=p*2.03+7.1;a*=.5;}return s;}`, NOISE3 = noise3(Q.by(3, 4, 5));
 const skyMat = space => new T.ShaderMaterial({
   side: T.BackSide, depthWrite: false, fog: false, uniforms: { hor: { value: C3('#ffb070') }, zen: { value: C3('#27406e') }, sun: { value: new T.Vector3(0, .3, -1) }, sunC: { value: C3('#ffd9a0') }, night: { value: 0 }, moon: { value: C3('#c98a5a') }, t: U.time, space: { value: space ? 1 : 0 } },
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.);gl_Position.z=gl_Position.w*.99999;}',
-  fragmentShader: `varying vec3 d;uniform vec3 hor,zen,sun,sunC,moon;uniform float night,t,space;${NOISE3}
-  void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 dayc=mix(hor,zen,pow(smoothstep(0.,.55,y),.6));float s=max(dot(v,normalize(sun)),0.);
+  fragmentShader: `varying vec3 d;uniform vec3 hor,zen,sun,sunC,moon;uniform float night,t,space;${space ? noise3(5) : NOISE3}
+  void main(){vec3 v=normalize(d);if(space>.5){float mw=pow(f3(v*3.+3.),3.);gl_FragColor=vec4(mix(vec3(.10,.05,.22),vec3(.02,.16,.24),f3(v*2.1))*mw*1.21,1.);return;}float y=max(v.y,0.);vec3 dayc=mix(hor,zen,pow(smoothstep(0.,.55,y),.6));float s=max(dot(v,normalize(sun)),0.);
   dayc+=sunC*(pow(s,900.)*22.+pow(s,24.)*.4+pow(s,5.)*.16);
-  float cl=smoothstep(.46,.8,f3(vec3(v.xz/(v.y+.16)*1.1+t*.004,t*.006)))*smoothstep(.0,.12,v.y);dayc=mix(dayc,hor*1.15+sunC*.12,cl*.6);
-  vec3 c=dayc*mix(1.,.045,night)*(1.-space);
-  vec3 q=v*170.;vec3 cell=floor(q);float h=h3(cell);float st=h>.985?pow(max(0.,1.-length(fract(q)-.5)*2.4),3.)*(h-.985)*900.:0.;
+  float cl=v.y>0.?smoothstep(.46,.8,f3(vec3(v.xz/(v.y+.16)*1.1+t*.004,t*.006)))*smoothstep(.0,.12,v.y):0.;dayc=mix(dayc,hor*1.15+sunC*.12,cl*.6);
+  vec3 c=dayc*mix(1.,.045,night);
+  if(night>.01&&v.y>-.05){vec3 q=v*170.;vec3 cell=floor(q);float h=h3(cell);float st=h>.985?pow(max(0.,1.-length(fract(q)-.5)*2.4),3.)*(h-.985)*900.:0.;
   float mw=pow(f3(v*3.+3.),3.);vec3 neb=mix(vec3(.10,.05,.22),vec3(.02,.16,.24),f3(v*2.1))*mw*2.2;
-  c+=(vec3(st)*mix(vec3(1.,.8,.6),vec3(.7,.85,1.),fract(h*91.))+neb*.55)*max(night*.9,space);
-  vec3 mp=normalize(vec3(-.46,.2,-.8));float mr=.21;float b=dot(v,mp);if(space<.5){float dd=1.-b*b;float r2=mr*mr;
+  c+=(vec3(st)*mix(vec3(1.,.8,.6),vec3(.7,.85,1.),fract(h*91.))+neb*.55)*night*.9;}
+  vec3 mp=normalize(vec3(-.46,.2,-.8));float mr=.21;float b=dot(v,mp);if(b>.55){float dd=1.-b*b;float r2=mr*mr;
    if(b>0.&&dd<r2){vec3 n=normalize(v*(b-sqrt(r2-dd))-mp);float li=max(dot(n,normalize(sun+vec3(.7,.6,.5))),0.);float ba=f3(vec3(n.y*9.+f3(n*4.)*1.4,n.x*.8,1.));vec3 mc=mix(moon,moon*vec3(1.35,1.2,1.05),ba)*(.55+.8*ba);float e=smoothstep(r2,r2*.93,dd);c=mix(c,mix(c,mc*li*1.1,mix(.62,.96,night)),e);}
    vec3 rn=normalize(vec3(.28,.93,.22));float den=dot(v,rn);float k=dot(mp,rn)/den;vec3 hp=v*k-mp;float rr=length(hp)/mr;if(k>0.&&rr>1.35&&rr<2.3&&!(dd<r2&&b>0.&&k>b)){float a=(.35+.65*n3(vec3(rr*26.,1.,1.)))*smoothstep(1.35,1.45,rr)*smoothstep(2.3,2.1,rr);c=mix(c,moon*1.25*mix(1.,.6,night),a*.5);}}
   gl_FragColor=vec4(c,1.);}`
@@ -150,11 +163,11 @@ class Post {
     this.down = m('uniform sampler2D t;uniform vec2 px;uniform float first;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);vec3 s=min(texture2D(t,u+o*px).rgb,vec3(24.));if(first>.5){float l=max(s.r,max(s.g,s.b));s*=smoothstep(.85,2.2,l);}c+=s;}gl_FragColor=vec4(c*.25,1.);}', { t: { value: null }, px: { value: new T.Vector2() }, first: { value: 0 } });
     this.up = m('uniform sampler2D t;uniform vec2 px;void main(){vec3 c=texture2D(t,u).rgb*4.;for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,i==0||i==2?-1.:1.);c+=texture2D(t,u+o*px).rgb*1.+texture2D(t,u+(i<2?vec2(o.y,0.):vec2(0.,o.y))*px).rgb*2.;}gl_FragColor=vec4(c/16.,1.);}', { t: { value: null }, px: { value: new T.Vector2() } }, { blending: T.AdditiveBlending, transparent: true });
     this.fin = m(`uniform sampler2D t,b;uniform float ex,fade,time,asp;uniform vec3 fc,sh,hi;vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-      void main(){vec2 d=u-.5;vec3 c=texture2D(t,u).rgb+texture2D(b,u).rgb*.15;c*=ex*(1.-dot(d,d)*.85);c=aces(c);float l=dot(c,vec3(.3,.59,.11));c=mix(c,c*mix(sh,hi,smoothstep(.0,.75,l)),.55);c=mix(vec3(l),c,1.12);c=mix(c,fc,fade);
-      c=pow(max(c,0.),vec3(1./2.2));c+=(fract(sin(dot(u*vec2(1231.,917.)+time,vec2(12.9898,78.233)))*43758.5453)-.5)*.018;gl_FragColor=vec4(c,1.);}`, { t: { value: null }, b: { value: null }, ex: { value: 1 }, fade: { value: 0 }, time: { value: 0 }, asp: { value: 1 }, fc: { value: C3('#ffffff') }, sh: { value: new T.Color(.86, .97, 1.12) }, hi: { value: new T.Color(1.06, 1, .93) } });
+      void main(){vec2 d=u-.5;vec3 c=texture2D(t,u).rgb+texture2D(b,u).rgb*${Q.by('.24', '.17', '.15')};c*=ex*(1.-dot(d,d)*.85);c=aces(c);float l=dot(c,vec3(.3,.59,.11));c=mix(c,c*mix(sh,hi,smoothstep(.0,.75,l)),.55);c=mix(vec3(l),c,1.12);c=mix(c,fc,fade);
+      c=pow(max(c,0.),vec3(1./2.2));c+=${Q.l ? '(fract(sin(dot(u*vec2(1231.,917.)+time,vec2(12.9898,78.233)))*43758.5453)-.5)*.018' : '0.'};gl_FragColor=vec4(c,1.);}`, { t: { value: null }, b: { value: null }, ex: { value: 1 }, fade: { value: 0 }, time: { value: 0 }, asp: { value: 1 }, fc: { value: C3('#ffffff') }, sh: { value: new T.Color(.86, .97, 1.12) }, hi: { value: new T.Color(1.06, 1, .93) } });
     this.L = [];
   }
-  size(w, h, samples) { [this.main, ...this.L].forEach(e => e?.dispose()); const o = { type: T.HalfFloatType, format: T.RGBAFormat }; this.main = new T.WebGLRenderTarget(w, h, { ...o, samples }); this.L = [1, 2, 3, 4, 5, 6].map(i => new T.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), { ...o, depthBuffer: false })); }
+  size(w, h, samples) { [this.main, ...this.L].forEach(e => e?.dispose()); const o = { type: T.HalfFloatType, format: T.RGBAFormat }; this.main = new T.WebGLRenderTarget(w, h, { ...o, samples }); this.L = Q.by([2, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6]).map(i => new T.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), { ...o, depthBuffer: false })); }
   go(m, to) { this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.s, this.c); }
   render(scene, cam) {
     const r = this.r; r.autoClear = true; r.setRenderTarget(this.main); r.render(scene, cam); r.autoClear = false; r.shadowMap.needsUpdate = false;

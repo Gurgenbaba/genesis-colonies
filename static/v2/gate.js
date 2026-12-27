@@ -13,7 +13,7 @@ const Gate = (() => {
   function world(L, R, seed, x, y, z, s, sun) { const m = planetMat(L[0], L[1], L[2], { ...L[3], city: R > 40 ? 0 : 1, seed, detail: R > 40 ? .75 : 0 }), g = new T.Group(), a = airMat(L[3].atm); m.uniforms.sun.value.copy(sun); a.uniforms.sun.value = m.uniforms.sun.value; const b = new T.Mesh(new T.SphereGeometry(R, 96, 64), m); g.add(b, new T.Mesh(new T.SphereGeometry(R * 1.1, 64, 40), a)); g.position.set(x, y, z); s.add(g); return { g, b, R }; }
   function build(s, universes) {
     const sun = new T.Vector3(-.75, .42, -.55), o = on = { s, ships: [], shots: [], booms: [], worlds: [] };
-    const key = new T.DirectionalLight('#ffe6c4', 3.6); key.position.copy(sun).multiplyScalar(100); const rim = new T.DirectionalLight('#4aa8ff', 1.5); rim.position.set(60, 10, 40); s.add(key, rim, new T.HemisphereLight('#86a8e0', '#2a1c28', .75));
+    const key = new T.DirectionalLight('#ffe6c4', 3.6); key.position.copy(sun).multiplyScalar(100); const rim = new T.DirectionalLight('#4aa8ff', 1.5); rim.position.set(60, 10, 40); s.add(key, rim, new T.HemisphereLight('#86a8e0', '#2a1c28', .75 * AMB));
     const glare = halo('#ffd9a0', 190, .55); glare.position.copy(sun).multiplyScalar(560); const core = halo('#fff4dc', 60, 1); core.position.copy(glare.position); s.add(glare, core);
     o.home = world(LOOK.sea.pl, 118, 3, 30, -128, -230, s, sun);
     // Flotte

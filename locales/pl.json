@@ -9518,5 +9518,13 @@
   "v2_concurrent_cap": "Aktywnych tytanów jest już dość. „Force” to pomija",
   "v2_boss_key_already_active": "Ten tytan jest już aktywny. „Force” go zastąpi",
   "v2_coords_occupied": "Tam już jest tytan",
-  "v2_already_claimed": "Nagroda została już odebrana"
+  "v2_already_claimed": "Nagroda została już odebrana",
+  "v2_tree_road": "Droga do celu",
+  "v2_tree_opens": "Odblokowuje",
+  "v2_quality": "Jakość grafiki",
+  "v2_quality_auto": "Automatyczna",
+  "v2_quality_high": "Wysoka",
+  "v2_quality_mid": "Średnia",
+  "v2_quality_low": "Niska",
+  "v2_quality_hint": "Niska oszczędza słabsze komputery, baterię i wentylatory. Świat zostanie potem wczytany ponownie."
 }
