@@ -520,3 +520,15 @@ def test_zooming_never_leaves_the_scene():
     zoom = re.search(r"const zoom = d => \{(.*?)\};", world).group(1)
     assert "clamp(" in zoom and "cb.edge" not in world
     assert "edge(d)" not in (V2 / "live.js").read_text(encoding="utf-8")
+
+
+def test_world_limits_frame_rate_and_resolution():
+    """A 144 Hz screen must not make the graphics card draw 144 full frames of an idle scene."""
+    world = (V2 / "world.js").read_text(encoding="utf-8")
+    frame = world[world.index("function frame(ms)"):world.index("function dodge(")]
+    assert frame.index("1000 / rate(ms) - SLACK) return;") < frame.index("post.render(")
+    assert "!document.hasFocus() ? 15" in world and "? 60 : 30;" in world
+    # Slowness is judged by the browser's own beat, otherwise the 30 fps idle rate would look like a weak device.
+    assert "slow = gap > .03" in frame and "slow = raw" not in frame
+    assert "Math.sqrt(PIXELS / (W * H))" in world
+    assert "frameN %" not in world  # shadows follow time, not the screen's refresh rate
