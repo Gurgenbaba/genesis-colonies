@@ -276,6 +276,38 @@ def v2_page_texts(key: str) -> Dict[str, str]:
     return {k: v for k, v in get_locale_dict(current_locale()).items() if k.startswith(prefixes)} if prefixes else {}
 
 
+def note_v2_visit(key: str, user_id: int) -> bool:
+    """Opening a place in the 3D world counts for the starter goals exactly like opening its classic page."""
+    import logging
+
+    from flask import url_for
+
+    from .db import begin_write_transaction, commit, db, rollback
+    from .initiation.pages import resolve_page_key
+    from .initiation.progress import load_row, record_page_visit
+    from .v2_world import V2_PAGES
+
+    entry = next((page for page in V2_PAGES if page[1] == key), None)
+    page = resolve_page_key(path=url_for(entry[2], **entry[5]).split("?")[0]) if entry else None
+    if not page:
+        return False
+    conn = db()
+    try:
+        row = load_row(int(user_id), conn=conn)
+        if row and str(row.get("status") or "") != "active":
+            return False  # all starter goals are done: nothing to write
+        begin_write_transaction(conn)
+        result = record_page_visit(int(user_id), page, conn=conn)
+        commit(conn)
+        return bool(result.get("completed"))
+    except Exception:
+        rollback(conn)
+        logging.getLogger(__name__).exception("v2 visit not recorded user_id=%s page=%s", user_id, page)
+        return False
+    finally:
+        conn.close()
+
+
 def load_v2_page(key: str, user_id: int) -> Dict[str, Any] | None:
     import time
 

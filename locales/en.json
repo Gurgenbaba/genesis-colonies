@@ -9557,5 +9557,16 @@
   "v2_dig_close": "Close",
   "v2_sheet_open": "Data sheet",
   "v2_sheet_roi": "Pays off after",
-  "v2_sheet_weak": "Vulnerable to"
+  "v2_sheet_weak": "Vulnerable to",
+  "v2_goal": "Next goal",
+  "v2_goal_hide": "Hide goal",
+  "v2_boost": "Speed up",
+  "v2_boosted": "%s applied",
+  "v2_war_watch": "Watch battle",
+  "v2_war_skip": "Skip",
+  "v2_war_again": "Watch again",
+  "v2_war_win": "Attack repelled",
+  "v2_war_lost": "Colony plundered",
+  "v2_war_draw": "Draw",
+  "v2_war_losses": "Losses attacker / defender"
 }

@@ -176,7 +176,7 @@ class Post {
   size(w, h, samples) { [this.main, ...this.L].forEach(e => e?.dispose()); const o = { type: T.HalfFloatType, ...(this.slim ??= this.packs()) ? { format: 'RGB', internalFormat: 'R11F_G11F_B10F' } : { format: T.RGBAFormat } }; this.main = new T.WebGLRenderTarget(w, h, { ...o, samples }); this.L = Q.by([2, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6]).map(i => new T.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), { ...o, depthBuffer: false })); }
   go(m, to) { this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.s, this.c); }
   render(scene, cam) {
-    const r = this.r; r.autoClear = true; r.setRenderTarget(this.main); r.render(scene, cam); r.autoClear = false; r.shadowMap.needsUpdate = false;
+    const r = this.r; r.autoClear = true; r.setRenderTarget(this.main); const sun = r.shadowMap.needsUpdate; r.render(scene, cam); this.n = { calls: r.info.render.calls, tris: r.info.render.triangles, sun }; r.autoClear = false; r.shadowMap.needsUpdate = false;
     let src = this.main; this.L.forEach((l, i) => { const u = this.down.uniforms; u.t.value = src.texture; u.px.value.set(.5 / l.width, .5 / l.height); u.first.value = i ? 0 : 1; this.go(this.down, l); src = l; });
     for (let i = this.L.length - 1; i > 0; i--) { const u = this.up.uniforms; u.t.value = this.L[i].texture; u.px.value.set(1 / this.L[i].width, 1 / this.L[i].height); this.go(this.up, this.L[i - 1]); }
     this.fin.uniforms.t.value = this.main.texture; this.fin.uniforms.b.value = this.L[0].texture; this.go(this.fin, null); r.autoClear = true;
