@@ -470,6 +470,17 @@ def _current_player_id() -> int | None:
 # --------------------------------------------------------------------------
 
 @app.before_request
+def lead_into_the_3d_world():
+    """With the 3D world on, old page addresses only open for players who ask for the classic view."""
+    from game.v2_world import world_target
+
+    hall = world_target(str(request.endpoint or ""))
+    if hall is not None:
+        return redirect(url_for("v2_world_view") + (f"#{hall}" if hall else ""))
+    return None
+
+
+@app.before_request
 def choose_background():
     from game.live_state import start_request_perf
 
@@ -2330,12 +2341,6 @@ def legal_view(doc: str | None = None):
 @require_login
 def overview():
     import time
-
-    from game.v2_world import wants_classic_overview
-
-    # With the 3D world on, the old overview only opens for players who ask for the classic view.
-    if not wants_classic_overview(int(session["user_id"])):
-        return redirect(url_for("v2_world_view"))
 
     from game.live_state import current_ssr_perf, finish_ssr_perf, start_ssr_perf
 

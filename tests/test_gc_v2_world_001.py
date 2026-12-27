@@ -182,7 +182,7 @@ def test_every_hall_gets_its_data(client, monkeypatch):
     monkeypatch.setenv("GC_V2_WORLD", "on")
     for key in sorted(_hall_keys() | {"options", "banned", "profile", "tickets", "imprint"}):
         response = client.get(f"/api/v2/page/{key}")
-        assert response.status_code == 200 and response.get_json()["ok"], key
+        assert response.status_code == (404 if key == "admin" else 200) and (key == "admin" or response.get_json()["ok"]), key
 
 
 def test_every_page_is_a_hall_or_a_room():
@@ -329,7 +329,7 @@ def test_promo_link_lands_in_the_shop_hall_only_when_the_world_is_on(client, mon
         assert sess["shop_promo_code"]["code"] == "NOVA"
     assert client.get("/api/v2/page/shop").get_json()["data"]["promo"] == "NOVA"
     assert client.get("/shop?cancelled=1").headers["Location"].endswith("/v2#shop/cart")
-    assert client.get("/shop").status_code == 200  # the classic page stays reachable
+    assert client.get("/shop").headers["Location"].endswith("/v2#shop")  # the classic page stays reachable
     assert client.get("/shop?promo=NOVA", headers={"Sec-Fetch-Dest": "iframe"}).status_code == 200
 
 
@@ -391,3 +391,60 @@ def test_the_old_overview_leads_into_the_world_unless_classic_was_chosen(client,
     assert client.get("/overview").status_code == 302
     # the fallback without 3D must not bounce back into the world
     assert "/overview?classic=1" in (V2 / "live.js").read_text(encoding="utf-8")
+
+
+def test_old_page_addresses_open_their_hall(client, monkeypatch):
+    assert client.get("/ranking").status_code == 200
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    for old, new in {"/ranking": "#ranking", "/buildings": "#bld_resources", "/buildings?tab=military": "#bld_military", "/fleet": "#fleet", "/options": "#options"}.items():
+        assert client.get(old).headers["Location"].endswith("/v2" + new), old
+    # windows inside the world, page fragments and links with their own target stay as they are
+    assert client.get("/ranking", headers={"Sec-Fetch-Dest": "iframe"}).status_code == 200
+    assert client.get("/ranking", headers={"X-PJAX": "1"}).status_code == 200
+    assert client.get("/galaxy?galaxy=1&system=2").status_code == 200
+    assert client.get("/legal").status_code == 200
+    client.get("/overview?classic=1")
+    assert client.get("/ranking").status_code == 200
+
+
+def test_every_hall_an_old_address_leads_to_exists():
+    from game.v2_world import V2_PAGES
+
+    decks = (V2 / "decks.js").read_text(encoding="utf-8")
+    native = re.search(r"const NATIVE = \{(.*?)\};", (V2 / "live.js").read_text(encoding="utf-8"), re.S).group(1)
+    for row in V2_PAGES:
+        if row[2] in ("logout", "legal_view", "chat_popout_view"):
+            continue
+        key = row[1]
+        assert re.search(rf"\b{key}\s*[:=]", decks) or re.search(rf"\bDEF\.{key}\b", decks) or f"{key}:" in native, key
+
+
+def test_admin_hall_is_for_admins_only(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    boot = lambda: json.loads(re.search(r'<script id="gc-v2" type="application/json">(.*?)</script>', client.get("/v2").get_data(as_text=True), re.S).group(1))
+    assert "admin" not in {page["key"] for page in boot()["pages"]["list"]}
+    assert client.get("/api/v2/page/admin").status_code == 404
+    assert "/v2" not in client.get("/admin").headers.get("Location", "")
+
+    conn = dbmod.db()
+    conn.execute("UPDATE users SET is_admin = 1 WHERE id = ?", (client.uid,))
+    conn.commit()
+    conn.close()
+    assert "admin" in {page["key"] for page in boot()["pages"]["list"]}
+    data = client.get("/api/v2/page/admin?q=v2").get_json()["data"]
+    assert data["players"]["players"][0]["username"] == "v2_user"
+    assert len(data["boss"]["definitions"]) == 4 and data["tickets"]["ok"] and data["health"]["ok"]
+    assert client.get("/admin").headers["Location"].endswith("/v2#admin")
+    # the desks open the classic sections as windows inside the world
+    assert client.get("/admin?tab=balance", headers={"Sec-Fetch-Dest": "iframe"}).status_code == 200
+
+
+def test_every_admin_section_has_a_desk():
+    tabs = set(re.findall(r'data-admin-tab="([a-z_]+)"', (ROOT / "templates" / "admin_panel.html").read_text(encoding="utf-8")))
+    desk = re.search(r"const DESK = (.*?)\]\];", (V2 / "decks.js").read_text(encoding="utf-8"), re.S).group(1)
+    assert len(tabs) > 20 and not {tab for tab in tabs if not re.search(rf"\b{tab}: ", desk)}
+
+
+def test_story_voice_package_is_installed_with_the_app():
+    """It went missing once, which silently switched the narrator off in production."""
+    assert re.search(r"^edge-tts>=", (ROOT / "requirements.txt").read_text(encoding="utf-8"), re.M)

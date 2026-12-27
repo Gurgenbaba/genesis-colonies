@@ -151,6 +151,10 @@ Chat: `GC.resumeChatPolling()` nach PJAX (eigenes Intervall, kein game-state).
 
 ---
 
+## 3D-Welt (`static/v2`)
+
+`/v2` ist ein eigenes Dokument ohne PJAX. Aktionen laufen über `C.api` ohne Neuladen; echte Seitenwechsel (Downloads, Zahlung, anderes Universum, Sprache, Login) stehen einzeln in `V2_DOCUMENTED` in `tests/test_core_architecture_enforcement.py`.
+
 ## Legacy routes
 
 `GET /upgrade/<type>`, `GET /research_start/<key>` — No-JS-Fallback. Mit JS: Klick-Intercept → POST APIs.

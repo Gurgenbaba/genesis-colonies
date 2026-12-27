@@ -27,6 +27,23 @@ ALLOWLIST_LOCATION_HREF_ASSIGN = {
     ("static/js/options.js", 542),  # Discord unlink fallback if navigateTo missing
 }
 
+# The 3D world is one document without PJAX: leaving it is a real navigation.
+# Exact snippets with their number of uses, so any new one still fails.
+V2_DOCUMENTED = {
+    "static/v2/decks.js": {
+        "location.href = '/shop/return?order_id": 1,  # back from the payment
+        "location.href = '/auth/discord/link'": 1,
+        "location.href = '/api/options/data-export'": 1,  # download
+        "location.href = '/api/creator/ledger.csv'": 1,  # download
+        "location.href = u.url": 1,  # another universe
+        "location.reload()": 3,  # other homeworld, other language, account reset: every text and mesh changes
+    },
+    "static/v2/gate-ui.js": {"location.href = a.href": 1},  # landing page to login/register
+    "static/v2/live.js": {"location.href = '/login'": 1},  # session is over
+    "static/v2/pages.js": {"location.href = p.url": 1, "location.href = '/login'": 1},  # pages marked "top"; session is over
+    "static/v2/world.js": {"location.reload()": 1},  # graphics context lost
+}
+
 RELOAD_PATTERN = re.compile(r"\b(?:window\.)?location\.reload\s*\(")
 HREF_ASSIGN_PATTERN = re.compile(
     r"\b(?:window\.)?location\.href\s*="
@@ -43,6 +60,9 @@ def _iter_js_lines(*, globs: tuple[str, ...]) -> list[tuple[str, int, str]]:
             if rel.startswith("static/admin"):
                 continue  # admin shell — separate contract
             text = path.read_text(encoding="utf-8")
+            for snippet, uses in V2_DOCUMENTED.get(rel, {}).items():
+                assert text.count(snippet) == uses, f"{rel}: {snippet}"
+                text = text.replace(snippet, "documented")
             for i, line in enumerate(text.splitlines(), start=1):
                 rows.append((rel, i, line))
     return rows

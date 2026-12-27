@@ -10,6 +10,7 @@ from typing import Any, Callable, Dict
 
 # hall -> GET endpoints it shows (path -> name in the answer). Query arguments are passed through.
 V2_APIS: Dict[str, Dict[str, str]] = {
+    "admin": {"/api/admin/players": "players", "/api/admin/support/tickets": "tickets", "/api/admin/world-boss": "boss", "/api/admin/health": "health"},
     "alliance": {"/api/alliance/state": "alliance"},
     "politics": {"/api/galactic-politics/state": "politics"},
     "auction": {"/api/auction-house/state": "auction"},
@@ -39,6 +40,7 @@ V2_APIS: Dict[str, Dict[str, str]] = {
 
 
 # Text prefixes a hall needs on top of the ones the page already has.
+V2_ADMIN_TITLES = tuple(f"admin_{name}_title" for name in ("votes", "diplomacy", "pirates", "inactive_autoplay", "events", "planets", "lootboxes", "promos", "queues", "fleets", "balance", "chat", "migrations", "audit", "runtime", "perf", "server"))
 V2_PAGE_TEXTS: Dict[str, tuple] = {
     "alliance": ("alliance_",),
     "politics": ("gd_", "gdp_"),
@@ -70,6 +72,7 @@ V2_PAGE_TEXTS: Dict[str, tuple] = {
     "techtree": ("techtree_", "effect_"),
     "banned": ("banned_",),
     "options": ("options_", "mail_updates_", "overview_planet_", "planet_", "discord_unlink"),
+    "admin": ("admin_group_", "admin_btn_", "admin_label_", "admin_resources_", "admin_support_", "admin_messages_", "admin_wb_", "admin_online_", "admin_player", "admin_health_", "admin_search_") + V2_ADMIN_TITLES,
     "cockpit": ("overview_", "wb_", "titan_mission_", "nav_live_events", "network_universe", "options_p"),
     "stage": ("buildings_stage_", "buildings_nav_tab_"),
     "codex": ("codex_band", "codex_title", "codex_faq_title", "codex_locked"),
@@ -280,6 +283,8 @@ def load_v2_page(key: str, user_id: int) -> Dict[str, Any] | None:
         for path, name in V2_APIS[key].items():
             endpoint, args = adapter.match(path, method="GET")
             response = current_app.make_response(current_app.view_functions[endpoint](**args))
+            if key == "admin" and response.status_code == 403:
+                return None
             out[name] = response.get_json(silent=True) or {}
         if key == "shop":  # the code from a promo link, also while the cart is still empty
             sticky = session.get("shop_promo_code") or {}
