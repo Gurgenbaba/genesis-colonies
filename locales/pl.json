@@ -9561,5 +9561,12 @@
   "v2_goal": "Następny cel",
   "v2_goal_hide": "Ukryj cel",
   "v2_boost": "Przyspiesz",
-  "v2_boosted": "Użyto: %s"
+  "v2_boosted": "Użyto: %s",
+  "v2_war_watch": "Obejrzyj bitwę",
+  "v2_war_skip": "Pomiń",
+  "v2_war_again": "Jeszcze raz",
+  "v2_war_win": "Atak odparty",
+  "v2_war_lost": "Kolonia splądrowana",
+  "v2_war_draw": "Remis",
+  "v2_war_losses": "Straty atakujący / obrońca"
 }

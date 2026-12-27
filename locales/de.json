@@ -9561,5 +9561,12 @@
   "v2_goal": "Nächstes Ziel",
   "v2_goal_hide": "Ziel ausblenden",
   "v2_boost": "Boosten",
-  "v2_boosted": "%s eingesetzt"
+  "v2_boosted": "%s eingesetzt",
+  "v2_war_watch": "Kampf ansehen",
+  "v2_war_skip": "Überspringen",
+  "v2_war_again": "Noch einmal",
+  "v2_war_win": "Angriff abgewehrt",
+  "v2_war_lost": "Kolonie geplündert",
+  "v2_war_draw": "Unentschieden",
+  "v2_war_losses": "Verluste Angreifer / Verteidiger"
 }

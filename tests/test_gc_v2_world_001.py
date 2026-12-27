@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 import shutil
@@ -674,3 +675,105 @@ def test_data_sheets_come_as_numbers_and_the_classic_card_stays(client, monkeypa
 def test_chat_room_shows_its_members():
     decks = (V2 / "decks.js").read_text(encoding="utf-8")
     assert "/api/chat/rooms/members" in decks and "/api/chat/players" in decks
+
+
+# ---------- movement, battle film, boosts, first goals ----------
+def _loops():
+    """The one-way roads of the colony as dense points, with the buildings each one belongs to."""
+    world = (V2 / "world.js").read_text(encoding="utf-8")
+    out = []
+    for need, path in re.findall(r"need: \[([^\]]*)\], p: '([^']*)'", world):
+        p = [tuple(map(float, e.split(","))) for e in path.split()]
+        dense = []
+        for a, b in zip(p, p[1:] + p[:1]):
+            n = max(1, int(math.dist(a, b) / 0.5))
+            dense += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n)]
+        out.append((re.findall(r"'([a-z_]+)'", need), dense))
+    return out
+
+
+def _place():
+    models_js = (V2 / "models.js").read_text(encoding="utf-8")
+    body = re.search(r"const PLACE = \{(.*?)\n\};", models_js, re.S).group(1)
+    return {k: [float(x) for x in v.split(",")] for k, v in re.findall(r"(\w+): \[([-\d., ]+)\]", body)}
+
+
+def test_roads_never_meet_and_stay_off_the_buildings():
+    """Cars drive closed one-way loops; scripts/v2_collisions.py measures the same against the real meshes."""
+    loops, place = _loops(), _place()
+    assert len(loops) == 6 and all(need and set(need) <= set(place) for need, _ in loops)
+    for i, (_, a) in enumerate(loops):
+        for _, b in loops[i + 1:]:
+            assert min(math.dist(p, q) for p in a[::2] for q in b[::2]) > 2.4
+        for x, z, r, *_ in place.values():
+            assert min(math.dist(p, (x, z)) for p in a) > r * 0.9
+
+
+def test_guns_of_the_battle_film_stand_beside_the_roads():
+    war = (V2 / "war.js").read_text(encoding="utf-8")
+    sites = [[float(v) for v in m.split(",")] for m in re.findall(r"\[([-\d., ]+)\]", re.search(r"const SITES = \[(.*?)\];", war).group(1))]
+    assert len(sites) == 14
+    for i, (x, z, size) in enumerate(sites):
+        assert min(math.dist(p, (x, z)) for _, loop in _loops() for p in loop) > 2.6 * size + 1
+        assert all(math.dist((x, z), q[:2]) > 2.6 * (size + q[2]) for q in sites[i + 1:])
+
+
+def test_battle_film_only_shows_what_the_server_decided():
+    """No result is computed in the browser, every defense of the game has a weapon, and calm mode skips it."""
+    from game.defense_defs import DEFENSES
+
+    war, live = (V2 / "war.js").read_text(encoding="utf-8"), (V2 / "live.js").read_text(encoding="utf-8")
+    guns = re.search(r"const GUN = \{(.*?)\};", war).group(1)
+    assert set(re.findall(r"(\w+): \[", guns)) == set(DEFENSES)
+    assert "fetch(" not in war and "C.api" not in war
+    assert "m.winner === 'defender'" in war and "attacker_losses" in war and "defender_losses" in war
+    assert "calm ||" in war[war.index("async function play("):][:120]
+    assert "War.play(d)" in live and "defender_id" in live[live.index("const defended"):][:220]
+
+
+def test_battle_film_texts_exist_in_every_language():
+    for file in sorted((ROOT / "locales").glob("*.json")):
+        data = json.loads(file.read_text(encoding="utf-8"))
+        for key in ("watch", "skip", "again", "win", "lost", "draw", "losses"):
+            assert data.get("v2_war_" + key), (file.name, key)
+
+
+def test_an_empty_planet_is_quiet():
+    """Cars, drones and ships appear with the buildings they belong to."""
+    world = (V2 / "world.js").read_text(encoding="utf-8")
+    bustle = world[world.index("function bustle("):][:2600]
+    assert "need" in bustle and "built(" in bustle
+    assert "built('orbital_shipyard')" in world and "built('shield_generator')" in world
+
+
+def test_every_building_has_room_for_its_levels():
+    """Each level adds a module on the roof itself, never on loose ground."""
+    grow = (V2 / "grow.js").read_text(encoding="utf-8")
+    roof = grow[grow.index("ROOF = {"):]
+    roof = roof[: roof.index("};")]
+    assert set(_place()) == set(re.findall(r"^\s*(\w+):|[,{]\s*(\w+): ", roof, re.M) and [a or b for a, b in re.findall(r"^\s*(\w+):|[,{]\s*(\w+): ", roof, re.M)])
+    assert "SITE" not in grow
+
+
+def test_questions_to_the_server_get_rarer_when_nothing_happens():
+    live = (V2 / "live.js").read_text(encoding="utf-8")
+    poll = live[live.index("function poll("):][:900]
+    assert "visibilityState" in poll or "hidden" in poll
+    assert "Math.random()" in poll
+    assert not re.search(r"setInterval\([^)]*refresh[^)]*, 10000\)", live)
+
+
+def test_visiting_a_room_counts_for_the_starter_goals(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    assert client.post("/api/v2/visit/galaxy", json={}).get_json()["ok"]
+    assert client.post("/api/v2/visit/nope", json={}).status_code == 404
+    from app import app as flask_app
+
+    assert flask_app.test_client().post("/api/v2/visit/galaxy", json={}).status_code in (302, 401)
+
+
+def test_order_bar_offers_boosts_and_the_goal_card_is_on_the_page(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    hud = (V2 / "hud.js").read_text(encoding="utf-8")
+    assert "v2_boost" in hud and "v2_goal" in hud
+    assert 'id="goal"' in client.get("/v2").get_data(as_text=True)

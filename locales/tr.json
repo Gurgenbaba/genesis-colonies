@@ -9561,5 +9561,12 @@
   "v2_goal": "Sıradaki hedef",
   "v2_goal_hide": "Hedefi gizle",
   "v2_boost": "Hızlandır",
-  "v2_boosted": "%s kullanıldı"
+  "v2_boosted": "%s kullanıldı",
+  "v2_war_watch": "Savaşı izle",
+  "v2_war_skip": "Geç",
+  "v2_war_again": "Tekrar izle",
+  "v2_war_win": "Saldırı püskürtüldü",
+  "v2_war_lost": "Koloni yağmalandı",
+  "v2_war_draw": "Berabere",
+  "v2_war_losses": "Kayıplar saldıran / savunan"
 }

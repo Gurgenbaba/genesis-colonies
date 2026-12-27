@@ -276,3 +276,16 @@ body:has(#alarm:not([hidden])) #toast{top:auto;bottom:120px}
 /* Finger brauchen Platz: groessere Trefferflaechen, ohne dass etwas anders aussieht */
 .fields input[type=range]{height:36px;margin:0;cursor:pointer}
 @media(pointer:coarse),(max-width:820px){.deck .tag::before{content:"";position:absolute;inset:-8px -12px}}
+/* Kampf als Film: nur Balken, Namen und Ergebnis */
+body.film #labels,body.film .hud,body.film header,body.film nav,body.film #jobs,body.film #alarm,body.film #res,body.film #goal,body.film #planets,body.film #toast{opacity:0!important;pointer-events:none!important;visibility:hidden}
+#film{position:fixed;inset:0;z-index:60;color:#fff;font-family:Inter,"Segoe UI",sans-serif}
+#film .lid{position:absolute;left:0;right:0;height:9vh;background:#000;animation:lid .9s both}#film .lid:first-child{top:0}#film .lid:nth-child(2){bottom:0;animation-name:lid2}
+@keyframes lid{from{transform:translateY(-100%)}}@keyframes lid2{from{transform:translateY(100%)}}
+#film .team{position:absolute;top:calc(9vh + 14px);width:min(34vw,360px);display:grid;grid-template-columns:1fr auto;gap:5px 12px;align-items:baseline;text-shadow:0 1px 6px #000}#film .team span{font:700 clamp(14px,1.7vw,20px) Orbitron,Inter,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#film .team b{font:700 15px "JetBrains Mono",monospace}
+#film .team em{grid-column:1/-1;height:7px;background:#0009;display:block}#film .team i{display:block;height:100%;width:100%;transition:width .35s}#film .foe{left:22px}#film .own{right:22px}#film .foe i{background:#ff4a5c}#film .own i{background:#46e5ff;margin-left:auto}
+#film .skip{position:absolute;right:22px;bottom:calc(9vh + 14px);min-height:44px;padding:0 18px;background:#0a1626cc;color:#cfe3ee;font-size:14px}body.film-end #film .skip,#film:has(.fin.win,.fin.lost,.fin.draw) .skip{display:none}
+#film .fin{display:none}#film .fin.win,#film .fin.lost,#film .fin.draw{display:grid;gap:10px;justify-items:center;position:absolute;left:50%;bottom:calc(9vh + 22px);transform:translateX(-50%);width:max-content;padding:18px 26px;background:#07101ce0;border-bottom:3px solid var(--ok);animation:pop .5s both;max-width:92vw;text-align:center}#film .fin.lost{border-color:var(--bad)}#film .fin.draw{border-color:var(--gold)}
+@keyframes pop{from{opacity:0;transform:translate(-50%,30px)}}
+#film .fin h2{font:800 clamp(22px,3.4vw,40px) Orbitron,Inter,sans-serif;margin:0}#film .fin p{margin:0;font-size:15px;color:#cfe3ee}#film .fin .loot{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center}#film .loot span{display:flex;align-items:center;gap:6px;font-weight:700}#film .loot img{width:24px;height:24px;object-fit:contain}
+#film .keys{display:flex;gap:10px;margin-top:4px}#film .keys button{min-height:44px;padding:0 20px;background:#ffffff18;color:#fff;font-weight:700}#film .keys .go{background:var(--gold);color:#1a1204}
+@media(max-width:820px){#film .team{width:44vw}#film .foe{left:12px}#film .own{right:12px}}

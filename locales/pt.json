@@ -9561,5 +9561,12 @@
   "v2_goal": "Próximo objetivo",
   "v2_goal_hide": "Ocultar objetivo",
   "v2_boost": "Acelerar",
-  "v2_boosted": "%s aplicado"
+  "v2_boosted": "%s aplicado",
+  "v2_war_watch": "Ver combate",
+  "v2_war_skip": "Pular",
+  "v2_war_again": "Ver de novo",
+  "v2_war_win": "Ataque repelido",
+  "v2_war_lost": "Colônia saqueada",
+  "v2_war_draw": "Empate",
+  "v2_war_losses": "Perdas atacante / defensor"
 }

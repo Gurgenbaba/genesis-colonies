@@ -10,6 +10,7 @@ import pytest
 import game.db as gdb
 from game.db import db
 from game.models import create_user, ensure_player_and_homeworld, init_db
+from game.fleet_defs import get_ship
 from game.ship_detail import build_ship_detail_card
 
 
