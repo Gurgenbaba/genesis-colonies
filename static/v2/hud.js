@@ -38,9 +38,9 @@ const Hud = (() => {
 
   // ---------- Naechstes Ziel ----------
   // Startaufgaben des Servers: eine kleine Karte fuehrt neue Spieler zum richtigen Ort
-  let small = get('gc_v2_goal') === '0', step = null, wide = false;
+  let small = get('gc_v2_goal') === '0', step = null, ajar = false;
   function goal(I) {
-    const e = $('#goal'), on = !!I?.active && !!I.title_key; if (on && step !== null && I.step_index > step) C.toast(`${C.t('v2_finished')}: ${done}`); step = on ? I.step_index : null; e.hidden = !on; if (!on) return; done = C.t(I.title_key);
+    const e = $('#goal'), on = !!I?.active && !!I.title_key; if (on && step !== null && I.step_index > step) C.toast([C.t('v2_finished'), done].join(': ')); step = on ? I.step_index : null; e.hidden = !on; if (!on) return; done = C.t(I.title_key);
     const n = Math.min(Number(I.progress) || 0, I.target), h = small ? `<button data-goal="show">${C.esc(C.t('v2_goal'))}<b>${I.step_index + 1} / ${I.step_count}</b></button>` : `<header><span>${C.esc(C.t('v2_goal'))}</span><b>${I.step_index + 1} / ${I.step_count}</b><button data-goal="hide" aria-label="${C.esc(C.t('v2_goal_hide'))}">×</button></header><h2>${C.esc(done)}</h2><p>${C.esc(C.t(I.hint_key))}</p><div>${I.target > 1 ? `<i style="--p:${n / I.target}"></i><b>${n} / ${I.target}</b>` : ''}<button data-goal="go">${C.esc(C.t('initiation_go_btn'))}</button></div>`;
     e.classList.toggle('small', small); e.go = I; if (e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h; }
   }
@@ -61,7 +61,7 @@ const Hud = (() => {
   }
   function alarm(a) {
     const hit = foes.find(q => q.kind === 'attack' && q.at <= C.now() + 2 && !(a?.incoming_attacks || []).some(r => r.movement_id === q.id)); if (hit && hit.planet === C.planet()) C.strike(hit); if (hit) C.toast([C.world(hit.planet)?.name, C.t('v2_alarm_over')].filter(Boolean).join(': '), true);
-    foes = read(a); const e = $('#alarm'), key = foes.map(q => q.id).sort().join(), top = foes[0], room = Decks.on && !wide && !foes.some(q => q.kind === 'attack' && q.at - C.now() < 90), small = top && (room || foes.every(q => quiet.split(',').includes(String(q.id)))); // in Raeumen klein, bis es ernst wird document.body.classList.toggle('alert', !!foes.some(q => q.kind === 'attack'));
+    foes = read(a); const e = $('#alarm'), key = foes.map(q => q.id).sort().join(), top = foes[0], room = Decks.on && !ajar && !foes.some(q => q.kind === 'attack' && q.at - C.now() < 90), small = top && (room || foes.every(q => quiet.split(',').includes(String(q.id)))); // in Raeumen klein, bis es ernst wird document.body.classList.toggle('alert', !!foes.some(q => q.kind === 'attack'));
     if (!top) { if (!e.hidden) { e.hidden = true; e.innerHTML = e.dataset.h = ''; } document.title = title; near = ''; return; }
     const p = C.world(top.planet), other = foes.slice(1), line = q => `<li class="${q.kind}">${mark(q.kind)}<span>${C.esc(C.t('fleet_mission_' + q.mission, q.mission))} · ${C.esc(C.world(q.planet)?.name || '')}${detail(q) ? `<small>${C.esc(detail(q))}</small>` : ''}</span><b data-eta="${q.at}"></b></li>`;
     const h = small ? `<button class="chip" data-alarm="open">${mark(top.kind)}<b data-eta="${top.at}"></b>${foes.length > 1 ? `<span>×${foes.length}</span>` : ''}</button>`
@@ -86,7 +86,7 @@ const Hud = (() => {
 
   document.addEventListener('click', ev => {
     const b = ev.target.closest?.('#jobs button,#alarm button,.tk button,#goal button'); if (!b) return; const d = b.dataset;
-    if (d.goal) { if (d.goal === 'go') return C.goal($('#goal').go); small = d.goal === 'hide'; put('gc_v2_goal', small ? '0' : '1'); C.redraw(); } else if (d.tk) boost(b); else if (d.boost) { boosting = boosting === d.boost ? '' : d.boost; C.redraw(); } else if (d.orders === 'fleet') C.page('fleet'); else if (d.orders !== undefined) { toggle(d.orders === '1'); C.redraw(); } else if (d.free) C.free(d.free); else if (d.alarm) { wide = d.alarm === 'open'; quiet = d.alarm === 'quiet' ? $('#alarm').dataset.key : ''; try { sessionStorage.setItem('gc_v2_quiet', quiet); } catch { } C.redraw(); }
+    if (d.goal) { if (d.goal === 'go') return C.goal($('#goal').go); small = d.goal === 'hide'; put('gc_v2_goal', small ? '0' : '1'); C.redraw(); } else if (d.tk) boost(b); else if (d.boost) { boosting = boosting === d.boost ? '' : d.boost; C.redraw(); } else if (d.orders === 'fleet') C.page('fleet'); else if (d.orders !== undefined) { toggle(d.orders === '1'); C.redraw(); } else if (d.free) C.free(d.free); else if (d.alarm) { ajar = d.alarm === 'open'; quiet = d.alarm === 'quiet' ? $('#alarm').dataset.key : ''; try { sessionStorage.setItem('gc_v2_quiet', quiet); } catch { } C.redraw(); }
   });
   return { init(c) { C = c; }, draw, goal, boost: (L, j) => head(L, j) ? boostKeys(j) : '', alarm, tick, show() { quiet = ''; C.redraw(); }, hits: id => foes.some(q => q.kind === 'attack' && q.planet === id), foes: id => foes.filter(q => q.planet === id) };
 })();
