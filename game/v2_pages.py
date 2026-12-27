@@ -134,7 +134,15 @@ def _evolution(uid: int, conn: Any) -> Dict[str, Any]:
     from .planet_evolution.repository import get_active_planet_id
     from .planet_evolution.service import get_planet_state_payload
 
-    return {"evolution": get_planet_state_payload(get_active_planet_id(uid, conn=conn), player_id=uid, conn=conn, ssr_boot=True)}
+    from .planet_evolution.ascension import check_ascension_requirements
+
+    planet_id = get_active_planet_id(uid, conn=conn)
+    state = get_planet_state_payload(planet_id, player_id=uid, conn=conn, ssr_boot=True)
+    cards = ((state.get("dashboard") or {}).get("ascension_ux") or {}).get("ascensions") or []
+    for card in cards:  # the room says what is still missing instead of only "locked"
+        if not card.get("completed"):
+            card["missing"] = check_ascension_requirements(planet_id, card["ascension_key"], conn)[1]
+    return {"evolution": state}
 
 
 def _profile(uid: int) -> Dict[str, Any]:
