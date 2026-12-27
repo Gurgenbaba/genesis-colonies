@@ -175,7 +175,7 @@ def test_world_boss_galaxy_ui_contracts():
     assert "data-wb-encounter" in wb_page
 
     wb_block = Path("templates/partials/galaxy_world_boss_block.html").read_text(encoding="utf-8")
-    assert "encounter_path" in wb_block
+    assert "encounter_path" not in wb_block  # one arena button only, in the fleet actions (#582)
 
     hover_stack = Path("templates/partials/galaxy_ring_slot_hover_stack.html").read_text(encoding="utf-8")
     assert "galaxy-ring-slot-hover-stack" in hover_stack
@@ -190,8 +190,8 @@ def test_world_boss_galaxy_ui_contracts():
     boss_action = actions.split("{% if slot.has_world_boss %}", 1)[1].split("{% endif %}", 1)[0]
     assert "url_for('world_boss_view')" in boss_action
     assert "mission=attack" not in boss_action
+    assert "url_for('world_boss_view')" in marker
     for boss_markup in (marker, wb_block):
-        assert "url_for('world_boss_view')" in boss_markup
         assert "url_for('fleet_view')" not in boss_markup
         assert "mission=attack" not in boss_markup
 
@@ -2248,8 +2248,10 @@ def test_world_boss_galaxy_entry_is_navigation_not_an_attack():
     encounter = Path("templates/world_boss.html").read_text(encoding="utf-8")
 
     boss_action = actions.split("{% if slot.has_world_boss %}", 1)[1].split("{% endif %}", 1)[0]
-    for nav in (marker, inspector, boss_action):
+    for nav in (marker, boss_action):
         assert "galaxy_wb_open_arena" in nav
+    assert "galaxy_wb_open_arena" not in inspector  # no second button next to the fleet action (#582)
+    for nav in (marker, inspector, boss_action):
         assert "T('wb_attack', 'Angreifen')" not in nav
         assert "mission=attack" not in nav
     assert "galaxy_wb_open_hint" in inspector

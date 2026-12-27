@@ -9557,5 +9557,9 @@
   "v2_dig_close": "Close",
   "v2_sheet_open": "Data sheet",
   "v2_sheet_roi": "Pays off after",
-  "v2_sheet_weak": "Vulnerable to"
+  "v2_sheet_weak": "Vulnerable to",
+  "v2_goal": "Next goal",
+  "v2_goal_hide": "Hide goal",
+  "v2_boost": "Speed up",
+  "v2_boosted": "%s applied"
 }

@@ -7,11 +7,25 @@ const Hud = (() => {
 
   // ---------- Bauschleife ----------
   const lane = k => k === 'build' ? C.t('v2_lane_build') : k === 'tech' ? C.t('v2_lane_tech') : k === 'fly' ? C.t('v2_lane_fly') : C.building(k);
+  // Zeit einsetzen: der Server beschleunigt immer den vordersten Auftrag einer Schleife, deshalb steht der Blitz nur dort
+  const DOMAIN = { build: 'build', tech: 'research', orbital_shipyard: 'shipyard', defense_factory: 'defense', barracks: 'troops' }; let boosting = '', sending = false;
+  const head = (L, j) => DOMAIN[j.kind] && j.active && !L.some(q => q.kind === j.kind && q.active && q.end < j.end);
+  function boostKeys(j) {
+    const have = Number(C.time().balance_sec) || 0, left = j.end - C.now(), key = (sec, name) => `<button data-tk="${sec}" data-lane="${j.kind}">${C.esc(name)}</button>`;
+    return `<div class="tk"><small>${C.esc(C.t('timekeeper_modal_balance'))}<b>${C.esc(C.time().label || '0')}</b></small>${have ? `${left > 1800 && have > 1800 ? key(1800, C.t('timekeeper_apply_partial_30')) : ''}${left > 7200 && have > 7200 ? key(7200, C.t('timekeeper_apply_partial_120')) : ''}<button data-tk="all" data-lane="${j.kind}" class="all">${C.esc(C.t(have < left ? 'timekeeper_apply_max' : 'timekeeper_apply_finish'))}<b data-cost="${j.end}"></b></button>` : `<span>${C.esc(C.t('timekeeper_error_insufficient'))}</span>`}</div>`;
+  }
+  async function boost(b) {
+    if (sending) return; sending = true; const all = b.dataset.tk === 'all'; b.disabled = true;
+    try {
+      const r = await C.api('/api/timekeeper/apply', { domain: DOMAIN[b.dataset.lane], mode: all ? 'finish' : 'partial', seconds: all ? 0 : Number(b.dataset.tk), planet_id: C.planet() });
+      C.toast(r.ok ? C.t('v2_boosted').replace('%s', C.dur(r.seconds_applied)) : C.why(r), !r.ok); if (r.ok && r.jobs_finished) boosting = ''; await C.boosted(r.timekeeper);
+    } finally { sending = false; b.disabled = false; }
+  }
   const row = j => `<button data-job="${j.id}" class="${j.active ? '' : 'wait'}" title="${C.esc(j.name)}"><img src="${j.img}" alt=""><span>${C.esc(j.name)}${j.lvl ? ` ${j.lvl}` : j.amount > 1 ? ` ×${C.fmt(j.amount)}` : ''}<b></b></span><i></i></button>`;
   function draw(J, slots) {
     open = C.hall() ? inHall : wide; if (!C.hall()) inHall = false; const e = box(), by = k => J.filter(j => j.kind === k).sort((a, b) => b.active - a.active || a.end - b.end); e.list = J; news(J);
     const rows = LANES.map(k => { const L = by(k), max = slots[k], n = max?.used ?? L.length, own = max?.open !== false; if (!L.length && !(open && own && (k === 'build' || k === 'tech'))) return '';
-      const show = L.slice(0, open ? FULL : 1), rest = L.length - show.length; return `<section data-lane="${k}"><h3>${C.esc(lane(k))}<b>${max?.limit ? `${n} / ${max.limit}` : n}</b></h3>${show.map(row).join('')}${rest > 0 ? `<button class="rest" data-orders="${open && k === 'fly' ? 'fleet' : 1}">+${rest}</button>` : ''}${!L.length ? `<button class="free" data-free="${k}">${C.esc(C.t('v2_lane_free'))}</button>` : ''}</section>`; }).join('');
+      const show = L.slice(0, open ? FULL : 1), rest = L.length - show.length; return `<section data-lane="${k}"><h3>${C.esc(lane(k))}<b>${max?.limit ? `${n} / ${max.limit}` : n}</b></h3>${show.map(j => open && head(L, j) ? `<div class="now">${row(j)}<button class="zap" data-boost="${k}" aria-expanded="${boosting === k}" title="${C.esc(C.t('v2_boost'))}" aria-label="${C.esc(C.t('v2_boost'))}">⚡</button></div>${boosting === k ? boostKeys(j) : ''}` : row(j)).join('')}${rest > 0 ? `<button class="rest" data-orders="${open && k === 'fly' ? 'fleet' : 1}">+${rest}</button>` : ''}${!L.length ? `<button class="free" data-free="${k}">${C.esc(C.t('v2_lane_free'))}</button>` : ''}</section>`; }).join('');
     const h = `<button class="head" data-orders="${open ? 0 : 1}" aria-expanded="${open}"><span>${C.esc(C.t('v2_orders'))}</span><b>${J.length}</b></button>${rows}`;
     e.classList.toggle('open', open); if (e.dataset.h !== h) { const y = e.scrollTop; e.innerHTML = h; e.dataset.h = h; e.scrollTop = y; }
   }
@@ -21,6 +35,16 @@ const Hud = (() => {
     const now = C.now(), here = C.planet(); if (prev && planet === here) for (const j of prev) if (j.active && j.end <= now + 2 && !J.some(q => q.id === j.id)) { C.toast(j.kind === 'fly' ? `${C.t(j.back ? 'v2_fleet_back' : 'v2_fleet_there')}: ${j.name}` : `${C.t('v2_finished')}: ${j.name}${j.lvl ? ` ${j.lvl}` : j.amount > 1 ? ` ×${C.fmt(j.amount)}` : ''}`); break; }
     prev = J; planet = here;
   }
+
+  // ---------- Naechstes Ziel ----------
+  // Startaufgaben des Servers: eine kleine Karte fuehrt neue Spieler zum richtigen Ort
+  let small = get('gc_v2_goal') === '0', step = null;
+  function goal(I) {
+    const e = $('#goal'), on = !!I?.active && !!I.title_key; if (on && step !== null && I.step_index > step) C.toast(`${C.t('v2_finished')}: ${done}`); step = on ? I.step_index : null; e.hidden = !on; if (!on) return; done = C.t(I.title_key);
+    const n = Math.min(Number(I.progress) || 0, I.target), h = small ? `<button data-goal="show">${C.esc(C.t('v2_goal'))}<b>${I.step_index + 1} / ${I.step_count}</b></button>` : `<header><span>${C.esc(C.t('v2_goal'))}</span><b>${I.step_index + 1} / ${I.step_count}</b><button data-goal="hide" aria-label="${C.esc(C.t('v2_goal_hide'))}">×</button></header><h2>${C.esc(done)}</h2><p>${C.esc(C.t(I.hint_key))}</p><div>${I.target > 1 ? `<i style="--p:${n / I.target}"></i><b>${n} / ${I.target}</b>` : ''}<button data-goal="go">${C.esc(C.t('initiation_go_btn'))}</button></div>`;
+    e.classList.toggle('small', small); e.go = I; if (e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h; }
+  }
+  let done = '';
 
   // ---------- Alarm ----------
   const KIND = { attack: 'attack', spy: 'spy' }, kindOf = m => KIND[m] || 'fleet', RANK = { attack: 0, spy: 1, fleet: 2 };
@@ -61,8 +85,8 @@ const Hud = (() => {
   addEventListener('pointerdown', () => { if (siren && ctx) sound(siren); }, { passive: true });
 
   document.addEventListener('click', ev => {
-    const b = ev.target.closest?.('#jobs button,#alarm button'); if (!b) return; const d = b.dataset;
-    if (d.orders === 'fleet') C.page('fleet'); else if (d.orders !== undefined) { toggle(d.orders === '1'); C.redraw(); } else if (d.free) C.free(d.free); else if (d.alarm) { quiet = d.alarm === 'quiet' ? $('#alarm').dataset.key : ''; try { sessionStorage.setItem('gc_v2_quiet', quiet); } catch { } C.redraw(); }
+    const b = ev.target.closest?.('#jobs button,#alarm button,.tk button,#goal button'); if (!b) return; const d = b.dataset;
+    if (d.goal) { if (d.goal === 'go') return C.goal($('#goal').go); small = d.goal === 'hide'; put('gc_v2_goal', small ? '0' : '1'); C.redraw(); } else if (d.tk) boost(b); else if (d.boost) { boosting = boosting === d.boost ? '' : d.boost; C.redraw(); } else if (d.orders === 'fleet') C.page('fleet'); else if (d.orders !== undefined) { toggle(d.orders === '1'); C.redraw(); } else if (d.free) C.free(d.free); else if (d.alarm) { quiet = d.alarm === 'quiet' ? $('#alarm').dataset.key : ''; try { sessionStorage.setItem('gc_v2_quiet', quiet); } catch { } C.redraw(); }
   });
-  return { init(c) { C = c; }, draw, alarm, tick, show() { quiet = ''; C.redraw(); }, hits: id => foes.some(q => q.kind === 'attack' && q.planet === id), foes: id => foes.filter(q => q.planet === id) };
+  return { init(c) { C = c; }, draw, goal, boost: (L, j) => head(L, j) ? boostKeys(j) : '', alarm, tick, show() { quiet = ''; C.redraw(); }, hits: id => foes.some(q => q.kind === 'attack' && q.planet === id), foes: id => foes.filter(q => q.planet === id) };
 })();

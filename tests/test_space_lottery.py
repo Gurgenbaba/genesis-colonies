@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import time
 import uuid
+from types import SimpleNamespace
 
 import pytest
 
@@ -42,6 +44,10 @@ def lottery_db(tmp_path, monkeypatch):
         "game.space_lottery.LIVE_MODES",
         frozenset({"tombola", "mines", "crash"}),
     )
+    # Sales close at the Sunday draw: always run in the middle of the week, whatever day it is.
+    shift = week_draw_at(current_week_id()) - 3 * 86400 - time.time()
+    real = time.time
+    monkeypatch.setattr("game.space_lottery.time", SimpleNamespace(time=lambda: real() + shift))
     gdb._DB_PATH = None
     init_db()
     import migrate

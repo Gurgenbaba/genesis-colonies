@@ -52,12 +52,12 @@ def test_base_includes_ship_detail_modal_shell():
     assert "gc-ship-detail-root" in modal
 
 
-def test_build_ship_detail_card_known_ship():
+def test_build_ship_detail_card_known_ship(ship_detail_db):
     card, err = build_ship_detail_card("mule_courier")
     assert err is None
     assert card is not None
     assert card["ship_key"] == "mule_courier"
-    assert card["cargo"] == 5000
+    assert card["cargo"] == get_ship("mule_courier")["cargo"]
     assert card["build_cost_metal"] > 0
     prod = card.get("production") or {}
     assert prod.get("effective_batch_capacity") >= 1

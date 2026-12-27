@@ -2647,14 +2647,28 @@ def v2_world_view():
 @app.route("/api/v2/page/<key>")
 @require_login_api
 def api_v2_page(key: str):
-    from game.v2_pages import load_v2_page, v2_page_texts
+    from game.v2_pages import load_v2_page, note_v2_visit, v2_page_texts
     from game.v2_world import is_v2_world_enabled_for
 
     user_id = int(session["user_id"])
     data = load_v2_page(key, user_id) if is_v2_world_enabled_for(user_id) else None
     if data is None:
         abort(404)
+    note_v2_visit(key, user_id)
     return jsonify({"ok": True, "data": data, "text": v2_page_texts(key)})
+
+
+@app.route("/api/v2/visit/<key>", methods=["POST"])
+@require_login_api
+def api_v2_visit(key: str):
+    """Places the 3D world shows without loading a page of their own, such as the star system."""
+    from game.v2_pages import note_v2_visit
+    from game.v2_world import V2_PAGES, is_v2_world_enabled_for
+
+    user_id = int(session["user_id"])
+    if not is_v2_world_enabled_for(user_id) or key not in {page[1] for page in V2_PAGES}:
+        abort(404)
+    return jsonify({"ok": True, "done": note_v2_visit(key, user_id)})
 
 
 @app.route("/api/v2/research")
