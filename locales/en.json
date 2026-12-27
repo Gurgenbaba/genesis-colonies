@@ -9554,5 +9554,8 @@
   "v2_dig_mine": "Open mine",
   "v2_dig_plant": "Open plant",
   "v2_dig_store": "Open storage",
-  "v2_dig_close": "Close"
+  "v2_dig_close": "Close",
+  "v2_sheet_open": "Data sheet",
+  "v2_sheet_roi": "Pays off after",
+  "v2_sheet_weak": "Vulnerable to"
 }

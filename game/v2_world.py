@@ -14,6 +14,7 @@ THREE_JS_URL = "https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"
 _TEXT_PREFIXES = (
     "building_", "fleet_ship_", "fleet_mission_", "fleet_err", "fleet_recall", "mission_blocked_",
     "defense_", "troop_", "fleet_role_", "wb_attack", "wb_boss_", "wb_catch", "wb_claim", "asteroid_type_", "v2_", "reserve_", "stellar_forge_",
+    "technical_", "techcard_", "research_effect_", "ship_detail_stat_", "troop_detail_stat_", "unit_technical_", "desc_",
 )
 _TEXT_KEYS = ("metal", "crystal", "fuel_cells", "galaxy_pirate_base_field", "fleet_expedition_hours_label", "research_network_ascend", "wb_status_defeated")
 

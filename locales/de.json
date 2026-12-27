@@ -9554,5 +9554,8 @@
   "v2_dig_mine": "Mine öffnen",
   "v2_dig_plant": "Fabrik öffnen",
   "v2_dig_store": "Lager öffnen",
-  "v2_dig_close": "Schließen"
+  "v2_dig_close": "Schließen",
+  "v2_sheet_open": "Datenblatt",
+  "v2_sheet_roi": "Zahlt sich aus nach",
+  "v2_sheet_weak": "Anfällig gegen"
 }

@@ -36,7 +36,7 @@ const Hud = (() => {
     const r = q.radar, o = []; if (r) { if (r.owner_name) o.push(r.owner_name); if (r.origin) o.push(`${C.t('v2_alarm_from')} ${r.origin.galaxy}:${r.origin.system}`); for (const k in r.ships_by_role || {}) o.push(`~${C.fmt(r.ships_by_role[k])} ${C.t('v2_role_' + k, C.t('fleet_role_' + k, k))}`); } return o.join(' · ');
   }
   function alarm(a) {
-    const hit = foes.find(q => q.kind === 'attack' && q.at <= C.now() + 2 && !(a?.incoming_attacks || []).some(r => r.movement_id === q.id)); if (hit) C.toast([C.world(hit.planet)?.name, C.t('v2_alarm_over')].filter(Boolean).join(': '), true);
+    const hit = foes.find(q => q.kind === 'attack' && q.at <= C.now() + 2 && !(a?.incoming_attacks || []).some(r => r.movement_id === q.id)); if (hit && hit.planet === C.planet()) C.strike(); if (hit) C.toast([C.world(hit.planet)?.name, C.t('v2_alarm_over')].filter(Boolean).join(': '), true);
     foes = read(a); const e = $('#alarm'), key = foes.map(q => q.id).sort().join(), top = foes[0], small = top && foes.every(q => quiet.split(',').includes(String(q.id))); document.body.classList.toggle('alert', !!foes.some(q => q.kind === 'attack'));
     if (!top) { if (!e.hidden) { e.hidden = true; e.innerHTML = e.dataset.h = ''; } document.title = title; near = ''; return; }
     const p = C.world(top.planet), other = foes.slice(1), line = q => `<li class="${q.kind}">${mark(q.kind)}<span>${C.esc(C.t('fleet_mission_' + q.mission, q.mission))} · ${C.esc(C.world(q.planet)?.name || '')}${detail(q) ? `<small>${C.esc(detail(q))}</small>` : ''}</span><b data-eta="${q.at}"></b></li>`;
