@@ -9511,5 +9511,12 @@
   "v2_pick_target": "Plantilla cargada. Elige un objetivo.",
   "v2_earlier": "Antes",
   "v2_later": "Después",
-  "v2_flight_kind": "Misión"
+  "v2_flight_kind": "Misión",
+  "v2_validation": "Falta el asunto o el texto, o es demasiado corto",
+  "v2_recipient_not_found": "Este jugador no existe",
+  "v2_recipient_ambiguous": "El nombre coincide con varios jugadores. Usa el ID del jugador",
+  "v2_concurrent_cap": "Ya hay suficientes titanes activos. Con «Force» aparece igualmente",
+  "v2_boss_key_already_active": "Este titán ya está activo. «Force» lo sustituye",
+  "v2_coords_occupied": "Ya hay un titán ahí",
+  "v2_already_claimed": "La recompensa ya se ha recogido"
 }

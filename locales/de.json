@@ -9511,5 +9511,12 @@
   "v2_pick_target": "Vorlage geladen. Wähle jetzt ein Ziel.",
   "v2_earlier": "Früher",
   "v2_later": "Später",
-  "v2_flight_kind": "Auftrag"
+  "v2_flight_kind": "Auftrag",
+  "v2_validation": "Betreff oder Text fehlt oder ist zu kurz",
+  "v2_recipient_not_found": "Diesen Spieler gibt es nicht",
+  "v2_recipient_ambiguous": "Der Name passt auf mehrere Spieler. Nimm die Spieler-ID",
+  "v2_concurrent_cap": "Es sind schon genug Titanen aktiv. Mit „Force“ geht es trotzdem",
+  "v2_boss_key_already_active": "Dieser Titan ist schon aktiv. „Force“ ersetzt ihn",
+  "v2_coords_occupied": "Dort steht schon ein Titan",
+  "v2_already_claimed": "Belohnung ist schon abgeholt"
 }

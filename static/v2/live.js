@@ -23,7 +23,7 @@ async function api(url, body, method) {
   if (body) { o.method = method || 'POST'; o.headers['Content-Type'] = 'application/json'; o.headers['X-CSRF-Token'] = BOOT.csrf; o.body = JSON.stringify(body); }
   let r; try { r = await fetch(url, o); } catch { net(true); return { ok: false, reason: 'v2_offline' }; }
   net(false); if (r.status === 401 || r.redirected && /login/.test(r.url)) { location.href = '/login'; return { ok: false }; }
-  try { return await r.json(); } catch { return { ok: false, reason: 'v2_failed' }; }
+  let d; try { d = await r.json(); } catch { return { ok: false, reason: 'v2_failed' }; } if (r.status === 403 && d.error === 'banned') location.href = '/login'; return d;
 }
 const net = v => { if (v && !offline) toast(t('v2_offline'), true); offline = v; };
 const rid = () => (crypto.randomUUID?.() || String(Math.random()).slice(2)) + '';
@@ -94,7 +94,7 @@ function tick() {
 }
 async function refresh(all) {
   if (G.busy || Pages.on) return; G.busy = true;
-  try { if (all) { await full(); if (G.view === 'orbit' || G.yard.orbital_shipyard?.jobs.length) await fleetState(); if (room) await loadYard(room.key, true); else for (const k in G.yard) if (G.yard[k]?.jobs?.length) await loadYard(k, true); } else { const r = await api('/api/game-state?since=' + since); if (r.ok) take(r); if (boss && !boss.wait) { const e = await loadBoss(); if (boss && e) boss.e = e; } } } finally { G.busy = false; }
+  try { if (all) { await full(); if (G.view === 'orbit' || G.yard.orbital_shipyard?.jobs.length) await fleetState(); if (room) await loadYard(room.key, true); else for (const k in G.yard) if (G.yard[k]?.jobs?.length) await loadYard(k, true); } else { const r = await api('/api/game-state?since=' + since); if (r.ok) take(r); if (boss && !boss.wait) { const e = await loadBoss(); if (boss && e) boss.e = e; else if (boss && e === null && !boss.wait) bossGone(boss); } } } finally { G.busy = false; }
   if (!G.gs) return; draw(); if (room && !$('.amt input:focus')) drawRoom();
 }
 async function go(v) { closePop(); if (Decks.on) Decks.close(true); if (boss) closeBoss(); if (v === 'system' && !G.sys) { const c = coords(home()); if (!await loadSys(c[0], c[1])) return; } if (v === 'orbit') await fleetState(); G.view = v; draw(); }
@@ -209,8 +209,16 @@ async function cancel(b) { // zweiter Druck bestaetigt
 // ---------- Titan ----------
 let boss = null;
 const besieged = () => { const [g, s] = coords(home()), k = (G.foes || []).find(e => e.galaxy === g && e.system === s)?.boss_key; if (k && !Mesh.has(k)) needTitan(k).then(ok => ok && draw()); return k && Mesh.has(k) ? k : null; };
-async function loadFoes() { const r = await api('/api/world-boss'); if (r.ok) { G.foes = (r.events || []).map(e => e.event); draw(); } }
-async function loadBoss() { const r = await api('/api/world-boss'); if (!r.ok) return null; return (r.events || []).find(e => G.at && e.event.galaxy === G.at[0] && e.event.system === G.at[1]) || null; }
+// Besiegte Titanen bleiben in der Antwort, bis die Beute abgeholt ist: sie zaehlen nicht mehr als Gegner
+const told = new Set(), alive = e => e.event.status === 'active' && e.event.current_hp > 0;
+function foes(r) { const L = r.events || []; G.foes = L.filter(alive).map(e => e.event); G.won = L.filter(e => !alive(e) && e.player?.can_claim).map(e => e.event); return L; }
+async function loadFoes() { const r = await api('/api/world-boss'); if (!r.ok) return; foes(r); const w = G.won.find(v => !told.has(v.id)); if (w && !boss) { told.add(w.id); toast(beaten(w)); } draw(); }
+const beaten = v => `${t(v.name_key)}: ${t('wb_status_defeated')} · ${t('wb_claim')}`;
+async function loadBoss() { const r = await api('/api/world-boss'); if (!r.ok) return undefined; return foes(r).find(e => alive(e) && G.at && e.event.galaxy === G.at[0] && e.event.system === G.at[1]) || null; }
+async function bossGone(b, slain) { // Titan ist fort: Todesszene, Karte auffrischen, Beute zeigen
+  b.wait = true; $('#boss').hidden = true; const w = (G.won || []).find(v => v.id === b.e.event.id); if (w) told.add(w.id); toast(w ? beaten(w) : t('v2_done'));
+  if (slain && World.slay()) await new Promise(f => setTimeout(f, 4600)); if (G.at) await loadSys(...G.at); if (boss !== b) return draw(); closeBoss(); if (w) await Decks.open('world_boss', { focus: 'e' + w.id });
+}
 async function openBoss() { closePop(); const e = await loadBoss(); if (!e) return toast(t('v2_failed'), true); boss = { e, t: now() }; document.body.classList.add('in'); World.fight(true, (e.player.formation || []).map(f => f.ship_key).filter(k => CRAFT[k]).slice(0, 5)); drawBoss(); }
 function closeBoss() { boss = null; World.fight(false); $('#boss').hidden = true; document.body.classList.remove('in'); draw(); }
 function drawBoss() {
@@ -218,12 +226,12 @@ function drawBoss() {
   const h = `<button class="back" data-boss-close aria-label="×">×</button><div class="hp"><h2>${esc(t(v.name_key))}</h2><div><i style="width:${hp}%"></i></div><p>${fmt(v.current_hp)} / ${fmt(v.max_hp)} · ${dur(v.ends_at - now())}</p></div>
   <div class="war"><div class="fleet">${(p.formation || []).map(f => `<label title="${esc(sName(f.ship_key))}"><img src="${CRAFT[f.ship_key] ? World.thumb('ship', f.ship_key) : webp(`img/ships/${f.ship_key}.png`)}" alt="${esc(sName(f.ship_key))}">${fmt(f.count)}</label>`).join('')}</div>
   <p class="pre">${wait ? `${t('wb_attack_cooldown')} ${dur(wait)}` : p.can_attack ? `${t('v2_waves')} ${m.waves ?? 0} / ${m.max_waves ?? '-'}` : esc(why({ reason: p.attack_block_reason }))}${p.contribution?.damage ? ` · ${t('v2_damage')} ${fmt(p.contribution.damage)}` : ''}</p>
-  <div class="acts"><button class="go" data-hit="1" ${off ? 'disabled' : ''}>${t('v2_attack')}</button><button class="go" data-hit="5" title="${esc(t('wb_attack_x5_hint'))}" ${off ? 'disabled' : ''}>×5</button><button class="go alt" data-auto="${p.auto_attack_enabled ? 0 : 1}">${t(p.auto_attack_enabled ? 'v2_auto_off' : 'v2_auto_on')}</button>${c.can_attempt ? `<button class="go alt" data-tame title="${esc(t('wb_catch_hint'))}">${t('wb_catch_attempt')}</button>` : ''}${p.can_claim ? `<button class="go" data-claim>${t('wb_claim')}</button>` : ''}<button class="go alt" data-page="world_boss">${t('v2_more')}</button></div></div>`;
+  <div class="acts"><button class="go" data-hit="1" ${off ? 'disabled' : ''}>${t('v2_attack')}</button><button class="go" data-hit="5" title="${esc(t('wb_attack_x5_hint'))}" ${off ? 'disabled' : ''}>×5</button><button class="go alt" data-auto="${p.auto_attack_enabled ? 0 : 1}">${t(p.auto_attack_enabled ? 'v2_auto_off' : 'v2_auto_on')}</button>${c.can_attempt ? `<button class="go alt" data-tame title="${esc(t('wb_catch_hint'))}">${t('wb_catch_attempt')}</button>` : ''}<button class="go alt" data-page="world_boss">${t('v2_more')}</button></div></div>`;
   const e = $('#boss'); World.rage((35 - hp) / 25); if (e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h; } e.hidden = false;
 }
 async function bossDo(path, body, hit) {
   if (!boss || boss.wait) return; boss.wait = true; drawBoss(); const old = boss.e.event.current_hp, r = await api('/api/world-boss/' + path, { event_id: boss.e.event.id, request_id: rid(), ...body }); if (!boss) return; boss.wait = false; if (!r.ok) toast(why(r), true);
-  if (r.ok && hit) World.shoot(); const e = await loadBoss(); if (!boss) return; if (!e || !(e.event.current_hp > 0)) { const b = boss; b.wait = true; $('#boss').hidden = true; toast(t('v2_done')); if (r.ok && hit && World.slay()) return setTimeout(() => { if (boss === b) closeBoss(); }, 4600); return closeBoss(); } boss.e = e; drawBoss(); const d = old - e.event.current_hp; if (r.ok && hit && d > 0) { const n = document.createElement('div'); n.className = 'dmg'; n.textContent = '-' + fmt(d); n.style.cssText = 'left:calc(50% - 90px);top:42%'; document.body.append(n); setTimeout(() => n.remove(), 1200); }
+  if (r.ok && hit) World.shoot(); const e = await loadBoss(); if (!boss) return; if (e === null) return bossGone(boss, r.ok && hit); if (!e) return drawBoss(); boss.e = e; drawBoss(); const d = old - e.event.current_hp; if (r.ok && hit && d > 0) { const n = document.createElement('div'); n.className = 'dmg'; n.textContent = '-' + fmt(d); n.style.cssText = 'left:calc(50% - 90px);top:42%'; document.body.append(n); setTimeout(() => n.remove(), 1200); }
 }
 
 // ---------- Raeume ----------
@@ -246,7 +254,7 @@ Decks.init({ api, t, esc, fmt, dur, now, toast, why, rid, have: k => Math.floor(
 let toastT; function toast(m, bad) { const e = $('#toast'); e.innerHTML = `<h2>${esc(m)}</h2>`; e.className = 'on' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => { e.className = ''; }, 3200); }
 document.addEventListener('click', ev => {
   const e = ev.target.closest('button'); if (!e) return; const d = e.dataset;
-  if ('menu' in d) Pages.menu(); else if (d.page) openPage(d.page, d.url); else if ('pageClose' in d) Pages.close(); else if ('bossClose' in d) closeBoss(); else if (d.hit) bossDo('attack', { auto_select: true, hit_mult: Number(d.hit) }, true); else if (d.auto) bossDo('auto-attack', { enabled: d.auto === '1', auto_select: true }); else if ('tame' in d) bossDo('catch', {}); else if ('claim' in d) bossDo('claim', {});
+  if ('menu' in d) Pages.menu(); else if (d.page) openPage(d.page, d.url); else if ('pageClose' in d) Pages.close(); else if ('bossClose' in d) closeBoss(); else if (d.hit) bossDo('attack', { auto_select: true, hit_mult: Number(d.hit) }, true); else if (d.auto) bossDo('auto-attack', { enabled: d.auto === '1', auto_select: true }); else if ('tame' in d) bossDo('catch', {});
   else if (d.roomDo) roomDo(e); else if (d.cancel) cancel(e); else if (d.recall) recall(d.recall); else if (d.to) { const c = coords({ coordinates_formatted: d.to }); goSys(c[0], c[1]); } else if (d.mis) { readPop(); pop.mis = d.mis; drawPop(); } else if (d.all) { const i = $(`[data-ship-n=${d.all}]`); i.value = i.value === i.dataset.of ? '' : i.dataset.of; preview(); } else if (d.fill) { const i = $(`[data-res=${d.fill}]`), free = Math.max(0, (pop.v?.cargo_total || 0) - RES.reduce((a, [k]) => a + (k === d.fill ? 0 : pop.res[k] || 0), 0)); i.value = Math.min(Math.floor(have(d.fill)), free) || ''; preview(); }
   else if (d.v) go(d.v); else if (d.w) toPlanet(d.w); else if (d.hop) { const [g, s] = G.at; goSys(g, Math.max(1, s + Number(d.hop))); } else if ('close' in d) closeRoom(); else if ('xpop' in d) closePop(); else if (d.job) $('#jobs').list.find(j => j.id === d.job)?.open();
   else if (d.visit) toPlanet(d.visit); else if ('send' in d) send(); else if ('keep' in d) keep(e); else if ('do' in d) act(); else if ('item' in d) { room.item = d.item || null; room.amt = 1; if (G.view === 'orbit') aim(); drawRoom(); } else if (d.max) { room.amt = Math.max(1, Number(d.max)); drawRoom(); }

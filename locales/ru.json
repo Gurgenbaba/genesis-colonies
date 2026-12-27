@@ -9511,5 +9511,12 @@
   "v2_pick_target": "Шаблон загружен. Выберите цель.",
   "v2_earlier": "Раньше",
   "v2_later": "Позже",
-  "v2_flight_kind": "Задание"
+  "v2_flight_kind": "Задание",
+  "v2_validation": "Тема или текст отсутствуют либо слишком короткие",
+  "v2_recipient_not_found": "Такого игрока нет",
+  "v2_recipient_ambiguous": "Имя подходит нескольким игрокам. Укажи ID игрока",
+  "v2_concurrent_cap": "Активных титанов уже достаточно. С «Force» появится всё равно",
+  "v2_boss_key_already_active": "Этот титан уже активен. «Force» заменит его",
+  "v2_coords_occupied": "Там уже стоит титан",
+  "v2_already_claimed": "Награда уже получена"
 }

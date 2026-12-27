@@ -8760,6 +8760,7 @@ def api_world_boss_claim():
         return jsonify({"ok": False, "error": "invalid_event"}), 400
 
     from game.db import begin_write_transaction, commit, rollback
+    from game.inventory_catalog import container_image_path
     from game.world_boss import claim_world_boss_rewards
 
     conn = db()
@@ -8770,6 +8771,8 @@ def api_world_boss_claim():
             result = claim_world_boss_rewards(int(player_id), event_id, conn=conn)
             if result.get("ok"):
                 commit(conn)
+                for reward in result.get("rewards") or []:
+                    reward["image"] = container_image_path(str(reward.get("item_key") or ""))
             else:
                 rollback(conn)
         except Exception:
@@ -8780,7 +8783,7 @@ def api_world_boss_claim():
     finally:
         conn.close()
     status = 200 if result.get("ok") else 400
-    return jsonify({"ok": bool(result.get("ok")), "claim": result}), status
+    return jsonify({"ok": bool(result.get("ok")), "error": result.get("error"), "claim": result}), status
 
 
 @app.route("/api/world-boss/catch", methods=["POST"])

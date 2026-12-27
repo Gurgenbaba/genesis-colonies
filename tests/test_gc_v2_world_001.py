@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import shutil
 import subprocess
 import sys
@@ -448,3 +449,66 @@ def test_every_admin_section_has_a_desk():
 def test_story_voice_package_is_installed_with_the_app():
     """It went missing once, which silently switched the narrator off in production."""
     assert re.search(r"^edge-tts>=", (ROOT / "requirements.txt").read_text(encoding="utf-8"), re.M)
+
+
+def _run(sql, args):
+    conn = dbmod.db()
+    conn.execute(sql, args)
+    conn.commit()
+    conn.close()
+
+
+def test_ban_applies_to_the_very_next_request(client, monkeypatch):
+    from game import admin_api, auth
+
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    assert client.get("/v2").status_code == 200 and client.get("/api/game-state").status_code == 200  # fills the caches
+    with client.application.test_request_context():
+        assert admin_api.ban_player_api(client.uid, client.uid, {"confirm": True, "hours": 1, "reason": "test"})["ok"]
+    response = client.get("/api/game-state")
+    assert response.status_code == 403 and response.get_json()["error"] == "banned"
+    with client.session_transaction() as session:
+        session["user_id"] = client.uid
+    assert client.get("/v2").headers["Location"].endswith("/login")
+
+    with client.application.test_request_context():
+        assert admin_api.unban_player_api(client.uid, client.uid)["ok"]
+    with client.session_transaction() as session:
+        session["user_id"] = client.uid
+    assert client.get("/v2").status_code == 200
+    assert auth._cached_not_banned(client.uid)
+
+
+def test_ban_reaches_the_other_workers(client, monkeypatch):
+    """The ban was written by another process: only the signal file tells this one about it."""
+    import os
+
+    from game import auth
+
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    auth.signal_ban_change()
+    assert client.get("/v2").status_code == 200
+    _run("UPDATE players SET banned_until = ? WHERE id = ?", (int(time.time()) + 3600, client.uid))
+    assert client.get("/v2").status_code == 200  # still remembered: nobody signalled yet
+    stamp = os.stat(auth._BAN_SIGNAL_PATH).st_mtime_ns + 5_000_000_000
+    os.utime(auth._BAN_SIGNAL_PATH, ns=(stamp, stamp))
+    assert client.get("/v2").headers["Location"].endswith("/login")
+    auth.signal_ban_change()  # the next test may use the same player id
+
+
+def test_claimed_titan_loot_has_names_and_pictures(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    import game.world_boss as wb
+
+    monkeypatch.setattr(wb, "claim_world_boss_rewards", lambda *a, **k: {"ok": True, "rewards": [{"item_key": "container_mythic", "amount": 1, "name_key": "inv_container_mythic"}]})
+    page = client.get("/v2").get_data(as_text=True)
+    csrf = json.loads(re.search(r'<script id="gc-v2" type="application/json">(.*?)</script>', page, re.S).group(1))["csrf"]
+    claim = client.post("/api/world-boss/claim", json={"event_id": 1}, headers={"X-CSRF-Token": csrf}).get_json()["claim"]
+    assert (ROOT / "static" / claim["rewards"][0]["image"]).is_file()
+    assert client.get("/api/v2/page/world_boss").get_json()["text"]["inv_container_mythic"]
+
+
+def test_admin_errors_have_their_own_words():
+    for name in ("validation", "recipient_not_found", "recipient_ambiguous", "concurrent_cap", "boss_key_already_active", "coords_occupied", "already_claimed"):
+        for path in (ROOT / "locales").glob("*.json"):
+            assert json.loads(path.read_text(encoding="utf-8")).get(f"v2_{name}"), (path.name, name)
