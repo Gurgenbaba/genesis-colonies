@@ -473,6 +473,12 @@ def _research_max_level(tech_key: str) -> int:
     return 50
 
 
+def _research_level_cap(tech_key: str, level: int) -> Optional[int]:
+    """Only Interstellar Expansion has a hard cap; a level beyond it (set by an admin) is shown alone."""
+    cap = _research_max_level(tech_key) if tech_key == "interstellar_expansion" else None
+    return None if cap is None or level > cap else cap
+
+
 def _build_research_items(buildings: Dict[str, int], research: Dict[str, int]) -> List[Dict[str, Any]]:
     items: List[Dict[str, Any]] = []
     for key in sorted(RESEARCH_TECHS.keys()):
@@ -501,7 +507,7 @@ def _build_research_items(buildings: Dict[str, int], research: Dict[str, int]) -
                 "level": lvl,
                 "max_level": _research_max_level(key),
                 # 50 is only a reference value; research goes on, except where a hard cap exists.
-                "level_cap": _research_max_level(key) if key == "interstellar_expansion" else None,
+                "level_cap": _research_level_cap(key, lvl),
                 "icon": f"img/research/{icon_file}" if icon_file else None,
                 "requirements": req_list,
                 "requirements_met": reqs_met,

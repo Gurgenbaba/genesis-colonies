@@ -143,11 +143,11 @@ const planetMat = (a, b, c, o = {}) => new T.ShaderMaterial({
   uniforms: { a: { value: C3(a) }, b: { value: C3(b) }, c: { value: C3(c) }, atm: { value: C3(o.atm || '#8fd8ff') }, sun: { value: new T.Vector3(1, .4, .6) }, t: U.time, sc: { value: o.scale || 2.2 }, sea: { value: o.sea ?? .47 }, city: { value: o.city || 0 }, seed: { value: o.seed || 1 }, cl: { value: o.clouds ?? .5 }, gn: { value: o.gain || 1 }, dt: { value: o.detail || 0 } },
   vertexShader: 'varying vec3 p,n,w;void main(){p=normalize(position);n=normalize(mat3(modelMatrix)*normal);vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',
   fragmentShader: `varying vec3 p,n,w;uniform vec3 a,b,c,atm,sun;uniform float t,sc,sea,city,seed,cl,gn,dt;${NOISE3}
-  void main(){vec3 q=p*sc+seed*13.7;float wv=f3(q*1.7+5.);float h=f3(q+wv*.7);float e=.012;float hx=f3(q+vec3(e,0,0)+wv*.7),hy=f3(q+vec3(0,e,0)+wv*.7),hz=f3(q+vec3(0,0,e)+wv*.7);
-  vec3 N=normalize(n-(vec3(hx,hy,hz)-h)/e*.10*step(sea,h));vec3 L=normalize(sun),V=normalize(cameraPosition-w);float d=max(dot(N,L),0.),g=dot(n,L);
-  float land=smoothstep(sea-.01,sea+.02,h);vec3 col=mix(a*(.55+h),mix(b,c,smoothstep(sea,sea+.22,h+f3(q*9.)*.12-.06)),land);col=mix(col,vec3(.93,.96,1.),smoothstep(.78,.9,abs(p.y)+h*.22-.1)*.8);
+  void main(){vec3 q=p*sc+seed*13.7;float wv=f3(q*1.7+5.);float h=f3(q+wv*.7);vec3 L=normalize(sun),V=normalize(cameraPosition-w),N=normalize(n);float g=dot(n,L);
+  if(h>=sea&&g>-.45){float e=.012;N=normalize(n-(vec3(f3(q+vec3(e,0,0)+wv*.7),f3(q+vec3(0,e,0)+wv*.7),f3(q+vec3(0,0,e)+wv*.7))-h)/e*.10);}float d=max(dot(N,L),0.); // Relief nur auf Land im Licht
+  float land=smoothstep(sea-.01,sea+.02,h);vec3 col=a*(.55+h);if(land>0.)col=mix(col,mix(b,c,smoothstep(sea,sea+.22,h+f3(q*9.)*.12-.06)),land);col=mix(col,vec3(.93,.96,1.),smoothstep(.78,.9,abs(p.y)+h*.22-.1)*.8);
   if(dt>0.){float k=f3(q*7.+wv*2.),k2=f3(q*26.);col*=mix(1.,.3+.9*k+.6*k2,dt);col=mix(vec3(dot(col,vec3(.3,.6,.1))),col,1.5)*1.1;}float cd=smoothstep(.5+.07*dt,.72,f3(p*sc*1.4+vec3(t*.008,seed,wv*.6)))*cl;vec3 o=mix(col,vec3(1.),cd)*(d*1.35*gn+.015);o+=(1.-land)*(1.-cd)*pow(max(dot(reflect(-L,N),V),0.),40.)*vec3(1.,.9,.7)*.9;
-  float ci=step(.62,n3(q*34.))*step(.5,n3(q*7.))*land*city*smoothstep(.12,-.2,g);o+=vec3(1.,.66,.28)*ci*2.4;
+  if(city*land>0.&&g<.12){float ci=step(.62,n3(q*34.))*step(.5,n3(q*7.))*land*city*smoothstep(.12,-.2,g);o+=vec3(1.,.66,.28)*ci*2.4;}
   float rim=pow(1.-max(dot(n,V),0.),2.6);o+=atm*rim*smoothstep(-.25,.5,g)*mix(1.5,.42,dt);gl_FragColor=vec4(o,1.);}`
 });
 const airMat = c => new T.ShaderMaterial({ side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { c: { value: C3(c) }, sun: { value: new T.Vector3(1, .4, .6) }, k: { value: 1 } },
@@ -167,7 +167,13 @@ class Post {
       c=pow(max(c,0.),vec3(1./2.2));c+=${Q.l ? '(fract(sin(dot(u*vec2(1231.,917.)+time,vec2(12.9898,78.233)))*43758.5453)-.5)*.018' : '0.'};gl_FragColor=vec4(c,1.);}`, { t: { value: null }, b: { value: null }, ex: { value: 1 }, fade: { value: 0 }, time: { value: 0 }, asp: { value: 1 }, fc: { value: C3('#ffffff') }, sh: { value: new T.Color(.86, .97, 1.12) }, hi: { value: new T.Color(1.06, 1, .93) } });
     this.L = [];
   }
-  size(w, h, samples) { [this.main, ...this.L].forEach(e => e?.dispose()); const o = { type: T.HalfFloatType, format: T.RGBAFormat }; this.main = new T.WebGLRenderTarget(w, h, { ...o, samples }); this.L = Q.by([2, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6]).map(i => new T.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), { ...o, depthBuffer: false })); }
+  // Farbformat mit 4 statt 8 Byte je Punkt, Deckkraft braucht hier niemand. Kann ein Geraet es nicht fehlerfrei, bleibt das alte.
+  packs() {
+    const r = this.r, gl = r.getContext(); if (!r.capabilities.isWebGL2 || !gl.getExtension('EXT_color_buffer_float')) return false; let ok = false; while (gl.getError()) { /* alte Meldungen leeren */ }
+    const t = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, format: 'RGB', internalFormat: 'R11F_G11F_B10F', samples: Q.by(0, 2, 4) });
+    try { r.setRenderTarget(t); r.clear(); ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE && !gl.getError(); } catch { } r.setRenderTarget(null); t.dispose(); return ok;
+  }
+  size(w, h, samples) { [this.main, ...this.L].forEach(e => e?.dispose()); const o = { type: T.HalfFloatType, ...(this.slim ??= this.packs()) ? { format: 'RGB', internalFormat: 'R11F_G11F_B10F' } : { format: T.RGBAFormat } }; this.main = new T.WebGLRenderTarget(w, h, { ...o, samples }); this.L = Q.by([2, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6]).map(i => new T.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), { ...o, depthBuffer: false })); }
   go(m, to) { this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.s, this.c); }
   render(scene, cam) {
     const r = this.r; r.autoClear = true; r.setRenderTarget(this.main); r.render(scene, cam); r.autoClear = false; r.shadowMap.needsUpdate = false;

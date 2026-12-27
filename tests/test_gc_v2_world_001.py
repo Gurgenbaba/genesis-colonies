@@ -158,6 +158,19 @@ def test_trees_draw_real_requirements(client, monkeypatch):
     assert '"requirements": cfg.get("requirements") or {}' in Path(planet_research.__file__).read_text(encoding="utf-8")
 
 
+def test_high_quality_stays_light_on_graphics_memory():
+    core, world = ((V2 / f"{name}.js").read_text(encoding="utf-8") for name in ("core", "world"))
+    assert "mapSize.setScalar(Q.by(1536, 1536, 2048))" in world and "!fit(c.sun, true)" in world
+    assert "R11F_G11F_B10F" in core and "{ format: T.RGBAFormat }" in core, "the old colour format stays as fallback"
+    assert "if(h>=sea&&g>-.45)" in core
+
+
+def test_a_newer_room_replaces_a_change_still_running():
+    world = (V2 / "world.js").read_text(encoding="utf-8")
+    hall = world[world.index("hall(spec, done) {"):world.index("}, blur()")]
+    assert "const soft = view === 'hall' && !trans &&" in hall and "if (soft) return make();" in hall
+
+
 def test_tech_tree_never_shows_a_level_above_its_maximum():
     from game.techtree import _build_building_items, _build_research_items
 
@@ -165,6 +178,8 @@ def test_tech_tree_never_shows_a_level_above_its_maximum():
     research = {row["key"]: row for row in _build_research_items(levels, {"buildtime_tech": 115, "interstellar_expansion": 3})}
     assert research["buildtime_tech"]["level"] == 115 and research["buildtime_tech"]["level_cap"] is None
     assert research["interstellar_expansion"]["level_cap"] == 6
+    beyond = {row["key"]: row for row in _build_research_items(levels, {"interstellar_expansion": 50})}
+    assert beyond["interstellar_expansion"]["level_cap"] is None
     houses = {row["key"]: row for row in _build_building_items(levels, {})}
     assert houses["metal_mine"]["level_cap"] is None
     assert houses["command_center"]["level_cap"] >= 12
@@ -175,7 +190,7 @@ def test_weak_machines_get_a_lighter_world():
     core, world = ((V2 / f"{k}.js").read_text(encoding="utf-8") for k in ("core", "world"))
     page = (V2 / "pages.js").read_text(encoding="utf-8")
     assert "swiftshader" in core and "gc_v2_quality" in core and "gc_v2_drop" in core
-    assert "Q.by(0, 2, 4)" in world and "Q.by(1536, 2048, 4096)" in world
+    assert "Q.by(0, 2, 4)" in world and "Q.by(1536, 1536, 2048)" in world
     assert "lowQ" not in world and "gc_v2_tiny', null" in core
     assert all(f"'{k}'" in page for k in ("auto", "high", "mid", "low"))
 
