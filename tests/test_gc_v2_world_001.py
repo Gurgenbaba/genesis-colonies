@@ -158,6 +158,19 @@ def test_trees_draw_real_requirements(client, monkeypatch):
     assert '"requirements": cfg.get("requirements") or {}' in Path(planet_research.__file__).read_text(encoding="utf-8")
 
 
+def test_tech_tree_never_shows_a_level_above_its_maximum():
+    from game.techtree import _build_building_items, _build_research_items
+
+    levels = {"research_lab": 100, "metal_mine": 700, "command_center": 12, "orbital_shipyard": 50}
+    research = {row["key"]: row for row in _build_research_items(levels, {"buildtime_tech": 115, "interstellar_expansion": 3})}
+    assert research["buildtime_tech"]["level"] == 115 and research["buildtime_tech"]["level_cap"] is None
+    assert research["interstellar_expansion"]["level_cap"] == 6
+    houses = {row["key"]: row for row in _build_building_items(levels, {})}
+    assert houses["metal_mine"]["level_cap"] is None
+    assert houses["command_center"]["level_cap"] >= 12
+    assert all(row["level_cap"] is None or row["level"] <= row["level_cap"] for row in [*research.values(), *houses.values()])
+
+
 def test_weak_machines_get_a_lighter_world():
     core, world = ((V2 / f"{k}.js").read_text(encoding="utf-8") for k in ("core", "world"))
     page = (V2 / "pages.js").read_text(encoding="utf-8")
