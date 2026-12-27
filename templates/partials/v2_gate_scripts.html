@@ -3,5 +3,5 @@
 <script id="gc-gate" type="application/json">{{ {"meshes": {"ships": mesh("ships")|string, "city": mesh("city")|string, "titan": mesh("titan_ancient_leviathan")|string}, "worlds": gate_worlds|default([], true), "text": {"err_username_short": T("err_username_short"), "err_username_long": T("err_username_long"), "err_username_spaces": T("err_username_spaces"), "err_password_short": T("err_password_short"), "err_password2_short": T("err_password2_short"), "err_password_mismatch": T("err_password_mismatch"), "register_age_required": T("register_age_required"), "register_legal_required": T("register_legal_required")}}|tojson }}</script>
 <script defer src="{{ url_for('static', filename='v2/gate-ui.js') }}?v={{ GC_ASSET_VERSION }}"></script>
 <script defer src="{{ three_js_url }}" crossorigin="anonymous"></script>
-{% for name in ('core', 'mesh', 'models', 'titans', 'gate', 'world', 'gate-start') %}<script defer src="{{ url_for('static', filename='v2/' ~ name ~ '.js') }}?v={{ GC_ASSET_VERSION }}"></script>
+{% for name in ('core', 'mesh', 'models', 'titans', 'grow', 'gate', 'world', 'gate-start') %}<script defer src="{{ url_for('static', filename='v2/' ~ name ~ '.js') }}?v={{ GC_ASSET_VERSION }}"></script>
 {% endfor %}

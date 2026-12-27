@@ -600,3 +600,60 @@ def test_world_limits_frame_rate_and_resolution():
     assert "slow = gap > .04" in frame and "slow = raw" not in frame
     assert "Math.sqrt(Q.by(.8e6, 2.1e6, 3.7e6) / (W * H))" in world
     assert "frameN %" not in world  # shadows follow time, not the screen's refresh rate
+
+
+def test_order_bar_and_alarm_are_on_the_page_in_every_view(client, monkeypatch):
+    """The build queue and the attack alarm must never depend on which room is open."""
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    html = client.get("/v2").get_data(as_text=True)
+    assert 'id="jobs"' in html and 'id="alarm"' in html and "v2/hud.js" in html
+    order = [html.index(f"v2/{n}.js") for n in ("models", "grow", "dig", "world", "hud", "live")]
+    assert order == sorted(order), "the world uses Grow and Dig, live.js uses all of them"
+    boot = json.loads(re.search(r'<script id="gc-v2"[^>]*>(.*?)</script>', html, re.S).group(1))
+    assert boot["player_id"] and 0 <= float(boot["alarm"]) <= 1
+    css = (V2 / "world.css").read_text(encoding="utf-8")
+    assert re.search(r"\.deck #jobs\{opacity:1;visibility:visible", css)
+
+
+def test_alarm_and_order_texts_exist_in_every_language():
+    source = "".join((V2 / f).read_text(encoding="utf-8") for f in ("hud.js", "dig.js", "live.js"))
+    keys = {k for k in re.findall(r"""t\(\s*'(v2_[a-z0-9_]+)'""", source) if not k.endswith("_")}
+    keys |= {f"v2_alarm_{k}" for k in ("attack", "spy", "fleet")} | {f"v2_role_{k}" for k in ("combat", "spy", "cargo", "siege")}
+    assert len(keys) > 20
+    for lang in ("de", "en", "es", "fr", "pl", "pt", "ru", "tr"):
+        texts = json.loads((ROOT / "locales" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert not [k for k in keys if not texts.get(k)], lang
+
+
+def test_running_minefield_reads_the_fields_the_server_sends():
+    from game.space_lottery import _public_round
+
+    row = {"id": 1, "game": "mines", "status": "active", "bet_sec": 60, "payload_json": json.dumps({"revealed": [3, 4], "mine_count": 3, "grid": 25})}
+    sent = _public_round(row)["mines"]
+    source = (V2 / "decks.js").read_text(encoding="utf-8")
+    used = set(re.findall(r"\bB\.([a-z_]+)", source[source.index("R?.game === 'mines'"):][:1600]))
+    assert {"revealed", "multiplier", "payout_label", "hits", "grid"} <= used <= set(sent)
+
+
+def test_locked_ascension_says_what_is_missing(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    data = client.get("/api/v2/page/evolution").get_json()["data"]["evolution"]
+    cards = data["dashboard"]["ascension_ux"]["ascensions"]
+    assert cards and all(c["missing"] for c in cards if not c["completed"])
+
+
+def test_rooms_no_longer_lead_back_to_the_old_pages():
+    source = (V2 / "decks.js").read_text(encoding="utf-8")
+    assert set(re.findall(r"C\.classic\('([a-z_]+)'", source)) <= {"admin"}
+
+
+def test_every_building_grows_and_the_mines_show_server_numbers():
+    place = re.search(r"const PLACE = \{(.*?)\n\};", (V2 / "models.js").read_text(encoding="utf-8"), re.S).group(1)
+    grow = (V2 / "grow.js").read_text(encoding="utf-8")
+    keys = re.findall(r"([a-z_]+): \[", place)
+    assert len(keys) == 19 and not [k for k in keys if k not in grow]
+    live = (V2 / "live.js").read_text(encoding="utf-8")
+    assert "production_per_hour" in live[live.index("const digData"):][:200]
+    for key in re.findall(r"one\('([a-z_]+)', '([a-z_]+)'", live):
+        assert set(key) <= set(keys), "mine and storage must be real buildings"
+    assert "fetch(" not in (V2 / "dig.js").read_text(encoding="utf-8"), "clicking the mine is show only"
