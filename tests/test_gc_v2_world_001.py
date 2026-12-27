@@ -512,3 +512,11 @@ def test_admin_errors_have_their_own_words():
     for name in ("validation", "recipient_not_found", "recipient_ambiguous", "concurrent_cap", "boss_key_already_active", "coords_occupied", "already_claimed"):
         for path in (ROOT / "locales").glob("*.json"):
             assert json.loads(path.read_text(encoding="utf-8")).get(f"v2_{name}"), (path.name, name)
+
+
+def test_zooming_never_leaves_the_scene():
+    """Wheel and pinch only move the camera; the view changes through the buttons alone."""
+    world = (V2 / "world.js").read_text(encoding="utf-8")
+    zoom = re.search(r"const zoom = d => \{(.*?)\};", world).group(1)
+    assert "clamp(" in zoom and "cb.edge" not in world
+    assert "edge(d)" not in (V2 / "live.js").read_text(encoding="utf-8")
