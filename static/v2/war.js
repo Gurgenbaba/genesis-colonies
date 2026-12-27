@@ -13,9 +13,10 @@ const War = (() => {
 
   // ---------- Ton: gefiltertes Rauschen, keine Dateien ----------
   let hiss = null; function boom(power, high) {
-    const vol = Math.min(1, Math.max(0, Number(C.volume) || 0)); if (!vol || performance.now() < ears) return; ears = performance.now() + 55; try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') { ac.resume().catch(() => { }); return; }
+    const vol = Math.min(1, Math.max(0, Number(C.volume) || 0)); if (!vol || performance.now() < ears) return; ears = performance.now() + (high ? 170 : 240); // leises Grollen im Hintergrund, kein Feuerwerk
+     try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') { ac.resume().catch(() => { }); return; }
       if (!hiss) { hiss = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime, l = high ? .16 : .5 + power * .7; s.buffer = hiss; f.type = high ? 'bandpass' : 'lowpass'; f.frequency.setValueAtTime(high ? 2600 : 900, t); f.frequency.exponentialRampToValueAtTime(high ? 500 : 45, t + l); g.gain.setValueAtTime(vol * (high ? .05 : .16 + power * .34), t); g.gain.exponentialRampToValueAtTime(.0008, t + l); s.connect(f).connect(g).connect(ac.destination); s.start(t, rnd() * .3, l); } catch { }
+      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime, l = high ? .2 : .8 + power * .9; s.buffer = hiss; f.type = high ? 'bandpass' : 'lowpass'; f.frequency.setValueAtTime(high ? 1100 : 320, t); f.frequency.exponentialRampToValueAtTime(high ? 300 : 38, t + l); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol * (high ? .006 : .025 + power * .05), t + (high ? .015 : .05)); g.gain.exponentialRampToValueAtTime(.0008, t + l); s.connect(f).connect(g).connect(ac.destination); s.start(t, rnd() * .3, l); } catch { }
   }
 
   // ---------- Vorraete ----------
