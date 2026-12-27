@@ -184,6 +184,10 @@ const World = (() => {
   // ---------- Kamera ----------
   let fight = false, paused = false;
   // Schwache Geraete: einmal gemerkt, startet die Welt beim naechsten Mal gleich sparsam
+  // Bildrate: 60 beim Spielen, 30 im Stillstand, 15 hinter einem anderen Fenster. Sonst rechnet ein 144-Hz-Schirm jedes Bild voll.
+  let drawn = 0, touched = 0, shade = 0, res = 1; const PIXELS = 3.7e6, SLACK = 4;
+  const travels = () => { const c = CAM[view]; return view !== 'gate' && c.cur.some((v, i) => Math.abs(v - c.to[i]) > (i < 4 ? .05 : .002)); };
+  const rate = ms => !document.hasFocus() ? 15 : trans || fight || ms - touched < 3000 || travels() || view === 'gate' && Gate.warp > .01 ? 60 : 30;
   let tiny = false; const keep = () => { try { localStorage.setItem('gc_v2_tiny', Date.now()); } catch { } };
   function weak(gl) { try { tiny = Date.now() - (Number(localStorage.getItem('gc_v2_tiny')) || 0) < 6048e5; } catch { } const x = gl.getExtension('WEBGL_debug_renderer_info'), n = x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; if (/swiftshader|llvmpipe|software|basic render/i.test(n)) tiny = true; return tiny; }
   function guard(cv) { cv.addEventListener('webglcontextlost', e => { e.preventDefault(); paused = true; keep(); let n = 0; try { n = Number(sessionStorage.getItem('gc_v2_lost')) || 0; sessionStorage.setItem('gc_v2_lost', n + 1); } catch { } if (n < 2) setTimeout(() => location.reload(), 900); else cb.lost?.(); }); }
@@ -231,7 +235,7 @@ const World = (() => {
     const u = (t / 26) % 1, [px, pz, , ph] = PLACE.orbital_shipyard, k = u < .3 ? 1 - smooth(0, .3, u) : u > .62 ? smooth(.62, 1, u) : 0; const dz = (u < .5 ? 1 : -1) * k * k * 95, up = Math.max(0, Math.abs(dz) - 12); c.ship.position.set(px, ph + 2.6 + Math.min(k * 40, 3) + up * (u < .5 ? .55 : 1.15), pz + dz); c.ship.rotation.set(up > 0 ? (u < .5 ? -.12 : .35) * Math.min(1, up / 12) : 0, 0, 0); c.jet.position.copy(c.ship.position).add(V.set(0, -1.2, 0)); c.jet.material.opacity = k > .003 ? .9 : 0;
     const f = focus || (hov?.[0] === 'b' ? hov.slice(1) : null) || sel; c.ring.visible = !!f && !!c.b[f]; if (c.ring.visible) { const [x, z, R, h] = PLACE[f]; c.ring.position.set(x, h + .35, z); c.ring.scale.setScalar(R * (1.02 + Math.sin(t * 4) * .015)); }
     for (const k in c.busy) { const g = c.busy[k]; g.sc.position.y = (Math.sin(t * 1.3) * .5 + .5) * g.h; g.sp.forEach((o, i) => { const a = t * .7 + i * 2.1; o.position.set(Math.cos(a) * g.R * .8, (Math.sin(t * .6 + i * 2) * .5 + .5) * g.h, Math.sin(a) * g.R * .8); o.material.opacity = Math.random() < .55 ? 1 : .15; }); }
-    if (frameN % (tiny ? 90 : lowQ ? 6 : 2) === 0) r.shadowMap.needsUpdate = true;
+    if (t - shade > (tiny ? 1.5 : !document.hasFocus() ? .3 : lowQ ? .1 : .06) || t < shade) { shade = t; r.shadowMap.needsUpdate = true; }
   }
   function tickOrbit(t, dt) { U.top.value = 0; orb.planet.rotation.set(.3, t * .006, 0); orb.st.rotation.y = .5 + t * .05; orb.ring.rotation.y = t * .12; let i = 0; for (const k in orb.ships) { const o = orb.ships[k], s = SLOT[k]; i++; o.g.position.y = s[1] + Math.sin(t * .7 + i) * .5; o.g.rotation.z = Math.sin(t * .5 + i * 2) * .05; const h = hov === 'ship' + k ? 1.1 : 1; o.g.scale.setScalar(mix(o.g.scale.x, h, .15)); o.ring.rotation.y = t; } post.fin.uniforms.ex.value = 1; ENVM.forEach(k => { MAT[k].envMapIntensity = 1; }); MAT.win.emissiveIntensity = 1.6; }
   function tickSystem(t, dt) {
@@ -248,9 +252,10 @@ const World = (() => {
   function tickGate(t, dt) { Gate.tick(t, dt); U.top.value = 0; post.fin.uniforms.ex.value = 1.05 + Gate.warp * .5; ENVM.forEach(k => { MAT[k].envMapIntensity = .8; }); MAT.win.emissiveIntensity = 1.8; }
   const TICK = { gate: tickGate, hall: tickHall, colony: tickColony, orbit: tickOrbit, system: tickSystem };
   function frame(ms) {
-    requestAnimationFrame(frame); if (paused) { last = ms; return; } const raw = (ms - last) / 1000; last = ms; const dt = Math.min(.05, raw), rt = Math.min(.3, raw); if (!SC[view]) return; T0 += dt; U.time.value = T0; frameN++;
+    requestAnimationFrame(frame); const gap = (ms - last) / 1000; last = ms; if (paused) { drawn = ms; return; }
+    if (ms - drawn < 1000 / rate(ms) - SLACK) return; const raw = (ms - drawn) / 1000; drawn = ms; const dt = Math.min(.1, raw), rt = Math.min(.3, raw); if (!SC[view]) return; T0 += dt; U.time.value = T0; frameN++;
     if (trans) { fadeV = Math.min(1, fadeV + rt * (calm ? 99 : 3)); if (fadeV >= 1) { const f = trans; trans = null; f(); } } else fadeV = Math.max(0, fadeV - rt * (calm ? 99 : 1.7));
-    if (raw < .2 && document.visibilityState === 'visible') { slow = raw > .03 ? slow + 1 : Math.max(0, slow - .5); if (slow > 70) { slow = 0; if (dpr > .75) { dpr *= .82; resize(); } else if (!tiny) { tiny = true; keep(); } } }
+    if (gap < .2 && document.visibilityState === 'visible' && document.hasFocus()) { slow = gap > .03 ? slow + 1 : Math.max(0, slow - .5); if (slow > 70) { slow = 0; if (res > .75) { dpr = res * .82; resize(); } else if (!tiny) { tiny = true; keep(); } } }
     place(rt); TICK[view](T0, dt); post.fin.uniforms.fade.value = smooth(0, 1, fadeV); post.fin.uniforms.time.value = T0 % 10;
     post.render(SC[view], cam); paintLabels();
   }
@@ -266,7 +271,7 @@ const World = (() => {
     for (const [k, l] of labels) { let v = null; if (l.view === view && !fight && !(l.t === 'p' && !sy.b?.[l.k])) { if (l.t === 'b' && view === 'colony') { const b = col.b[l.k]; if (b) v = V.set(b.g.position.x, b.g.position.y + Math.min(b.top, 24) + 1.6, b.g.position.z); } else if (l.t === 'b') { v = V.copy(orb.st.position); v.y += 17; } else if (l.t === 'titan') { if (!col.levAway) { v = V.copy(col.levHit.position); v.y += 6; } } else if (l.t === 'ship') { v = V.copy(orb.ships[l.k].g.position); v.y -= 4.2 * SLOT[l.k][3]; } else if (l.t === 'h') { const e = Halls.now?.at[l.k]; if (e) { v = V.copy(e.g.position); if (Halls.now.spec.scene === 'table') v.z += 3.2; else v.y += Halls.now.spec.scene === 'star' ? -2.6 : e.top + .5; } } else if (l.t === 'p') { const e = sy.b[l.k]; v = V.copy(e.g.position); v.y -= e.R + 2.4; } }
       if (v) { v.project(cam); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) v = null; } if (!v || focus) { l.el.style.visibility = 'hidden'; continue; } let x = (v.x * .5 + .5) * W, y = (.5 - v.y * .5) * H; if (l.t === 'h') [x, y] = dodge(l, x, y); l.el.style.visibility = 'visible'; l.el.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; l.el.style.zIndex = 1000 - v.z * 900 | 0; }
   }
-  function resize() { const e = r.domElement; W = e.clientWidth || innerWidth; H = e.clientHeight || innerHeight; r.setPixelRatio(1); r.setSize(Math.round(W * dpr), Math.round(H * dpr), false); post.size(Math.round(W * dpr), Math.round(H * dpr), lowQ ? 2 : 4); cam.aspect = W / H; cam.fov = cam.aspect < .8 ? 52 : 40; cam.updateProjectionMatrix(); }
+  function resize() { const e = r.domElement; W = e.clientWidth || innerWidth; H = e.clientHeight || innerHeight; res = Math.min(dpr, Math.max(.5, Math.sqrt(PIXELS / (W * H)))); r.setPixelRatio(1); r.setSize(Math.round(W * res), Math.round(H * res), false); post.size(Math.round(W * res), Math.round(H * res), lowQ ? 2 : 4); cam.aspect = W / H; cam.fov = cam.aspect < .8 ? 52 : 40; cam.updateProjectionMatrix(); }
 
   // Titan am Himmel, solange einer das eigene System belagert
   function sky(key) { const was = col.lev?.userData.key; if (was === key || !key && !was) return; if (col.lev) { col.s.remove(col.lev); col.lev = null; } if (key && Mesh.has(key)) { col.lev = titan(key, 17); col.s.add(col.lev); } }
@@ -281,7 +286,7 @@ const World = (() => {
 
   const push = (dir, f) => { if (trans) { trans = null; } const c = CAM[view]; c.to[3] = dir > 0 ? c.to[3] * .45 : c.to[3] * 1.7; post.fin.uniforms.fc.value.set(view === 'colony' || dir > 0 ? '#0a1626' : '#0a1626'); trans = f; };
   return {
-    init(cv, c) { cb = c; r = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' }); r.outputEncoding = T.LinearEncoding; r.toneMapping = T.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = true; lowQ = Math.min(innerWidth, innerHeight) < 620 || (navigator.hardwareConcurrency || 8) < 5 || (navigator.deviceMemory || 8) < 4 || weak(r.getContext()); dpr = Math.min(devicePixelRatio || 1, tiny ? 1 : lowQ ? 1.4 : 1.6); guard(cv); post = new Post(r); resize(); addEventListener('resize', resize); input(cv); requestAnimationFrame(frame); },
+    init(cv, c) { cb = c; r = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' }); r.outputEncoding = T.LinearEncoding; r.toneMapping = T.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = true; lowQ = Math.min(innerWidth, innerHeight) < 620 || (navigator.hardwareConcurrency || 8) < 5 || (navigator.deviceMemory || 8) < 4 || weak(r.getContext()); dpr = Math.min(devicePixelRatio || 1, tiny ? 1 : lowQ ? 1.4 : 1.6); guard(cv); post = new Post(r); resize(); addEventListener('resize', resize); for (const e of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchmove', 'scroll', 'focus']) addEventListener(e, () => { touched = performance.now(); }, { passive: true, capture: true }); input(cv); requestAnimationFrame(frame); },
     // Zustand der Oberflaeche in die Welt uebertragen
     sync(s) { if (s.view === 'hall') return;
       const apply = () => { if (s.view === 'colony' || !SC.colony) { if (col.key !== s.land) buildColony(s.land); for (const k in s.lv) setBuilding(k, s.lv[k]); for (const k in col.busy) if (!s.busy.includes(k)) { col.s.remove(col.busy[k].g); drop(col.busy[k].g); delete col.busy[k]; } for (const k of s.busy) col.busy[k] ??= cage(k); sky(s.titan); } if (s.view === 'orbit') { if (orb.key !== s.land) buildOrbit(s.land); setShips(s.n, s.fleet); } if (s.view === 'system') { if (!SC.system || sy.key !== s.sysKey) { buildSystem(s.system); sy.key = s.sysKey; } flights(s.flights); sel = s.sel || null; if (sy.b.eater) { if (sy.b.eater.dead === undefined) sy.b.eater.init = true; sy.b.eater.dead = s.eaterDead; } } };
@@ -304,6 +309,6 @@ const World = (() => {
     shoot() { const e = sy.b?.eater; if (!e) return; e.hit = 1; sy.wing.children.forEach((o, i) => { const q = e.g.position.clone().add(new T.Vector3((Math.random() - .5) * 6, (Math.random() - .5) * 6, (Math.random() - .5) * 6)), g = new T.TubeGeometry(new T.LineCurve3(o.position.clone(), q), 1, .1, 6), b = new T.Mesh(g, new T.MeshBasicMaterial({ color: C3(i % 2 ? '#5fe4ff' : '#ffb45a').multiplyScalar(6), transparent: true, blending: T.AdditiveBlending })); b.userData.l = 1; sy.beams.add(b); const h = halo(i % 2 ? '#7fe8ff' : '#ffb45a', 9, 1); h.position.copy(q); h.userData.l = 1; sy.beams.add(h); }); },
     label(id, o) { o.n = labels.size; labels.set(id, o); }, unlabel(f) { for (const [k, l] of labels) if (f(l)) { l.el.remove(); labels.delete(k); } },
     screen(id) { const p = sy.b[id].g.position.clone().project(cam); return { x: (p.x * .5 + .5) * W, y: (.5 - p.y * .5) * H, r: sy.b[id].R * 1.6 * H / (2 * Math.tan(cam.fov * Math.PI / 360) * cam.position.distanceTo(sy.b[id].g.position)) }; },
-    thumb, hover, setDay(v) { T0 = v * 240; }, get moving() { return !!trans; }, info: () => ({ calls: r.info.render.calls, tris: r.info.render.triangles, dpr, lowQ, tiny, view, W, H }), get cams() { return CAM; },
+    thumb, hover, setDay(v) { T0 = v * 240; }, get moving() { return !!trans; }, info: () => ({ calls: r.info.render.calls, tris: r.info.render.triangles, dpr: res, lowQ, tiny, view, W, H }), get cams() { return CAM; },
   };
 })();
