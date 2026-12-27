@@ -9518,5 +9518,13 @@
   "v2_concurrent_cap": "Enough titans are active already. “Force” spawns one anyway",
   "v2_boss_key_already_active": "This titan is already active. “Force” replaces it",
   "v2_coords_occupied": "A titan is already there",
-  "v2_already_claimed": "The reward has already been collected"
+  "v2_already_claimed": "The reward has already been collected",
+  "v2_tree_road": "Path to it",
+  "v2_tree_opens": "Unlocks",
+  "v2_quality": "Graphics quality",
+  "v2_quality_auto": "Automatic",
+  "v2_quality_high": "High",
+  "v2_quality_mid": "Medium",
+  "v2_quality_low": "Low",
+  "v2_quality_hint": "Low goes easy on weak computers, battery and fans. The world reloads afterwards."
 }

@@ -9518,5 +9518,13 @@
   "v2_concurrent_cap": "Zaten yeterince titan etkin. “Force” ile yine de çıkar",
   "v2_boss_key_already_active": "Bu titan zaten etkin. “Force” onu değiştirir",
   "v2_coords_occupied": "Orada zaten bir titan var",
-  "v2_already_claimed": "Ödül zaten alındı"
+  "v2_already_claimed": "Ödül zaten alındı",
+  "v2_tree_road": "Oraya giden yol",
+  "v2_tree_opens": "Açar",
+  "v2_quality": "Görüntü kalitesi",
+  "v2_quality_auto": "Otomatik",
+  "v2_quality_high": "Yüksek",
+  "v2_quality_mid": "Orta",
+  "v2_quality_low": "Düşük",
+  "v2_quality_hint": "Düşük ayar zayıf bilgisayarları, pili ve fanları korur. Ardından dünya yeniden yüklenir."
 }

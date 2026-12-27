@@ -1,4 +1,4 @@
-"""Baut static/v2/meshes/<paket>.bin aus ships.py, city.py, deck.py oder titans.py.
+"""Baut static/v2/meshes/<paket>.bin aus ships.py, city.py, deck.py, titans.py, gear.py oder loot.py.
 
 blender -b --factory-startup --python tools/v2_meshes/build.py -- <paket>            ganzes Paket
 blender ... -- <paket> name [name ...]                                               nur messen
@@ -19,7 +19,7 @@ import kit  # noqa: E402
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["ships"]
 which, names = args[0], args[1:]
 mod = importlib.import_module(which)
-table = list(next(v for k, v in vars(mod).items() if k in ("SHIPS", "CITY", "DECK", "TITANS")))
+table = list(next(v for k, v in vars(mod).items() if k in ("SHIPS", "CITY", "DECK", "TITANS", "GEAR", "LOOT")))
 share = names[0].split("/") if names and "/" in names[0] else None
 tmp = lambda i: os.path.join(tempfile.gettempdir(), f"gc_v2_{which}_{i}.pickle")  # noqa: E731
 out = {}

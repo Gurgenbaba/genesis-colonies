@@ -9518,5 +9518,13 @@
   "v2_concurrent_cap": "Já há titãs suficientes ativos. Com “Force” aparece na mesma",
   "v2_boss_key_already_active": "Este titã já está ativo. “Force” substitui-o",
   "v2_coords_occupied": "Já há um titã aí",
-  "v2_already_claimed": "A recompensa já foi recolhida"
+  "v2_already_claimed": "A recompensa já foi recolhida",
+  "v2_tree_road": "Caminho até lá",
+  "v2_tree_opens": "Desbloqueia",
+  "v2_quality": "Qualidade gráfica",
+  "v2_quality_auto": "Automática",
+  "v2_quality_high": "Alta",
+  "v2_quality_mid": "Média",
+  "v2_quality_low": "Baixa",
+  "v2_quality_hint": "Baixa poupa computadores fracos, bateria e ventoinhas. O mundo recarrega em seguida."
 }
