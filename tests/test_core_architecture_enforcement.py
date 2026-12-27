@@ -40,7 +40,7 @@ V2_DOCUMENTED = {
     },
     "static/v2/gate-ui.js": {"location.href = a.href": 1},  # landing page to login/register
     "static/v2/live.js": {"location.href = '/login'": 1},  # session is over
-    "static/v2/pages.js": {"location.href = p.url": 1},  # pages marked "top", e.g. logout
+    "static/v2/pages.js": {"location.href = p.url": 1, "location.href = '/login'": 1},  # pages marked "top"; session is over
     "static/v2/world.js": {"location.reload()": 1},  # graphics context lost
 }
 
