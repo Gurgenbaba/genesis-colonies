@@ -1657,6 +1657,9 @@ def hard_delete_player_account(player_id: int, *, conn) -> Dict[str, Any]:
             (pid, pid),
         )
 
+    from .discord_games import forget_player
+
+    forget_player(conn, pid)
     cur.execute("DELETE FROM users WHERE id = ?;", (pid,))
 
     return {
@@ -1722,6 +1725,10 @@ def execute_account_deletion(player_id: int, *, conn) -> None:
         """,
         (f"Deleted-{pid}", _now_ts(), pid),
     )
+
+    from .discord_games import forget_player
+
+    forget_player(conn, pid)
 
     if table_exists(conn, "player_avatars"):
         cur.execute("DELETE FROM player_avatars WHERE player_id = ?;", (pid,))

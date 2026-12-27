@@ -5564,6 +5564,21 @@ def api_vote_provider_postback(provider_key: str):
     return _vote_postback_response(str(provider_key or "").strip().lower())
 
 
+@app.route("/api/discord/interactions", methods=["POST"])
+def api_discord_interactions():
+    """Signed requests from Discord (slash commands and buttons); no session."""
+    from game.discord_interactions import handle_request
+
+    if request.content_length is None or request.content_length > 65536:
+        return jsonify({"error": "too large"}), 413
+    payload, status = handle_request(
+        request.get_data(cache=False),
+        request.headers.get("X-Signature-Ed25519", ""),
+        request.headers.get("X-Signature-Timestamp", ""),
+    )
+    return jsonify(payload), status
+
+
 @app.route("/api/vote/arcavote/callback", methods=["POST"])
 def api_vote_arcavote_callback():
     """Signed ARCAVOTE webhook; no session, link-click credit or JSON fallback."""
