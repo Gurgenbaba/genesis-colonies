@@ -900,6 +900,10 @@ def test_hold_creates_report_on_arrival(fleet_db):
     meta = detail['data']['message'].get('metadata') or {}
     assert meta.get('mission_type') == 'hold'
     assert int(meta.get('holding_until') or 0) > int(time.time())
+    # the player reads a date, not the raw number of seconds
+    body = detail['data']['message']['body']
+    assert str(meta['holding_until']) not in body
+    assert time.strftime('%d.%m.%Y %H:%M UTC', time.gmtime(meta['holding_until'])) in body
     conn.close()
 
 def test_colonize_creates_success_report_on_arrival(fleet_db):
