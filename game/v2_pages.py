@@ -77,7 +77,7 @@ V2_PAGE_TEXTS: Dict[str, tuple] = {
     "cockpit": ("overview_", "wb_", "titan_mission_", "nav_live_events", "network_universe", "options_p"),
     "stage": ("buildings_stage_", "buildings_nav_tab_"),
     "codex": ("codex_band", "codex_title", "codex_faq_title", "codex_locked"),
-    "chat": ("chat_",),
+    "chat": ("chat_", "admin_chat_"),
     "search": ("search_",),
     "profile": ("playercard_",),
     "logistics": ("logistics_",),
