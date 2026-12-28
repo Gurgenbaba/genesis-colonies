@@ -44,6 +44,9 @@ def research_player(tmp_path, monkeypatch):
     monkeypatch.setattr(dbmod, "DB_PATH", db_file)
     monkeypatch.setattr(models, "DB_PATH", db_file)
     init_db()
+    import migrate
+
+    migrate.main()
 
     uname = f"rfin_{uuid.uuid4().hex[:8]}"
     ok, _, user = create_user(uname, "test-pass-123")

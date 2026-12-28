@@ -28,6 +28,9 @@ def app_client(admin_env, monkeypatch):
     from game.bootstrap import bootstrap_application
 
     bootstrap_application(skip_migration_check=True)
+    import migrate
+
+    migrate.main()
 
     import importlib
     import app as app_module
