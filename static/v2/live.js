@@ -18,12 +18,13 @@ let room = null, pop = null, since = 0, stock = { t: 0 }, offline = false;
 const now = () => Date.now() / 1000 + G.skew;
 
 // ---------- Server ----------
+let moving = null, era = 0; const HOP = '/api/v2/planet'; // laeuft ein Planetenwechsel, warten alle anderen Anfragen kurz: so trifft kein Auftrag den falschen Planeten, und Antworten vom alten zaehlen nicht mehr
 async function api(url, body, method) {
   const o = { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' };
   if (body) { o.method = method || 'POST'; o.headers['Content-Type'] = 'application/json'; o.headers['X-CSRF-Token'] = BOOT.csrf; o.body = JSON.stringify(body); }
-  let r; try { r = await fetch(url, o); } catch { net(true); return { ok: false, reason: 'v2_offline' }; }
-  net(false); if (r.status === 401 || r.redirected && /login/.test(r.url)) { location.href = '/login'; return { ok: false }; }
-  let d; try { d = await r.json(); } catch { return { ok: false, reason: 'v2_failed' }; } if (r.status === 403 && d.error === 'banned') location.href = '/login'; return d;
+  if (moving && url !== HOP) await moving; const run = era; let r; try { r = await fetch(url, o); } catch { net(true); return { ok: false, reason: 'v2_offline' }; }
+  net(false); const late = run !== era && url !== HOP; if (r.status === 401 || r.redirected && /login/.test(r.url)) { location.href = '/login'; return { ok: false }; }
+  let d; try { d = await r.json(); } catch { return { ok: false, reason: 'v2_failed' }; } if (r.status === 403 && d.error === 'banned') location.href = '/login'; if (late) { if (d.active_planet_id) return { ok: true, unchanged: true }; delete d.state; delete d.planets; } return d;
 }
 const net = v => { if (v && !offline) toast(t('v2_offline'), true); offline = v; };
 const rid = () => (crypto.randomUUID?.() || String(Math.random()).slice(2)) + '';
@@ -32,14 +33,14 @@ const why = r => { const q = String(r.reason || r.message_key || r.message || r.
 const ERR = ['alliance_err_', 'inv_err_', 'inv_error_', 'exchange_err_', 'exchange_error_', 'auction_err_', 'auction_error_', 'commander_err_', 'commander_error_', 'chat_err_', 'chat_error_', 'options_error_', 'options_err_', 'timekeeper_err_', 'collector_err_', 'referral_err_', 'gd_politics_err_', 'gd_politics_error_', 'bp_err_', 'scrapyard_err_', 'fuel_exchange_err_', 'nodebuster_err_', 'sl_', 'cb_', 'shop_', 'msg_', 'v2_'];
 function take(gs) { // Antwort des Servers uebernehmen
   if (!gs || gs.unchanged) return; G.gs = { ...G.gs, ...gs }; if (gs.server_now) G.skew = Number(gs.server_time || gs.server_now) - Date.now() / 1000;
-  if (gs.state_version) since = Math.floor(gs.state_version); if (gs.buildings_panel) for (const k in gs.buildings_panel) for (const r of gs.buildings_panel[k] || []) G.rows[r.key] = r;
+  since = Math.floor(gs.poll_version || gs.version || 0) || since; /* nicht state_version: das ist eine Uhrzeit, damit gaebe es nie ein "nichts Neues" */ if (gs.buildings_panel) for (const k in gs.buildings_panel) for (const r of gs.buildings_panel[k] || []) G.rows[r.key] = r;
   if (gs.buildings_panel_delta?.rows) for (const r of [].concat(gs.buildings_panel_delta.rows)) if (r?.key) G.rows[r.key] = r;
   if (gs.resources) { stock = { t: now() }; for (const [k] of RES) stock[k] = Number(gs.resources[k]) || 0; }
 }
 async function full() { const r = await api('/api/game-state?include_panel=1&panel_page=buildings'); if (r.ok) take(r); return r.ok; }
-async function fleetState() { const r = await api('/api/fleet/state'); if (r.ok) G.ships = r.data.ships || {}; }
+async function fleetState() { const run = era, r = await api('/api/fleet/state'); if (r.ok && run === era) G.ships = r.data.ships || {}; }
 async function planets() { const r = await api('/api/planets'); if (r.ok) G.planets = r.planets; }
-async function loadSys(g, s) { const r = await api(`/api/galaxy/system?galaxy=${g}&system=${s}`); if (r.ok) { G.sys = r.data; G.at = [r.data.galaxy, r.data.system]; } return r.ok; }
+async function loadSys(g, s, still) { const r = await api(`/api/galaxy/system?galaxy=${g}&system=${s}`); if (still && !still()) return false; if (r.ok) { G.sys = r.data; G.at = [r.data.galaxy, r.data.system]; } return r.ok; }
 const home = () => (G.planets.find(p => p.planet_id === G.gs.active_planet_id) || G.planets[0] || {});
 const coords = p => (String(p?.coordinates_formatted || '').match(/\d+/g) || [1, 1, 1]).map(Number);
 const level = k => Number(G.rows[k]?.level) || 0;
@@ -98,7 +99,7 @@ function draw() {
   const W = G.planets.map(q => `<button data-w="${q.planet_id}" class="${q.planet_id === p.planet_id ? 'on' : ''}${Hud.hits(q.planet_id) ? ' hit' : ''}" title="${esc(q.name)}" aria-label="${esc(q.name)}"><img src="${World.thumb('p', landOf(q))}" alt=""></button>`).join(''); if ($('#worlds').dataset.h !== W) { $('#worlds').innerHTML = W; $('#worlds').dataset.h = W; $('#worlds .on')?.scrollIntoView({ block: 'nearest' }); } const nw = $('#nav').offsetWidth; if (nw && nw !== navW) document.documentElement.style.setProperty('--nav', (navW = nw) + 'px');
   VIEWS.forEach(v => $(`#nav [data-v=${v}]`).classList.toggle('on', v === G.view)); document.body.dataset.v = G.view;
   const J = jobs(), here = G.at ? `${G.at[0]}:${G.at[1]}:` : '-', at = c => { c = String(c).replace(/[^\d:]/g, ''); return !c.startsWith(here) ? 'gate' : c.slice(here.length) === '16' ? 'rift' : 'p' + c.slice(here.length); };
-  World.sync({ view: G.view, home: G.gs.active_planet_id, land: landOf(p), dig: digData(), lv: Object.fromEntries(Object.keys(PLACE).map(k => [k, level(k)])), busy: J.filter(j => j.kind === 'build' && j.active).map(j => j.key), titan: besieged(), n: G.ships, yard: J.find(j => j.kind === 'orbital_shipyard' && j.active)?.key, system: sysList(), sysKey: here + (G.sys?.slots || []).map(s => (s.planet_id || 0) + (s.has_asteroid ? 'a' : '') + (s.has_debris ? 'd' : '') + (s.has_pirate_base ? 'b' : '') + (s.has_world_boss ? 't' + s.world_boss.boss_key + Mesh.has(s.world_boss.boss_key) : '')).join(), sel: pop?.id || null, eaterDead: false,
+  World.sync({ view: G.view, at: here, home: G.gs.active_planet_id, land: landOf(p), dig: digData(), lv: Object.fromEntries(Object.keys(PLACE).map(k => [k, level(k)])), busy: J.filter(j => j.kind === 'build' && j.active).map(j => j.key), titan: besieged(), n: G.ships, yard: J.find(j => j.kind === 'orbital_shipyard' && j.active)?.key, system: sysList(), sysKey: here + (G.sys?.slots || []).map(s => (s.planet_id || 0) + (s.has_asteroid ? 'a' : '') + (s.has_debris ? 'd' : '') + (s.has_pirate_base ? 'b' : '') + (s.has_world_boss ? 't' + s.world_boss.boss_key + Mesh.has(s.world_boss.boss_key) : '')).join(), sel: pop?.id || null, eaterDead: false,
     air: airList(J), flights: J.filter(j => j.kind === 'fly').map(j => ({ id: j.id, from: at(j.back ? j.m.target_coords : j.m.origin_coords), to: at(j.back ? j.m.origin_coords : j.m.target_coords), act: j.m.mission, ships: Space.count(j.m), hold: j.m.status === 'holding', start: (j.end - j.total - G.skew) * 1000, end: (j.end - G.skew) * 1000 })).filter(f => f.from !== f.to).concat(foeFlights(here)) });
   tags(); drawJobs(J); tick(); Hud.goal(G.gs.initiation); $$('#labels .aim').forEach(e => e.classList.remove('aim')); if (G.gs.initiation?.active) $(`#labels [data-b="${G.gs.initiation.highlight || '-'}"]`)?.classList.add('aim'); { const u = $('#unread'), n = Number(G.gs.unread_messages_count) || 0; u.hidden = !n; u.textContent = n > 99 ? '99+' : n; } if (pop?.fly && !J.some(j => j.id === pop.fly)) closePop();
 }
@@ -106,8 +107,8 @@ const drawJobs = J => Hud.draw(J, slots());
 $('#res').innerHTML = RES.map(([k, i]) => `<div data-r="${k}" title="${esc(t(k, i))}"><img src="/static/img/res/${i}.webp" alt="${esc(t(k, i))}"><span></span><i></i></div>`).join('') + `<div data-r="energy" title="${esc(t('v2_fx_energy'))}"><img src="/static/img/res/Energie.webp" alt="${esc(t('v2_fx_energy'))}"><span></span><i></i></div>`;
 let dueAt = 0;
 function tick() {
-  if (!G.gs) return; const T = now(); for (const [k] of RES) { const e = $(`#res [data-r=${k}]`), v = have(k), cap = Number(G.gs.storage?.[k]) || 0; $('span', e).textContent = fmt(v); $('i', e).style.width = cap ? Math.min(100, v / cap * 100) + '%' : 0; }
-  { const e = $('#res [data-r=energy]'), x = G.gs.energy || {}, f = (x.total || 0) - (x.used || 0); $('span', e).textContent = fmt(f); e.classList.toggle('low', f < 0); $('i', e).style.width = x.total ? Math.min(100, Math.max(0, f / x.total * 100)) + '%' : 0; }
+  if (!G.gs) return; const T = now(); for (const [k] of RES) { const e = $(`#res [data-r=${k}]`), v = have(k), cap = Number(G.gs.storage?.[k]) || 0; $('span', e).textContent = G.dim ? '…' : fmt(v); $('i', e).style.width = cap ? Math.min(100, v / cap * 100) + '%' : 0; }
+  { const e = $('#res [data-r=energy]'), x = G.gs.energy || {}, f = (x.total || 0) - (x.used || 0); $('span', e).textContent = G.dim ? '…' : fmt(f); e.classList.toggle('low', f < 0); $('i', e).style.width = x.total ? Math.min(100, Math.max(0, f / x.total * 100)) + '%' : 0; }
   let due = false; for (const j of $('#jobs').list || []) { const s = j.end - T, p = Math.min(100, Math.max(0, 100 - s / j.total * 100)), e = $(`[data-job="${j.id}"]`); if (e) { $('b', e).textContent = dur(s); $('i', e).style.width = p + '%'; } if (j.kind === 'build' && G.view === 'colony') { const l = $(`[data-lv="${j.key}"]`); if (l) l.textContent = dur(s); } const q = $(`[data-prog="${j.id}"]`); if (q) { $('b', q).textContent = dur(s); $('i', q).style.width = p + '%'; } if (s <= 0 && j.active) due = true; }
   if (boss && !boss.wait) drawBoss(); Hud.tick(); { const has = Number(G.gs.timekeeper?.balance_sec) || 0; for (const e of $$('.tk [data-cost]')) e.textContent = dur(Math.min(has, Math.max(0, e.dataset.cost - T))); } for (const e of $$('#labels [data-end]')) e.textContent = dur(e.dataset.end - T);
   if (due && T > dueAt) { dueAt = T + 4; refresh(true); }
@@ -117,6 +118,8 @@ async function refresh(all) {
   try { if (all) { await full(); if (G.view === 'orbit' || G.q.orbital_shipyard?.jobs.length) await fleetState(); await queues(); if (room) await loadYard(room.key, true); } else { const r = await api('/api/game-state?since=' + since); if (r.ok) take(r); if (boss && !boss.wait) { const e = await loadBoss(); if (boss && e) boss.e = e; else if (boss && e === null && !boss.wait) bossGone(boss); } } } finally { G.busy = false; }
   if (!G.gs) return; draw(); if (room && !$('.amt input:focus')) drawRoom();
 }
+// Nach einem Auftrag: was die Antwort schon enthaelt, steht sofort da; der grosse Abgleich folgt einmal, auch wenn man schnell hintereinander baut
+let tidyT; async function after(r) { G.busy = false; if (!r.state) return refresh(true); take(r.state); draw(); if (room) drawRoom(); clearTimeout(tidyT); tidyT = setTimeout(() => refresh(true), 900); }
 // Kampf um die Kolonie: der Film laeuft erst, wenn der Bericht des Servers da ist
 const defended = m => m?.attacking_ships && Number(m.defender_id) === Number(BOOT.player_id) && G.planets.find(p => bare(p.coordinates_formatted) === bare(m.target_coords));
 async function report(id) { const r = await api('/api/messages/' + id); return r.data?.message?.metadata; }
@@ -128,13 +131,30 @@ War.init({ t, esc, fmt, me: Number(BOOT.player_id), volume: BOOT.alarm });
 // Nachfragen beim Server: 10 s beim Spielen, nach einer Minute ohne Eingabe 20 s, nach fuenf Minuten 30 s, im Hintergrund gar nicht. Der Zufall verteilt viele Spieler ueber die Zeit
 let used = Date.now(); for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(e, () => { used = Date.now(); }, { passive: true, capture: true });
 function poll() { const idle = Date.now() - used; setTimeout(async () => { try { if (document.visibilityState === 'visible') await refresh(false); } finally { poll(); } }, (boss ? 10000 : idle > 300000 ? 30000 : idle > 60000 ? 20000 : 10000) * (.9 + Math.random() * .2)); }
-async function go(v) { closePop(); if (Decks.on) Decks.close(true); if (boss) closeBoss(); if (v === 'system' && !G.sys) { const c = coords(home()); if (!await loadSys(c[0], c[1])) return; } if (v === 'orbit') await fleetState(); G.view = v; draw(); if (v === 'system' && G.gs.initiation?.active && /galaxy/.test(G.gs.initiation.route)) api('/api/v2/visit/galaxy', {}).then(() => refresh(true)); }
-async function goSys(g, s) { closePop(); if (Decks.on) Decks.close(true); if (room) closeRoom(); if (boss) closeBoss(); if (await loadSys(g, s)) { G.view = 'system'; draw(); } else toast(t('v2_failed'), true); }
-async function toPlanet(id) { closePop(); if (Decks.on) { Decks.close(true); G.view = 'colony'; } const r = await api('/api/planets/active', { planet_id: Number(id) }); if (!r.ok) return toast(why(r), true); G.yard = {}; G.q = {}; G.rows = {}; G.ships = {}; if (r.planets) G.planets = r.planets; take(r.state); G.sys = null; G.at = null; await full(); await queues(true); if (G.view === 'system') G.view = 'colony'; if (G.view === 'orbit') await fleetState(); draw(); }
+async function go(v) { closePop(); if (Decks.on) Decks.close(true); if (boss) closeBoss(); if (v === 'system' && !G.sys) { const c = coords(home()); if (!await travel(c[0], c[1])) return; } const run = ++trip; G.view = v; draw(); if (v === 'orbit') fleetState().then(() => { if (run === trip && G.view === v) draw(); }); if (v === 'system' && G.gs.initiation?.active && /galaxy/.test(G.gs.initiation.route)) api('/api/v2/visit/galaxy', {}).then(() => refresh(true)); }
+let trip = 0; async function travel(g, s) { // Knopf und Bild reagieren sofort, die Sternenkarte kommt waehrend der Blende; ein neuerer Klick gewinnt
+  const run = ++trip, at = era; World.leave('system'); VIEWS.forEach(q => $(`#nav [data-v=${q}]`).classList.toggle('on', q === 'system')); const ok = await loadSys(g, s, () => run === trip && at === era); if (run !== trip || at !== era) return false; World.land(); if (!ok) { World.stay(); toast(t('v2_failed'), true); draw(); } return ok;
+}
+async function goSys(g, s) { closePop(); if (Decks.on) Decks.close(true); if (room) closeRoom(); if (boss) closeBoss(); if (await travel(g, s)) { G.view = 'system'; draw(); } }
+// Planetenwechsel: das Bild wechselt sofort mit dem, was wir schon wissen, der Server bestaetigt im Hintergrund. Beim schnellen Durchklicken zaehlt nur der letzte Klick
+const kept = {}, HERE = ['resources', 'production_per_hour', 'storage', 'energy', 'energy_ratio', 'build_queue', 'building_queue', 'buildings', 'buildings_panel', 'active_planet', 'overview']; let levels = BOOT.levels || {};
+const keepHere = () => { const id = G.gs.active_planet_id; if (!G.dim) kept[id] = { gs: Object.fromEntries(HERE.map(k => [k, G.gs[k]])), rows: G.rows, q: G.q, ships: G.ships, yard: G.yard, stock }; };
+function showPlanet(id) { World.land(); trip++;
+  const k = kept[id]; G.gs = { ...G.gs, ...Object.fromEntries(HERE.map(q => [q, undefined])), ...k?.gs, active_planet_id: id }; G.dim = !k; stock = k ? k.stock : { t: now(), metal: 0, crystal: 0, fuel_cells: 0 };
+  G.rows = k ? k.rows : Object.fromEntries(Object.entries(levels[id] || {}).map(([b, l]) => [b, { key: b, level: l, resource_items: [], requirements_met: false }])); G.q = k?.q || {}; G.yard = k?.yard || {}; G.ships = k?.ships || {}; G.sys = null; G.at = null; if (G.view !== 'orbit') G.view = 'colony'; document.body.classList.toggle('dim', G.dim); draw();
+}
+let aimAt = 0; async function toPlanet(id) {
+  id = Number(id); closePop(); if (boss) closeBoss(); if (room) closeRoom(); if (Decks.on) { Decks.close(true); G.view = 'colony'; }
+  if (id === G.gs.active_planet_id) { if (G.view === 'system') G.view = 'colony'; draw(); return moving; }
+  if (!moving) aimAt = G.gs.active_planet_id; keepHere(); const from = aimAt; aimAt = id; era++; since = 0; showPlanet(id); if (moving) return moving;
+  let end; moving = new Promise(f => { end = f; }); let r, got = from; try { do { got = aimAt; r = await api(HOP, { planet_id: got }); for (let i = 0; i < 2 && r.retry && aimAt === got; i++) { await new Promise(f => setTimeout(f, 350)); r = await api(HOP, { planet_id: got }); } } while (aimAt !== got); } finally { moving = null; end(); }
+  if (r.ok) { if (r.planets) G.planets = r.planets; if (r.levels) levels = r.levels; G.dim = false; take(r.state); } else { toast(r.reason === 'v2_offline' ? why(r) : t('v2_failed'), true); await planets(); const p = G.planets.find(q => q.is_active || q.active) || G.planets.find(q => q.planet_id === from); era++; showPlanet(p?.planet_id || from); G.dim = false; await full(); }
+  document.body.classList.remove('dim'); draw(); const run = era; await Promise.all([queues(true), G.view === 'orbit' && fleetState()]); if (run === era) draw();
+}
 
 // ---------- Gebaeude ----------
 async function loadYard(k, force) {
-  const y = YARD[k]; if (!y || G.yard[k] && !force) return; const r = await api(y.get); if (!r.ok) return; const d = r.data || r; if (WORKS.includes(k)) G.q[k] = queueOf(d);
+  const y = YARD[k]; if (!y || G.yard[k] && !force) return; const run = era, r = await api(y.get); if (!r.ok || run !== era) return; const d = r.data || r; if (WORKS.includes(k)) G.q[k] = queueOf(d);
   await Gear.need((d.techs || d.troops?.units || [...(d.buildable_defense || []), ...(d.locked_defense || [])]).map(i => Gear.of(webp(k === 'research_lab' ? '/static/img/research/' + i.icon : i.icon))));
   const need = i => (i.requirements_items || i.requirements?.items || []).filter(q => !q.met).map(q => ({ name: BOOT.text['building_' + q.key] || G.yard.research_lab?.items.find(x => x.key === q.key)?.name || t(q.key, q.key), n: q.need ?? q.required }));
   if (k === 'research_lab') G.yard[k] = { jobs: d.jobs, items: d.techs.map(i => ({ key: i.key, name: i.label, img: Gear.shot(webp('/static/img/research/' + i.icon)), art: Gear.art(webp('/static/img/research/' + i.icon)), lvl: i.level, cost: Object.fromEntries((i.resource_items || []).map(q => [q.key, q.need])), secs: i.time_seconds, open: i.requirements_met, need: need(i), from: i.effect_current, to: i.effect_next, unit: i.effect_unit || (/percent/.test(i.effect_kind) ? '%' : '') })) };
@@ -142,6 +162,7 @@ async function loadYard(k, force) {
     G.yard[k] = { jobs: (d.shipyard_queue || d.defense_queue || d.troops).mini_queue_jobs || [], items: L.map(i => { const key = i[id] || i.key; return { key, name: k === 'orbital_shipyard' ? sName(key) : t((k === 'barracks' ? 'troop_' : 'defense_') + key, key), img: k === 'orbital_shipyard' && CRAFT[key] ? World.thumb('ship', key) : Gear.shot(webp(i.icon)), art: k === 'orbital_shipyard' && CRAFT[key] ? null : Gear.art(webp(i.icon)), own: i.owned_count ?? i.stock ?? i.amount ?? 0, cost: { metal: i.cost_metal, crystal: i.cost_crystal, fuel_cells: i.cost_fuel_cells || i.train_cost?.fuel_cells || 0 }, secs: i.build_seconds || i.train_seconds, max: i.max_build ?? i.max_train ?? 0, open: i.unlocked !== false, need: [...(i.required_barracks_level > level('barracks') ? [{ name: bName('barracks'), n: i.required_barracks_level }] : []), ...(i.required_shipyard_level > level('orbital_shipyard') ? [{ name: bName('orbital_shipyard'), n: i.required_shipyard_level }] : []), ...need(i)] }; }) }; if (k === 'orbital_shipyard') G.ships = d.current_ships || G.ships; }
 }
 async function openRoom(key, item = null) {
+  if (G.dim) await moving; // ohne Kosten und Voraussetzungen waere der Raum leer
   closePop(); if (!G.rows[key]) return; if (Decks.on) Decks.close(true); if (key === 'orbital_shipyard' && item && G.view === 'hall') await go('orbit'); if (G.view === 'system' || G.view === 'hall') { G.view = 'colony'; draw(); } room = { key, item, amt: 1 }; aim(); drawRoom(); $('#room').classList.add('on'); document.body.classList.add('in'); setTimeout(() => $('.back')?.focus({ preventScroll: true }), 60);
   if (YARD[key]) { if (key !== 'research_lab') await loadYard('research_lab'); await loadYard(key); if (room?.key === key) { drawRoom(); $('.strip .on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); } }
 }
@@ -177,14 +198,14 @@ function special(key, r, lock) {
   return h;
 }
 async function roomDo(b) {
-  if ('sure' in b.dataset && !b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = t('v2_sure'); return; } b.disabled = true; const r = await api(b.dataset.roomDo, { ...JSON.parse(b.dataset.body), request_id: rid() }); toast(r.ok ? t('v2_done') : why(r), !r.ok); if (r.state) take(r.state); G.busy = false; await refresh(true); if (room) drawRoom();
+  if ('sure' in b.dataset && !b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = t('v2_sure'); return; } b.disabled = true; const r = await api(b.dataset.roomDo, { ...JSON.parse(b.dataset.body), request_id: rid() }); toast(r.ok ? t('v2_done') : why(r), !r.ok); await after(r); if (room) drawRoom();
 }
 // Datenblatt zu dem, was im Raum gerade gewaehlt ist
 function sheet() { if (!room) return; const i = room.item && G.yard[room.key]?.items.find(x => x.key === room.item); Sheet.open(!i ? 'build' : room.key === 'research_lab' ? 'tech' : room.key, i ? i.key : room.key, i ? i.name : bName(room.key)); }
 async function act() {
   const { key, item, amt } = room, y = YARD[key], me = room; if (me.wait) return; me.wait = true; drawRoom();
   const r = await api(item ? y.post : '/api/buildings/upgrade', item ? { [y.id]: item, amount: amt, request_id: rid() } : { building_type: key, request_id: rid() }); me.wait = false;
-  toast(r.ok ? t('v2_started') : why(r), !r.ok); if (r.state) take(r.state); G.busy = false; await refresh(true);
+  toast(r.ok ? t('v2_started') : why(r), !r.ok); await after(r);
 }
 
 // ---------- Ziel im System: jede Flottenmission ----------
@@ -239,7 +260,7 @@ async function recall(id) { const r = await api('/api/fleet/recall', { movement_
 const STOP = { build: '/api/buildings/cancel', tech: '/api/research/cancel', orbital_shipyard: '/api/shipyard/queue/cancel', defense_factory: '/api/defense/cancel', barracks: '/api/troops/cancel' };
 async function cancel(b) { // zweiter Druck bestaetigt
   if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = t('v2_cancel_sure'); return; } b.disabled = true; const r = await api(STOP[b.dataset.kind], { job_id: Number(b.dataset.cancel), planet_id: G.gs.active_planet_id, request_id: rid() });
-  toast(r.ok ? t('v2_cancelled') : why(r), !r.ok); if (r.state) take(r.state); G.busy = false; await refresh(true);
+  toast(r.ok ? t('v2_cancelled') : why(r), !r.ok); await after(r);
 }
 
 // ---------- Titan ----------
@@ -312,7 +333,7 @@ async function start() {
   Dig.init({ t, esc, fmt, now, toast, name: bName, room: openRoom, data: digData });
   Hud.init({ goal(I) { const p = String(I.route || '').split('?')[0].slice(1), k = I.highlight; if (PLACE[k]) openRoom(k); else if (p === 'research') openRoom('research_lab', k); else if (p === 'fleet') go('system').then(() => toast(t('v2_pick_target'))); else { const q = BOOT.pages.list.find(q => q.url.split('?')[0].slice(1) === p)?.key; if (q) openPage(q); } }, strike: q => { World.strike(); raid(q); }, api, why, dur, time: () => G.gs.timekeeper || {}, async boosted(tk) { if (tk) G.gs.timekeeper = tk; G.busy = false; await refresh(true); }, t, esc, fmt, now, toast, me: BOOT.player_id, volume: BOOT.alarm, building: bName, hall: () => G.view === 'hall', planet: () => G.gs.active_planet_id, world: id => G.planets.find(p => p.planet_id === id), page: openPage, redraw: draw, refresh: () => refresh(true),
     free(k) { if (k === 'tech') return openRoom('research_lab'); const L = Object.values(G.rows).filter(r => PLACE[r.key]); openRoom((L.filter(buildable).sort((a, b) => level(a.key) - level(b.key))[0] || G.rows.command_center || L[0]).key); } });
-  draw(); queues(true).then(draw); $('#load').classList.add('off'); { const [h, tab] = location.hash.slice(1).split('/'); if (h) { history.replaceState(null, '', location.pathname); if (Decks.has(h)) Decks.open(h, tab && { tab }); else if (NATIVE[h]) NATIVE[h](); } } $('#labels').addEventListener('pointerover', e => { const b = e.target.closest('button'), d = b?.dataset; World.hover(b ? { t: d.air ? 'air' : d.b ? 'b' : d.p ? 'p' : G.view === 'hall' ? 'h' : 'ship', k: d.air || d.b || d.p || d.ship || d.h } : null); });
+  draw(); queues(true).then(draw); setTimeout(() => World.warm([...new Set(G.planets.map(landOf))]), 2500); $('#load').classList.add('off'); { const [h, tab] = location.hash.slice(1).split('/'); if (h) { history.replaceState(null, '', location.pathname); if (Decks.has(h)) Decks.open(h, tab && { tab }); else if (NATIVE[h]) NATIVE[h](); } } $('#labels').addEventListener('pointerover', e => { const b = e.target.closest('button'), d = b?.dataset; World.hover(b ? { t: d.air ? 'air' : d.b ? 'b' : d.p ? 'p' : G.view === 'hall' ? 'h' : 'ship', k: d.air || d.b || d.p || d.ship || d.h } : null); });
   loadFoes(); setInterval(() => { if (document.visibilityState === 'visible') loadFoes(); }, 300000); setInterval(tick, 500); poll(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') queues(true).then(() => refresh(true)); });
 }
 start();
