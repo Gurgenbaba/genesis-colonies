@@ -7,7 +7,7 @@ from __future__ import annotations
 import logging
 import random
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from typing import Any, Dict, Generator, List, Optional
 
@@ -1641,6 +1641,30 @@ def compute_poll_version(payload: Dict[str, Any]) -> int:
     return _hash_poll_slim(poll_slim_from_payload(payload))
 
 
+def attach_poll_version(payload: Dict[str, Any]) -> None:
+    """Give a full (panel) answer the ``poll_version`` its next ``?since=`` poll compares with."""
+    try:
+        alerts = fleet_alerts_poll_slice(payload.get("fleet_alerts"))
+        unread = max(0, int(payload.get("unread_messages_count") or 0))
+        version = compute_poll_version(
+            {
+                "notification_revision": f"{unread}:{int(payload.get('latest_message_id') or 0)}:{alerts.get('alert_key') or ''}",
+                "unread_messages_count": payload.get("unread_messages_count"),
+                "build_queue": payload.get("build_queue"),
+                "research": research_poll_slice(payload.get("research")),
+                "active_fleets": active_fleets_poll_slice(payload.get("active_fleets")),
+                "energy": payload.get("energy"),
+                "active_planet": active_planet_poll_slice(payload.get("active_planet")),
+                "score": payload.get("score"),
+                "nav_badges": payload.get("nav_badges"),
+            }
+        )
+        payload["poll_version"] = version
+        remember_diet_poll_fingerprint(int(payload["player_id"]), version=version, unread=unread)
+    except Exception:
+        logger.debug("attach_poll_version failed", exc_info=True)  # the next poll is a full one
+
+
 def _notification_revision_for_probe(user_id: int, *, conn) -> tuple[str, int]:
     """
     GC-PERF-RADAR-001: probe revision without toast-item assembly.
@@ -1847,7 +1871,8 @@ def try_diet_poll_early_unchanged(
     try:
         now = time.time()
         uid = int(player_id)
-        guard = player_poll_guard_snapshot(uid, conn=conn, now=now)
+        with getattr(conn, "single_reads", nullcontext)():  # PostgreSQL: one message instead of three
+            guard = player_poll_guard_snapshot(uid, conn=conn, now=now)
         if bool(guard.get("due_queue")) or bool(guard.get("due_fleet")):
             clear_diet_poll_fingerprint(uid)
             set_request_perf_meta("diet_early_exit", 0)

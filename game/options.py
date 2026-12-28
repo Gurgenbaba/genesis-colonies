@@ -18,6 +18,7 @@ from .db import (
     commit,
     db,
     ensure_column,
+    index_exists,
     rollback,
     table_columns,
     table_exists,
@@ -489,19 +490,34 @@ def write_account_audit(
             c.close()
 
 
+_ACCOUNT_SAFETY_READY_FOR: set = set()  # PostgreSQL databases this process already checked
+
+
 def ensure_account_safety_schema(conn=None) -> None:
     """Idempotent schema for account safety columns (GC-807)."""
+    from .db import get_db_backend
+
+    # The HUD of every game state comes here: on PostgreSQL the DDL runs once per process.
+    target = os.environ.get("DATABASE_URL", "") if get_db_backend() == "postgres" else ""
+    if target and target in _ACCOUNT_SAFETY_READY_FOR:
+        return
     own = conn is None
     c = conn or db()
     cur = c.cursor()
     try:
-        for col, typedef in (
+        columns = (
             ("vacation_mode_active", "INTEGER NOT NULL DEFAULT 0"),
             ("vacation_locked_until", "INTEGER"),
             ("account_deletion_requested_at", "INTEGER"),
             ("account_deletion_due_at", "INTEGER"),
             ("account_deleted_at", "INTEGER"),
+        )
+        if target and all(column_exists(c, "players", col) for col, _typedef in columns) and index_exists(
+            c, "idx_players_account_deletion_due"
         ):
+            _ACCOUNT_SAFETY_READY_FOR.add(target)
+            return
+        for col, typedef in columns:
             ensure_column(c, "players", col, typedef)
         cur.execute(
             """

@@ -828,17 +828,11 @@ def _op_row_for_serialize(
     period_key: str,
     op_key: str,
     *,
-    conn,
+    rows: Mapping[Tuple[str, str], Mapping[str, Any]],
 ) -> Dict[str, Any]:
     """Read-only current-period row; missing Ops are virtual until a real mutation."""
     meta = OPS_CATALOG[str(op_key)]
-    row = _get_op_row(
-        int(player_id),
-        int(season_id),
-        str(period_key),
-        str(op_key),
-        conn=conn,
-    )
+    row = rows.get((str(period_key), str(op_key)))
     if row is None:
         return {
             "player_id": int(player_id),
@@ -857,7 +851,7 @@ def _op_row_for_serialize(
         row = dict(row)
         row["target"] = int(meta["target"])
         row["xp_reward"] = int(meta["xp_reward"])
-    return row
+    return dict(row)
 
 
 def serialize_ops(
@@ -874,18 +868,31 @@ def serialize_ops(
     sid = int(season_id)
     daily_key = daily_period_key(ts)
     weekly_key = weekly_period_key(ts)
-    drip_today = _drip_granted_today(pid, sid, daily_key, conn=conn)
+    rows = {
+        (str(row["period_key"]), str(row["op_key"])): dict(row)
+        for row in conn.execute(
+            """
+            SELECT player_id, season_id, period_key, op_key, progress, target,
+                   xp_reward, claimed_at, updated_at
+            FROM battle_pass_ops_progress
+            WHERE player_id = ? AND season_id = ? AND period_key IN (?, ?);
+            """,
+            (pid, sid, str(daily_key), str(weekly_key)),
+        ).fetchall()
+    }
+    drip = rows.get((str(daily_key), PASSIVE_DRIP_OP_KEY))
+    drip_today = int(drip["progress"]) if drip else 0
 
     daily: List[Dict[str, Any]] = []
     for op_key in DAILY_OP_KEYS:
         meta = OPS_CATALOG[op_key]
-        row = _op_row_for_serialize(pid, sid, daily_key, op_key, conn=conn)
+        row = _op_row_for_serialize(pid, sid, daily_key, op_key, rows=rows)
         daily.append(_serialize_op_row(row, meta))
 
     weekly: List[Dict[str, Any]] = []
     for op_key in WEEKLY_OP_KEYS:
         meta = OPS_CATALOG[op_key]
-        row = _op_row_for_serialize(pid, sid, weekly_key, op_key, conn=conn)
+        row = _op_row_for_serialize(pid, sid, weekly_key, op_key, rows=rows)
         weekly.append(_serialize_op_row(row, meta))
 
     return {

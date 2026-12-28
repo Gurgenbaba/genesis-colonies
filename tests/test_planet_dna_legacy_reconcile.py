@@ -32,7 +32,7 @@ def old_world(monkeypatch):
         """
     )
     monkeypatch.setattr(bootstrap, "evolution_schema_ready", lambda conn: True)
-    monkeypatch.setattr(bootstrap, "reload_definitions", lambda conn: None)
+    monkeypatch.setattr(bootstrap, "ensure_definitions", lambda conn: None)
     monkeypatch.setattr(bootstrap, "expected_planet_class", lambda planet: "terrestrial")
     monkeypatch.setattr(bootstrap, "get_planet_dna", lambda planet_id, conn: {"hidden_traits": ["a", "b"]})
     monkeypatch.setattr(bootstrap, "ensure_planet_culture", lambda *args, **kwargs: None)
