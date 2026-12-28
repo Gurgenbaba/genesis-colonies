@@ -21,11 +21,14 @@ from game.models import (
     save_planet_buildings,
 )
 from game.research import (
-    RESEARCH_QUEUE_LIMIT_AT_LAB4,
     get_research_status,
     queue_research,
     recalculate_research_queue_finish_times,
 )
+
+# GC-RESEARCH-NET-ASC-001: slots are lab level // 10 (min 2, max 5).
+LAB_LEVEL = 30
+LAB_SLOTS = 3
 
 
 @pytest.fixture()
@@ -48,13 +51,13 @@ def research_player(tmp_path, monkeypatch):
     pid = int(user["id"])
     planet = get_homeworld(player_id=pid)
     planet_id = int(planet["id"])
-    # Lab ≥4 → 3 research slots
+    # Lab 30 → 3 research slots
     save_planet_buildings(
         planet_id,
         {
             "metal_mine": 1,
             "crystal_mine": 1,
-            "research_lab": 4,
+            "research_lab": LAB_LEVEL,
         },
     )
     # Afford several research enqueues
@@ -90,7 +93,7 @@ def test_research_status_finishes_past_due_job(research_player):
 
     assert payload["queue"] == []
     assert payload["summary"]["count"] == 0
-    assert payload["summary"]["limit"] == RESEARCH_QUEUE_LIMIT_AT_LAB4
+    assert payload["summary"]["limit"] == LAB_SLOTS
     levels = get_research_levels(pid)
     assert int(levels.get("energy_tech") or 0) >= 1
 
@@ -118,11 +121,11 @@ def test_research_status_finishes_display_zero_truncation_job(research_player):
     assert get_research_queue_rows(pid) == []
     assert int(get_research_levels(pid).get("energy_tech") or 0) >= 1
     free = max(0, int(payload["summary"]["limit"]) - int(payload["summary"]["count"]))
-    assert free == RESEARCH_QUEUE_LIMIT_AT_LAB4
+    assert free == LAB_SLOTS
 
 
 def test_enqueue_three_after_truncation_zombies_cleared(research_player):
-    """Three display-zero leftovers must not block all three lab4 slots."""
+    """Three display-zero leftovers must not block all three lab slots."""
     pid, _planet_id, player = research_player
     now = time.time()
     add_research_job(pid, "energy_tech", now - 40, now + 0.6)
