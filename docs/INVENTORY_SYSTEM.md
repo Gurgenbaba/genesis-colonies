@@ -14,6 +14,7 @@ Account-weites Meta-Inventar: Container, Items, Craft, Timekeeper-Einzahlung. Lo
 ```yaml
 ---
 codex_id: inventory
+title: "Inventar"
 band: III
 difficulty: beginner
 estimated_read: 4 min
@@ -40,23 +41,23 @@ teaser_key: codex_unlock_inventory_teaser
 
 ## Quick Help
 
-Das **Inventar** unter `/inventory` ist dein Meta-Tresor: Container öffnen, Items nutzen, Timekeeper aufladen und Craft/Exchange anstoßen.
+Öffne hier Container, benutze Booster und spare **Timekeeper**-Zeit an.
 
 ## Summary
 
-Hier landen Lootboxen, Booster, Fragmente und Utility aus Login, Battle Pass, Shop, Story, Expeditionen und Events. Container rollen **nur Meta** (Items/Booster — keine Ferronit-/Schiff-Drops). **Timekeeper** ist das imperiumsweite Zeitkonto: Guthaben aus Items/Rewards, manuell per Blitz auf laufende Queues anwenden. Tabs decken Container, Items und die Relikt-Arena (Case Battles) ab.
+Im **Inventar** liegt alles, was du gewinnst: Container, Booster, Fragmente und andere Gegenstände.
 
 ## Why
 
-Meta-Progression braucht einen Ort ohne Economy-Druckmaschine. Das Inventar bündelt Verbrauch und Craft, damit Gebäude, Forschung und Kampf serverseitig autoritativ bleiben.
+Im richtigen Moment bringen sie dein Imperium schneller voran.
 
 ## How it works
 
-- **`/inventory`:** State laden, Container öffnen, Items nutzen/craften.
-- Loot-Pools sind meta-only; Sammlerstücke können später im Collector Exchange landen.
-- **Timekeeper:** Legacy-Zeititems einzahlen, dann ⚡ auf Bau-/Forschungs-/Werft-/Defense-/PE-Queues — eine Anwendung pro Job-Kopf, Server clamp’t.
-- Booster aktivieren serverseitig und erscheinen im State.
-- Nav-Badge weist auf Case-Battles oder wichtige Inventory-Attention hin.
+- Öffne das **Inventar** und schau dir neue Gegenstände an.
+- Öffne Container und benutze Booster.
+- Wandle Zeit-Gegenstände in **Timekeeper**-Zeit um. Sie gilt für dein ganzes Imperium.
+- Verkürze damit einen laufenden Bau, eine Forschung oder einen Schiffsauftrag.
+- Tausche Fragmente auf dem **Sammler Markt**.
 
 ## Related Systems
 
@@ -68,23 +69,23 @@ Meta-Progression braucht einen Ort ohne Economy-Druckmaschine. Das Inventar bün
 
 ## Commander Tips
 
-- Timekeeper für lange Offline-Jobs sparen; kurze Filler ohne TK durchlaufen lassen.
-- Container öffnen, wenn du Boosters sofort brauchst — sonst Inventar voller „später“.
-- Fragmente nicht wegwerfen-Mentalität: Lifetime-Stats und Exchange lohnen Sammeln.
+- Spar dir Timekeeper-Zeit für sehr lange Aufträge auf.
+- Starte einen Booster erst, wenn du ihn wirklich nutzen kannst.
+- Heb Fragmente auf, die Spezialisten nehmen sie an.
 
 ## FAQ
 
-**Warum droppt keine Ferronit aus Boxen?**
-Absicht (Meta-only). Rohstoffe kommen aus Minen, Handel, Kampf-Debris und Missionen.
+**Warum ist in Containern kein Ferronit?**
+Container geben Gegenstände und Booster. Rohstoffe bekommst du aus Minen, Flügen und Handel.
 
-**Ist Timekeeper automatisch?**
-Nein für menschliche Sessions — du wendest ⚡ bewusst an. (Autoplay/KI ist Ops-Ausnahme.)
+**Wird Timekeeper-Zeit automatisch verbraucht?**
+Nein, du entscheidest, wann und wofür.
 
 **Wo ist die Relikt-Arena?**
-Inventar-Tab — Case Battles um versiegelte Container.
+Hier im **Inventar**, in einem eigenen Bereich.
 
 ## Discord Summary
 
-**Inventar — Container, Items, Timekeeper**
+**Inventar**
 
-`/inventory`: Meta-Loot öffnen/nutzen, TK einzahlen und auf Queues anwenden. Keine Resource/Ship-Boxen. Case Battles als Tab.
+Im **Inventar** liegt alles, was du gewinnst: Container, Booster, Fragmente und andere Gegenstände.

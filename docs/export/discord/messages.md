@@ -1,3 +1,3 @@
-**Nachrichten — Posteingang für Berichte**
+**Nachrichten**
 
-`/messages`: Kampf, Expo, Logistik, System. Immer freigeschaltet. Chat bleibt getrennt.
+In den **Nachrichten** findest du alle Berichte: Kämpfe, Spionage, Expeditionen, Transporte und Post von anderen Spielern.

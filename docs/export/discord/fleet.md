@@ -1,3 +1,3 @@
-**Flotte — Missionen und Imperium-Operationen**
+**Flotte**
 
-Schiffe pro Welt, Bewegungen imperiumsweit. Orbitalwerft nötig. Missionen: Transport, Kolonisierung, Expedition, Angriff, Logistik. Ziele: Welten und Koordinaten. Navigation-Tech = mehr Slots.
+Mit deiner **Flotte** transportierst, erkundest, siedelst und kämpfst du. Schiffe gehören immer zu einem Planeten und starten von dort.

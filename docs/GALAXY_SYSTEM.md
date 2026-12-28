@@ -193,6 +193,7 @@ python -m pytest tests/test_galaxy.py tests/test_planet_visuals.py -v
 ```yaml
 ---
 codex_id: galaxy
+title: "Galaxie"
 band: II
 difficulty: beginner
 estimated_read: 4 min
@@ -215,23 +216,22 @@ unlock:
 
 ## Quick Help
 
-Die **Galaxie** zeigt dein Reich im Raum: **Weltkarte** (Command Map) mit Imperium, Orten und Expansion — plus klassische **Systemansicht** für Slots und Flotten-Prefill.
+Finde in der **Galaxie** Nachbarn, freie Planeten und Ziele.
 
 ## Summary
 
-Koordinaten `[G:S:P]` bleiben intern; Spieler sehen benannte **Orte**, **Regionen** und **Einfluss**. Route `/galaxy` bietet zwei Tabs: **Weltkarte** (`view=command_map`) als strategische Hauptansicht und **klassische Systemansicht** (`view=system`) mit 15 belegbaren Slots plus Expeditions-Slot.
+Die **Galaxie** zeigt dir, wo Planeten, Spieler und Ziele liegen. Es gibt eine Weltkarte und eine Ansicht einzelner Sternensysteme.
 
 ## Why
 
-Galaxie ist nicht nur Koordinatenbrowser — sie verbindet **Entdeckung, Expansion und Flotten**. Die Weltkarte macht Imperiumswachstum sichtbar; die Systemansicht bleibt Legacy-Fallback und Fleet-Brücke.
+Hier findest du Nachbarn, freie Plätze und Beute.
 
 ## How it works
 
-- **Weltkarte:** Genesis Ark als Hub, Kolonien mit Rollen, Expansion Sites, Strategic Worlds, Chokepoints, Einflussgebiet — Aktionen abhängig von Entwicklungsstufe und Gates.
-- **Systemansicht:** 15 Planetenpositionen pro System; leere Slots → Kolonisierung per Flotte; Position 16 = Expeditions-Slot (synthetisch).
-- Navigation merkt den letzten Tab; Koordinaten folgen oft dem **aktiven Planeten**.
-- Flotten-Prefill von Galaxie: Mission-Links mit Zielkoordinaten oder `world_key`.
-- **`/empire`** ist **keine** Command Map — Wirtschafts-/Produktionsmatrix (nicht mit Weltkarte verwechseln).
+- Öffne **Galaxie**. Die **Weltkarte** zeigt dein Imperium und besondere Orte.
+- Wechsle zu **System**, um die 15 Planetenplätze eines Sternensystems zu sehen.
+- Klick ein Ziel an, um zu spionieren, anzugreifen oder etwas zu schicken.
+- Freie Plätze kannst du besiedeln. Platz 16 ist für Expeditionen.
 
 ## Related Systems
 
@@ -243,20 +243,20 @@ Galaxie ist nicht nur Koordinatenbrowser — sie verbindet **Entdeckung, Expansi
 
 ## Commander Tips
 
-- Expansion planen auf der **Weltkarte**, nicht nur in der Slot-Liste.
-- Aktiver Planet markiert den Slot in der Systemansicht.
-- Expeditions-Slot ist kein normaler Kolonie-Planet.
+- Schau dich regelmäßig in deiner Nachbarschaft um.
+- Achte darauf, wo Trümmerfelder und Asteroiden auftauchen.
+- Kurze Wege sparen Zeit und Treibstoff.
 
 ## FAQ
 
-**Weltkarte vs. Systemansicht?**
-Weltkarte = Imperium und Orte. Systemansicht = klassische Slot-Karte — beide unter `/galaxy`.
+**Was ist der Unterschied zwischen Weltkarte und System?**
+Die Weltkarte zeigt dein Imperium und besondere Welten. System zeigt jeden Platz eines Sternensystems.
 
-**Wo ist die Command Map?**
-Default-Tab **Weltkarte** auf `/galaxy` — nicht auf `/empire`.
+**Wohin schicke ich Expeditionen?**
+Zu Platz 16 eines Systems oder zu einer besonderen Welt auf der Weltkarte.
 
 ## Discord Summary
 
-**Galaxie — Weltkarte und Systemansicht**
+**Galaxie**
 
-`/galaxy`: Weltkarte (Command Map, Imperium, Expansion) + klassische Systemansicht (Slots, Expedition). Koordinaten intern. `/empire` = Wirtschaft, nicht Karte.
+Die **Galaxie** zeigt dir, wo Planeten, Spieler und Ziele liegen. Es gibt eine Weltkarte und eine Ansicht einzelner Sternensysteme.

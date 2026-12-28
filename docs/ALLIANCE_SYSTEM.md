@@ -196,6 +196,7 @@ Abdeckung: Schema, CRUD, Spenden/Pool, Projekte, Boni/EffectResolver, Expedition
 ```yaml
 ---
 codex_id: alliance
+title: "Allianz"
 band: III
 difficulty: intermediate
 estimated_read: 5 min
@@ -222,24 +223,23 @@ teaser_key: codex_unlock_alliance_teaser
 
 ## Quick Help
 
-Die **Allianz** unter `/alliance` ist dein soziales und kooperatives Hub: gründen, beitreten, spenden, Projekte starten und Diplomatie führen.
+In einer **Allianz** spendet ihr, baut gemeinsam Projekte und bekommt Boni für alle.
 
 ## Summary
 
-Allianzen haben Tag, Logo, Ränge (Leader / Officer / Member), Mitgliederlimit und Rekrutierungsmodi (offen, nur Bewerbung, geschlossen). Der **Spendenpool** nimmt Ferronit, Crytite und Brennzellen vom **aktiven Planeten** entgegen. Officer starten **Allianz-Projekte** (Gebäude/Technologien) aus dem Pool — eigene Projekt-Zeitlinie, keine Planeten-Bauqueue. Boni laufen über den EffectResolver; Diplomatie steuert NAP, Bündnis und Krieg inkl. Flotten-Hooks.
+Eine **Allianz** ist eine Gruppe von Spielern, die gemeinsam wächst. Ihr teilt euch eine Kasse, baut Projekte und klärt Frieden oder Krieg mit anderen Allianzen.
 
 ## Why
 
-Allein kommst du weit — zusammen skaliert LiveOps (World Boss), Expo-Koordination und Verteidigung. Die Allianz ist kein zweites Imperium, sondern geteilter Fortschritt und Regeln zwischen Commandern.
+Projekte geben allen Mitgliedern Boni, und Verbündete können sich gegenseitig schützen.
 
 ## How it works
 
-- **Hub `/alliance`:** eigenes Cockpit oder Onboarding + Directory; öffentliche Besucherseite `/alliance/<id>`.
-- **Beitritt:** Tag-Join oder Bewerbung je nach Rekrutierungsmodus; Leader/Officer entscheiden.
-- **Spenden:** Ressourcen vom Context-Planeten in den Pool — Cap und Headroom setzt der Server; UI zeigt Projektbedarf nur als Hinweis.
-- **Projekte:** ein aktives Projekt; Fortschritt und Finish serverseitig; Level schalten Gebäude/Techs frei.
-- **Rollen:** Leader überträgt, kickt, löst auf; Officer managen Profil, Logo, Bewerbungen, Diplomatie.
-- **Diplomatie:** NAP blockiert Angriffe; Bündnis erlaubt Ally-Transport/Hold; Krieg öffnet Angriff mit Flag.
+- Öffne **Allianz** und gründe eine eigene, tritt einer offenen bei oder schick eine Bewerbung.
+- Spende Ferronit, Crytite oder Brennzellen. Sie kommen von dem Planeten, den du gerade ausgewählt hast.
+- Anführer und Offiziere starten mit der Kasse Projekte. Es läuft immer nur eines.
+- Offiziere kümmern sich um Bewerbungen und, sobald das **Diplomatiezentrum** steht, um andere Allianzen.
+- Ein Nichtangriffspakt verhindert Angriffe zwischen beiden Allianzen. Verbündete können mit **Halten** Flotten bei dir postieren.
 
 ## Related Systems
 
@@ -251,23 +251,23 @@ Allein kommst du weit — zusammen skaliert LiveOps (World Boss), Expo-Koordinat
 
 ## Commander Tips
 
-- Spenden vom Planeten mit Überschuss — Context-Planet prüfen.
-- Officer: Pool für das nächste Projekt füllen, bevor ihr startet.
-- NAP mit Nachbarn früh klären, bevor Flottenmissverständnisse entstehen.
+- Spende von dem Planeten, der mehr hat, als er braucht.
+- Offiziere: Füllt erst die Kasse, bevor ihr das nächste Projekt wählt.
+- Schließt früh einen Nichtangriffspakt mit euren Nachbarn.
 
 ## FAQ
 
-**Zählt Allianz-XP wie Ranking-Punkte?**
-Nein. Allianz-XP/Level steuern Projekte; das Ranking-Tab „Allianz“ summiert Member-Scores getrennt.
+**Zählen Allianzpunkte im Ranking?**
+Nein. Die Allianz hat eigene Erfahrung und eine eigene Stufe. Das Allianz-Ranking zählt die Punkte der Mitglieder zusammen.
 
-**Kann der Leader die Allianz verlassen?**
-Nur nach Transfer oder als letztes Mitglied (dann Auflösung).
+**Kann der Anführer austreten?**
+Erst wenn er die Führung abgegeben hat. Ist er das letzte Mitglied, wird die Allianz aufgelöst.
 
-**Greifen Allianz-Boni auf jedem Planeten?**
-Ja — EffectResolver account-/allianzweit; Spenden bleiben planetengebunden.
+**Gelten die Boni auf allen Planeten?**
+Ja, auf allen deinen Planeten.
 
 ## Discord Summary
 
-**Allianz — Hub, Pool, Projekte, Diplomatie**
+**Allianz**
 
-`/alliance`: Ränge, Spenden vom aktiven Planeten, ein Projekt, EffectResolver-Boni, NAP/Bündnis/Krieg mit Fleet-Hooks.
+Eine **Allianz** ist eine Gruppe von Spielern, die gemeinsam wächst. Ihr teilt euch eine Kasse, baut Projekte und klärt Frieden oder Krieg mit anderen Allianzen.

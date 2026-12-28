@@ -1,3 +1,3 @@
-**Sammler-Markt — Fragmente mit Sinn**
+**Sammler-Markt**
 
-Trader Hub Spezialisten: Fragmente → Booster/Utility/kuratierte Offers. Lifetime-Stats nie sinken. Prestige durch Sammeln.
+Auf dem **Sammler Markt** tauschst du Fragmente und Sammelstücke gegen Booster, Werkzeuge und andere Belohnungen.

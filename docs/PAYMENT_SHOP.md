@@ -306,6 +306,7 @@ Themes/Auras freischalten: Basis-Themes immer frei; Season-Themes/Auras via Batt
 ```yaml
 ---
 codex_id: shop_identity
+title: "Shop"
 band: III
 difficulty: beginner
 estimated_read: 4 min
@@ -332,23 +333,22 @@ teaser_key: codex_unlock_shop_identity_teaser
 
 ## Quick Help
 
-Der **Shop** unter `/shop` verkauft Convenience und **Identity**: Season Pass, Timekeeper-Packs, Booster/Container — plus Name-Styles. Theme und Aura formen deine UI-Shell.
+Hol dir Timekeeper-Zeit, Booster und Namensstile, mit Geld oder mit **Ark-Token**.
 
 ## Summary
 
-Payment (PayPal, optional Stripe) erfüllt nur erlaubte SKUs: Premium-Entitlement, Timekeeper, Meta-Container, Booster-Bundles, Titan-Slot, Cosmetics. **Kein** Rohstoff-, Schiff- oder Defense-Shop. Die **Identity Shell** trennt Signale: ausgerüstetes PlayerCard-**Theme** färbt Chrome/UI; **Aura** legt Prestige-Glow; **Name-Style** stylt nur den sichtbaren Namen in Galaxie, Chat, Ranking usw. Free Shop (Ark-Token) ist ein eigener Tab — Story-Owner, nicht EUR-Katalog.
+Im **Shop** findest du den Season Pass, **Timekeeper**-Zeit, Booster, Container und Stile für deinen Namen.
 
 ## Why
 
-Paid beschleunigt Geduld und Ausdruck, nicht den Combat-Sieg. Identity macht Commander in Multiplayer-Surfaces wiedererkennbar, ohne zweite Cosmetics-Engine.
+Du sparst Zeit oder gibst deinem Profil einen eigenen Look.
 
 ## How it works
 
-- Katalog auf `/shop` → Checkout → Provider → Webhook/Return fulfillment (idempotent).
-- Season Pass schreibt dasselbe Premium-Flag wie LiveOps.
-- Cosmetics freischalten und in der PlayerCard ausrüsten.
-- Theme/Aura wirken auf deinen Shell; Name-Style auf Namenslinks überall.
-- Rechtliche Hinweise und Doppel-Ack vor dem Kauf; virtuelle Güter nach Fulfillment.
+- Öffne den **Shop** und schau dir die Angebote an.
+- Unter **Premium** bezahlst du mit echtem Geld.
+- Unter **Free Shop** bezahlst du mit **Ark-Token**, die du beim Spielen verdienst.
+- Nach dem Kauf wird dir die Ware gutgeschrieben.
 
 ## Related Systems
 
@@ -359,23 +359,23 @@ Paid beschleunigt Geduld und Ausdruck, nicht den Combat-Sieg. Identity macht Com
 
 ## Commander Tips
 
-- Free-Baseline (Login, Directives, BP Free) zuerst ausschöpfen — Paid ist Impuls, kein Pflichtkauf.
-- Name-Style ist sozial sichtbar; Theme/Aura vor allem dein Chrome.
-- Ark-Token-Tab ≠ EUR-Tab — Währungen nicht mischen.
+- Hol dir zuerst deine kostenlosen Belohnungen.
+- Ark-Token und echtes Geld sind getrennt. Achte darauf, in welchem Bereich du bist.
+- Andere sehen deinen Namensstil zum Beispiel im Ranking und im Chat.
 
 ## FAQ
 
-**Kann ich Ferronit kaufen?**
-Nein. Shop und Loot bleiben meta-only für Paid/Convenience.
+**Kann ich Rohstoffe oder Schiffe kaufen?**
+Nein, beides gibt es nicht zu kaufen.
 
-**Warum ändert mein Name-Style nicht die UI-Farbe?**
-Absicht: Name-Style ≠ Theme. Farbe kommt vom ausgerüsteten Theme.
+**Was macht ein Namensstil?**
+Er ändert, wie andere deinen Namen sehen. Stärker macht er dich nicht.
 
 **Was ist der Free Shop?**
-Ark-Token-Einlösung (Story/Titans) auf dem Shop-Tab — ohne Echtgeld.
+Dort löst du **Ark-Token** aus der Story und aus Titanen-Einsätzen ein. Das kostet kein echtes Geld.
 
 ## Discord Summary
 
-**Shop & Identity**
+**Shop**
 
-`/shop`: Season Pass, TK, Meta-Packs, Cosmetics. Theme/Aura = Shell; Name-Style = Name only. Kein Resource/Ship-Shop. Free Shop = Ark-Token.
+Im **Shop** findest du den Season Pass, **Timekeeper**-Zeit, Booster, Container und Stile für deinen Namen.

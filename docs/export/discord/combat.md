@@ -1,3 +1,3 @@
-**Kampf — Angriff-Flotte vs. Planet**
+**Kampf**
 
-Rundenbasierter Resolver, max. 6 Runden. Verluste, Trümmer, Plunder für Sieger. Berichte an beide Seiten. Research-Modifikatoren. Trümmer in Galaxie sichtbar.
+Ein **Kampf** beginnt, wenn eine Flotte mit der Mission **Angriff** ankommt. Sie trifft auf die Schiffe und die Verteidigung des Planeten. Ein Kampf dauert höchstens sechs Runden.

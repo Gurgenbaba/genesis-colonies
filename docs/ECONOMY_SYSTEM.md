@@ -397,6 +397,7 @@ python -m pytest tests/test_effects.py tests/test_exchange.py tests/test_fuel_ex
 ```yaml
 ---
 codex_id: resources
+title: "Rohstoffe"
 band: I
 difficulty: beginner
 estimated_read: 3 min
@@ -419,24 +420,23 @@ unlock:
 
 ## Quick Help
 
-Ferronit, Crytite und Brennzellen treiben dein Imperium — plus **Energie**, die deine Produktion skaliert. Alles planetengebunden, mit Lager-Caps pro Welt.
+Minen fördern **Ferronit**, **Crytite** und **Brennzellen**. Dafür brauchen sie Energie und Platz im Lager.
 
 ## Summary
 
-Die Economy dreht um vier sichtbare Ressourcen: **Ferronit** (Primärerz), **Crytite** (Kristallerz), **Brennzellen** (Schiffstreibstoff) und **Energie** (kein Lager — Verhältnis Erzeugung zu Verbrauch). Produktion tickt serverseitig; volle Depots stoppen Zuwachs.
+Du brauchst drei Rohstoffe: **Ferronit**, **Crytite** und **Brennzellen**. Dazu kommt **Energie**, die deine Minen antreibt.
 
 ## Why
 
-Ressourcen sind der Druck im Alltag — aber in Genesis Colonies nicht das alleinige Ziel. Sie **befeuern** Bau, Forschung, Flotten und Expansion. Energie und Lager sind die häufigsten Engpässe, nicht „nur mehr Minen“.
+Damit bezahlst du Gebäude, Forschung, Schiffe und Flüge.
 
 ## How it works
 
-- **Ferronit / Crytite:** Minen auf der aktiven Welt; Galaxie-Slot und Klima modifizieren Produktion.
-- **Brennzellen:** Brennzellen-Produktion; Lager nur mit **Brennzellen-Depot** (nach entsprechender Infrastruktur).
-- **Energie:** Solarkraftwerk liefert; Minen verbrauchen — bei Mangel drosselt `energy_ratio` alle Produktion.
-- **Storage:** Basis-Cap ohne Depot für Ferronit/Crytite/Brennzellen; `metal_storage`, `crystal_storage`, `fuel_storage` erhöhen Limits; `storage_tech` und Terraformer multiplizieren.
-- Trader Hub und Schrottplatz können **über Cap** gutschreiben — Overflow bleibt erhalten.
-- Zahlen und ROI: **Technische Daten** bei Gebäuden — nicht hier.
+- Die **Ferronit-Mine** und der **Crytite-Extraktor** fördern die Grundrohstoffe.
+- Die **Brennzellenfabrik** stellt Treibstoff für deine Flotten her.
+- Das **Solarkollektor-Feld** liefert Energie. Fehlt sie, fördern alle Minen weniger.
+- Jeder Planet hat sein eigenes Lager. Ist es voll, steht die Produktion.
+- Lagergebäude und **Lagertechnik** schaffen mehr Platz.
 
 ## Related Systems
 
@@ -447,31 +447,31 @@ Ressourcen sind der Druck im Alltag — aber in Genesis Colonies nicht das allei
 
 ## Commander Tips
 
-- Erst Energie stabilisieren, dann Output pushen.
-- Speicher vor großen Offline-Phasen prüfen.
-- Brennzellen ohne Depot produzieren nicht angesammelt — Depot planen.
+- Baue Energie, bevor du die Minen erhöhst.
+- Schau auf dein Lager, bevor du länger offline gehst.
+- Lage und Klima eines Planeten verändern, wie viel er fördert.
 
 ## FAQ
 
-**Warum produziere ich nichts mehr?**
-Volles Lager oder Energie unter 100 % effektive Leistung.
+**Warum steht meine Produktion auf null?**
+Entweder ist das Lager voll oder es gibt keine Energie.
 
-**Deuterium?**
-Genesis nutzt **Brennzellen** — kein Deuterium.
+**Teilen sich meine Planeten ein Lager?**
+Nein. Jeder hat sein eigenes. Mit Flotten bringst du Rohstoffe von einem zum anderen.
 
 ## Discord Summary
 
-**Ressourcen — Ferronit, Crytite, Brennzellen, Energie**
+**Rohstoffe**
 
-Planetengebunden, mit Lager-Caps. Energie skaliert Minen-Output. Ferronit/Crytite für Bau und Forschung; Brennzellen für Flotten. Trader kann über Cap gutschreiben.
+Du brauchst drei Rohstoffe: **Ferronit**, **Crytite** und **Brennzellen**. Dazu kommt **Energie**, die deine Minen antreibt.
 
----
 
 ## Player Article
 
 ```yaml
 ---
 codex_id: trader
+title: "Trader Hub"
 band: III
 difficulty: intermediate
 estimated_read: 3 min
@@ -494,26 +494,23 @@ teaser_key: codex_unlock_trader_teaser
 
 ## Quick Help
 
-Der **Trader Hub** tauscht Ressourcen und verwertet Überschuss — Unified Resource Trader und Schrottplatz, pro Spieler Tageslimit, Salden der **aktiven Welt**.
+Tausche im **Trader Hub** Rohstoffe oder verkaufe alte Schiffe beim **Schrotthändler**.
 
 ## Summary
 
-Unter `/trader-hub` findest du den **Unified Resource Trader** (Ressourcen tauschen) und den **Schrottplatz** (Recycling). Beide nutzen den Kontext-Planeten für Salden; das **Tageslimit** ist account-weit.
+Im **Trader Hub** tauschst du einen Rohstoff gegen einen anderen und verkaufst Schiffe, die du nicht mehr brauchst.
 
 ## Why
 
-Nicht jede Welt produziert alles optimal — der Hub gleicht Ferronit/Crytite/Brennzellen aus, ohne neue Mechanik zu erfinden. Schrottplatz verwertet Überhang, wenn Lager oder Produktion unbalanced sind.
+Fehlt dir ein Rohstoff, kannst du ohne Warten weitermachen.
 
 ## How it works
 
-- Navigiere zum **Trader Hub** (Wirtschaft in der Sidebar) — Route `/trader-hub`.
-- Salden und Limits beziehen sich auf die **aktive Welt**; das **Tageslimit** gilt pro Commander account-weit.
-- **Unified Resource Trader:** Tausch zwischen Ferronit, Crytite und Brennzellen — Raten und Restlimit zeigt die UI live.
-- **Schrottplatz:** Recycling-Panel für definierte Überschuss-Ressourcen, wenn Lager voll oder Produktion unausgewogen.
-- Tageslimit basiert auf Empire-Produktion (Formel in der UI) — kein Client-Rechnen.
-- Weitere Wirtschafts-Surfaces (**Auktionshaus**, **Inventar**) sind separate Routen — nicht im Trader-Panel vermischt.
-- Tausch und Recycling ziehen Ressourcen vom Kontext-Planeten ab; Gutschrift ebenfalls dort (Overflow-Regeln wie bei Produktion).
-- Limits und aktuelle Raten zeigt die UI — keine Client-Berechnung.
+- Wähle den Planeten, auf dem die Rohstoffe liegen.
+- Öffne den **Trader Hub** und geh zu **Ress Tausch**.
+- Wähle, was du gibst und was du willst, und tausche.
+- Es gibt ein Tageslimit für dein ganzes Imperium. Es wächst mit deiner Produktion.
+- Beim **Schrotthändler** verkaufst du Schiffe und bekommst 50 bis 75 Prozent ihrer Kosten zurück.
 
 ## Related Systems
 
@@ -523,16 +520,16 @@ Nicht jede Welt produziert alles optimal — der Hub gleicht Ferronit/Crytite/Br
 
 ## Commander Tips
 
-- Hub nutzen, wenn ein Rohstoff staut und ein anderer fehlt — nicht nur Minen stapeln.
-- Tageslimit im Kopf behalten; große Umbauten vorher mit Lager planen.
+- Tausche, wenn ein Lager überläuft und das andere leer ist.
+- Heb dir das Tageslimit für einen großen Ausbau auf.
 
 ## FAQ
 
-**Warum kann ich nicht unbegrenzt tauschen?**
-Tageslimit pro Commander — Anti-Exploit und Wirtschafts-Rhythmus.
+**Warum kann ich nicht mehr tauschen?**
+Du hast dein Tageslimit erreicht. Am nächsten Tag geht es weiter.
 
 ## Discord Summary
 
-**Trader Hub — Tausch und Schrottplatz**
+**Trader Hub**
 
-`/trader-hub`: Unified Resource Trader + Schrottplatz. Salden der aktiven Welt, Tageslimit pro Spieler. Ausgleich zwischen Ferronit, Crytite und Brennzellen.
+Im **Trader Hub** tauschst du einen Rohstoff gegen einen anderen und verkaufst Schiffe, die du nicht mehr brauchst.

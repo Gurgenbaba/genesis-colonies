@@ -234,7 +234,7 @@ Run: `python -m pytest tests/test_effects.py tests/test_game_state_live.py tests
 ```yaml
 ---
 codex_id: threat_net
-title: Deep-Space Threat Net
+title: "Radar"
 band: III
 difficulty: intermediate
 estimated_read: 2 min
@@ -259,23 +259,23 @@ teaser_key: codex_unlock_threat_net_teaser
 
 ## Quick Help
 
-Radar = Bubble-Kontakte als HUD-Zeilen (Mission + ETA). Incoming-HUD = alles, was auf deine Welten zufliegt.
+Das **Deep-Space-Radar-Array** zeigt dir fremde Flotten in deiner Nähe.
 
 ## Summary
 
-Das **Radar-Array** speist das Threat Net: fremde Flotten in der Scan-Bubble erscheinen als **einzelne Kontaktzeilen** im Fleet-HUD (Mission, Route, ETA). Unabhängig davon siehst du immer Flotten, die **direkt auf deine Planeten** zufliegen (Angriff, Spionage, Stationierung, Transport).
+Das **Radar** zeigt dir fremde Flotten in der Nähe deiner Planeten. Je höher es ist, desto weiter siehst du.
 
 ## Why
 
-Frühwarnung entscheidet über Rückruf, Verstärkung und Kasernen-Bereitschaft. Ohne Radar bleiben nur Ziel-Inbound-Alerts — Bubble-Kontakte fehlen.
+Du erkennst Gefahr früh und kannst deine Flotte in Sicherheit bringen.
 
 ## How it works
 
-- Baue **Radar-Array**: +2 Scan-Reichweite pro Stufe (plus Commander-Boni).
-- Kontakte in Reichweite: Angriff, Spionage, Stationierung — ab Stufe 1 mit Mission, Koordinaten und ETA im Fleet-HUD.
-- Höhere Intel: Besitzer und Schiffsrollen/Zusammensetzung.
-- **Incoming-HUD**: jede fremde Outbound-Flotte mit Ziel = deine Welt, auch ohne Radar.
-- Spionage-Sonden bleiben eigene Missionen; Threat Net zeigt fremde Aufklärer in der Bubble.
+- Baue das **Deep-Space-Radar-Array**.
+- Jede Stufe bringt 2 Sternensysteme mehr Reichweite.
+- Du siehst Angriffe, Spionage und Stationierungen in Reichweite, mit Ziel und Ankunftszeit.
+- Je näher die Flotte und je höher dein Radar, desto mehr erfährst du: erst den Besitzer, später die Schiffe.
+- Ab Stufe 5 siehst du auch in die Nachbargalaxien.
 
 ## Related Systems
 
@@ -285,13 +285,13 @@ Frühwarnung entscheidet über Rückruf, Verstärkung und Kasernen-Bereitschaft.
 
 ## Commander Tips
 
-- Radar auf Grenzkolonien zuerst — Threat Net ist bubble-basiert.
-- Incoming-Alarm und Threat Net ergänzen sich — beide im Fleet-Drawer prüfen.
+- Baue Radar zuerst dort, wo du viele Nachbarn hast.
+- Kommt ein Angriff, schick Schiffe und Rohstoffe weg oder verstärke deine Verteidigung.
 
 ## FAQ
 
-**Sehe ich Spionage ohne Radar?**
-Ja, wenn die Spionage **dein** Planet als Ziel hat. Radar zeigt zusätzlich Kontakte in der Umgebung.
+**Werde ich ohne Radar gewarnt?**
+Ja. Flotten, die direkt zu deinen Planeten fliegen, siehst du immer.
 
-**Was bedeutet die Intel-Stufe?**
-Höhere effektive Reichweite liefert mehr Details (Besitzer, ungefähre Schiffsrollen, volle Flotte). Mission, Route und ETA sind schon ab Stufe 1 sichtbar.
+**Was bringt ein höheres Radar?**
+Du siehst weiter und erfährst mehr über die Flotten.

@@ -97,6 +97,7 @@ Shipyard/Defense lesen `shipyard_time_speed` / `defense_time_speed` über den vo
 ```yaml
 ---
 codex_id: commander_classes
+title: "Commander-Klassen"
 band: II
 difficulty: intermediate
 estimated_read: 4 min
@@ -123,23 +124,23 @@ teaser_key: codex_unlock_commander_classes_teaser
 
 ## Quick Help
 
-Unter `/skilltree` wählst du eine **Commander-Klasse** und schaltest einen linearen Skill-Trunk frei — account-weit, über den EffectResolver, ohne Parallel-Research.
+Wähle im **Skillbaum** eine Klasse und stärke sie mit Skillpunkten.
 
 ## Summary
 
-Fünf Klassen prägen deinen Playstyle: **Vanguard** (Kampf), **Forge Lord** (Wirtschaft), **Archivist** (Forschung), **Void Admiral** (Flotte), **Envoy** (Intel/Support). Skill Points kommen aus Score-Meilensteinen. Der Baum ist strikt linear; Capstones kosten hohe Ferronit-/Crytite-/Brennzellen-Beträge vom Kontext-Planeten. Klassenwechsel ist möglich — gegen Timekeeper, mit Skill-Reset und erneutem Pick. Kein In-Class-Respec.
+Deine **Commander-Klasse** legt deinen Schwerpunkt fest. Sie gibt dir Boni auf allen Planeten, die du mit Skillpunkten ausbaust.
 
 ## Why
 
-Die Klasse ist deine langfristige Commander-Identität: weiche Boni auf dem bestehenden Effekt-Stack, nicht ein zweites Tech-System und keine PE-Spezialisierung. Story kann den Living Commander als Sprecher nutzen.
+Du wirst genau da stärker, wo du am liebsten spielst.
 
 ## How it works
 
-- Öffne **Skilltree** — zuerst cinematic Class-Pick, danach Trunk-Karte mit Inspector.
-- **SP claimen** aus fälligen Score-Meilensteinen, dann Ränge der Reihe nach freischalten.
-- **Capstones** am Ende des Trunks: teure Ressourcen vom aktiven Planeten.
-- **Swap:** Timekeeper abbuchen → Skills weg → SP zurück → Klasse neu wählen; Kosten steigen mit jedem Wechsel.
-- Boni wirken über denselben EffectResolver wie Allianz und Booster.
+- Öffne den **Skillbaum** und wähle eine von fünf Klassen.
+- **Vanguard** steht für Kampf, **Forge Lord** für Industrie, **Archivist** für Forschung, **Void Admiral** für Flotten, **Envoy** für Aufklärung und Unterstützung.
+- Skillpunkte gibt es, wenn deine Punkte bestimmte Marken erreichen. Hol sie im Skillbaum ab.
+- Schalte die Skills der Reihe nach frei. Die großen Abschluss-Skills kosten zusätzlich viele Rohstoffe.
+- Ein Klassenwechsel kostet **Timekeeper**-Zeit: beim ersten Mal 24 Stunden, danach jedes Mal mehr.
 
 ## Related Systems
 
@@ -151,23 +152,23 @@ Die Klasse ist deine langfristige Commander-Identität: weiche Boni auf dem best
 
 ## Commander Tips
 
-- Klasse an deinen Hauptloop wählen — Eco vs. Fleet vs. PvP — nicht „alles ein bisschen“.
-- SP erst claimen, dann Trunk pushen; Capstones nur mit vollen Depots am Kontext-Planeten.
-- Swap sparsam: Timekeeper ist knapp und der Baum startet neu.
+- Entscheide nach dem, was du am häufigsten machst.
+- Hol erst deine Skillpunkte ab und plane dann.
+- Überleg dir einen Klassenwechsel gut, er wird jedes Mal teurer.
 
 ## FAQ
 
-**Ersetzt die Klasse Account-Forschung?**
-Nein. Klasse stapelt weiche Mods; Research, Gebäude und Planet Evolution bleiben Pflicht.
+**Ersetzt die Klasse die Forschung?**
+Nein, sie kommt dazu.
 
-**Kann ich einzelne Skills zurücksetzen?**
-Nein — nur voller Klassenwechsel gegen Timekeeper.
+**Kann ich einen einzelnen Skill zurücknehmen?**
+Nein. Nur ein Klassenwechsel setzt alles zurück, und du bekommst deine Skillpunkte wieder.
 
-**Ist die Klasse an einen Planeten gebunden?**
-Nein — account-weit, unabhängig vom aktiven Planeten (Kosten für Capstones kommen vom Kontext-Planeten).
+**Gilt die Klasse auf allen Planeten?**
+Ja. Nur die Rohstoffe für Abschluss-Skills kommen vom ausgewählten Planeten.
 
 ## Discord Summary
 
-**Commander-Klassen — Skilltree**
+**Commander-Klassen**
 
-`/skilltree`: eine Klasse, linearer Trunk, SP aus Score, Capstones teuer, Swap nur mit Timekeeper. EffectResolver-Boni — kein zweites Research.
+Deine **Commander-Klasse** legt deinen Schwerpunkt fest. Sie gibt dir Boni auf allen Planeten, die du mit Skillpunkten ausbaust.

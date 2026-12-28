@@ -511,6 +511,7 @@ Dieser Satz ist der Prüfstein für jede künftige Entscheidung zu Expansion, Ko
 ```yaml
 ---
 codex_id: expansion
+title: "Expansion"
 band: II
 difficulty: beginner
 estimated_read: 5 min
@@ -539,46 +540,24 @@ teaser_key: codex_unlock_expansion_teaser
 
 ## Quick Help
 
-Expansion ist kein Planet-Slot-Freischalten. **Welten entstehen** — von der Expansion Site über Seed Ark und Frontier Outpost bis zur vollwertigen Kolonie.
+Schick das Kolonieschiff **Genesis Ark** mit **Kolonisieren** los und baue eine neue Welt auf.
 
 ## Summary
 
-Das **Expansion Protocol** beschreibt, wie unbekannter Raum Teil deines Imperiums wird: **Expansion Sites** auf der Command Map, Claims, Seed-Ark-Transport, **Frontier Outpost**, Meilenstein-Etablierung, dann **Kolonie** und optional **Strategic World**. Eine **Kolonie** im Spielersinn existiert erst nach abgeschlossener Etablierung — davor ist es ein Outpost, keine „halbe Kolonie“.
+**Expansion** heißt: Du besiedelst neue Planeten. Eine neue Welt startet als kleiner Außenposten und wird zur vollen Kolonie.
 
 ## Why
 
-Genesis Colonies vermeidet Tabellenverwaltung („9/9 Planeten“). Expansion ist narrativ und mechanisch ein **Prozess**: du verwandelst Orte mit Versprechen und Risiko in Charakter-Welten mit eigener DNA — nicht sofort volle Kopien der Genesis Ark.
+Jede Kolonie bringt mehr Rohstoffe und mehr Platz für Flotten und Forschung.
 
 ## How it works
 
-**Lifecycle (Spieler-sichtbar):**
-
-1. **Expansion Site** — auf Command Map sichtbar, noch nicht beansprucht.
-2. **Claimed Site** — für dich reserviert, Vorbereitung läuft.
-3. **Seed Ark en route** — Flotte transportiert Seed Ark.
-4. **Frontier Outpost** — erste Produktion, stark eingeschränkt; **noch keine Kolonie**.
-5. **Kolonie** — alle Etablierungs-Meilensteine erfüllt; volle Spielbarkeit, DNA enthüllt.
-6. **Strategic World** — Planet Evolution abgeschlossen, Spezialisierung gewählt.
-
-**Etablierung (Outpost → Kolonie)** — alle vier Meilensteine, kein fester Warte-Timer allein:
-
-- Habitat errichtet
-- Energie stabil
-- Kommunikationszentrum
-- Erste Bevölkerung
-
-**Gates (erste Expansion):** Genesis Ark **Entwicklungsstufe 5** und Account-Tech **Interstellar Expansion** Stufe 1 — gelesen von der Ark, nicht vom Outpost.
-
-**Genesis Ark** bleibt unersetzlich: Account-Forschung, Expansion Protocol Launch, Directives — nicht auf Kolonien verlagert.
-
-**Praktischer Ablauf (erste Expansion):**
-
-1. Ark auf **Entwicklungsstufe 5** + **Interstellar Expansion** Stufe 1.
-2. **Command Map** (`/galaxy`, Weltkarte) — Expansion Site (z. B. Frontier IX) sichtbar.
-3. Site **claimen**, **Seed Ark** auf der Ark/Werft bereitstellen.
-4. **Fleet** → Kolonisieren-Mission mit Seed Ark zur Site senden.
-5. **Frontier Outpost** entsteht — Etablierungs-Checkliste auf Outpost und Command Map abarbeiten.
-6. Nach allen Meilensteinen: volle **Kolonie** mit DNA und voller Spieltiefe.
+- Bring deine Heimatwelt auf Entwicklungsstufe 5 und erforsche **Interstellare Expansion**.
+- Baue in der **Orbitalwerft** das Kolonieschiff **Genesis Ark**.
+- Schick es mit **Kolonisieren** zu einem freien Platz oder zu einer Welt auf der Karte.
+- Baue auf einer Welt von der Karte **Kommandozentrale**, **Solarkollektor-Feld** und **Deep-Space-Radar-Array**. Dann wird aus dem Außenposten eine Kolonie.
+- Alle 5 Entwicklungsstufen der Heimatwelt erlauben eine weitere Kolonie, bis zu sechs. **Imperiale Mandate** bringen später noch mehr.
+- Vor der nächsten Besiedlung müssen alle deine Kolonien Entwicklungsstufe 15 erreicht haben.
 
 ## Related Systems
 
@@ -590,20 +569,20 @@ Genesis Colonies vermeidet Tabellenverwaltung („9/9 Planeten“). Expansion is
 
 ## Commander Tips
 
-- „Neue Welt“ ≠ sofort Kolonie — Outpost-Etablierung aktiv spielen.
-- Checkliste auf Outpost und Command Map beachten.
-- Expansion Sites erscheinen mit Ark-Entwicklungsstufe — Evolution vor Slot-Denken.
+- Das Kolonieschiff heißt genau wie deine Heimatwelt: Genesis Ark. Beim Besiedeln wird das Schiff verbraucht.
+- Baue eine Kolonie richtig auf, bevor du die nächste planst.
+- Auf einem Außenposten kannst du nur wenige Gebäudearten bauen.
 
 ## FAQ
 
 **Warum ist meine neue Welt noch keine Kolonie?**
-Die Seed Ark gründet zuerst einen **Frontier Outpost**. Erst wenn Habitat, Energie, Kommunikation und Bevölkerung stehen, wird es eine Kolonie.
+Es fehlt noch Kommandozentrale, Solarkollektor-Feld oder Deep-Space-Radar-Array.
 
-**Planet-Slots?**
-Kein OGame-Slot-Limit in der Copy — Reichweite und Gates des Imperiums.
+**Warum kann ich keine weitere Kolonie gründen?**
+Deine Heimatwelt oder **Interstellare Expansion** ist noch zu niedrig, oder eine Kolonie liegt unter Entwicklungsstufe 15.
 
 ## Discord Summary
 
-**Expansion Protocol — Welten entstehen**
+**Expansion**
 
-Lifecycle: Site → Claim → Seed Ark → Outpost → Kolonie → Strategic World. Outpost ist keine Kolonie. Etablierung über vier Meilensteine. Gates an Ark-Entwicklungsstufe + Interstellar Expansion. Ark bleibt Hauptsitz.
+**Expansion** heißt: Du besiedelst neue Planeten. Eine neue Welt startet als kleiner Außenposten und wird zur vollen Kolonie.

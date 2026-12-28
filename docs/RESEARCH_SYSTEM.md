@@ -225,6 +225,7 @@ Die normale PR-CI bleibt Release-Gate, insbesondere PostgreSQL Numeric/Navigatio
 ```yaml
 ---
 codex_id: research
+title: "Forschung"
 band: I
 difficulty: beginner
 estimated_read: 4 min
@@ -247,27 +248,23 @@ unlock:
 
 ## Quick Help
 
-Account-Forschung verbessert dein **gesamtes Imperium** — Energieeffizienz, Produktion, Flottengeschwindigkeit und Kampfwerte. Kosten zahlst du von der **aktiven Welt**. Das Forschungsnetzwerk beginnt mit 2 Planungsplätzen, wächst bei Labor 30/40/50 auf 3/4/5 und über Ascension I–V bis auf 10 Slots; die Forschung selbst bleibt sequenziell.
+Starte Technologien unter **Forschung**. Sie wirken auf allen Planeten.
 
 ## Summary
 
-**Account-Forschung** ist **spielerweit**: ein Tech-Tree mit sequenzieller Queue, Zahlung in Ferronit/Crytite vom Kontext-Planeten und einem Forschungsnetzwerk, dessen Kapazität vom stärksten einzelnen Labor bestimmt wird. Ab Labor 50 führt die Research-Lab-Ascension über fünf Prestige-Ränge bis 10 Queue-Slots und +10 % Research-Speed. Sie ist **nicht** Planet Evolution / Planet-Tech — das ist pro Welt ein separates System.
+**Forschung** verbessert dein ganzes Imperium: mehr Produktion, schnelleres Bauen, stärkere Schiffe und mehr Flotten.
 
 ## Why
 
-Forschung löst Engpässe imperiumsweit: mehr Lager, schnellere Bauzeiten, effizientere Minen, mehr Flottenslots, stärkere Waffen. Die Forschungsnetzwerk-Ascension macht extrem hohe Laborlevel im Endgame sinnvoll, ohne durch echte Parallelforschung die Research-Economy zu vervielfachen.
+Eine Forschung hilft allen deinen Planeten zugleich.
 
 ## How it works
 
-- **Forschungslabor** (mind. Stufe 1 empire-wide max) schaltet Techs frei.
-- Queue-Kapazität: 2 Slots früh, 3 bei L30, 4 bei L40, 5 bei L50.
-- Ab L50 kann das Labor ascenden; jeder Rank erweitert den nächsten Labor-Cap um 10 Level und gibt dauerhaft +1 Prestige-Slot sowie +2 % Research-Speed.
-- Ascension I–V führt dadurch bis L100 / 10 Prestige-Slots / +10 % Speed.
-- Nur das stärkste einzelne Labor bestimmt die Forschungsnetzwerk-Kapazität; Ränge verschiedener Welten werden nicht addiert.
-- Die Queue bleibt sequenziell: zusätzliche Slots erlauben längere Forschungsketten im Voraus, nicht mehrere gleichzeitig laufende Forschungen.
-- Techs haben **Voraussetzungen** — Kette planen (Energie vor Antrieb, Extraktion vor Navigation).
-- **Interstellar Expansion** (Account-Tech) gehört zur Expansion — Gates für neue Welten (siehe Expansion Protocol).
-- Planet-Tech auf `/planet-evolution` ist **Welt-Forschung**, nicht dieses System.
+- Baue das **Forschungslabor**.
+- Wähle den Planeten, der bezahlen soll, und öffne **Forschung**.
+- Starte eine Technologie. Manche brauchen erst eine andere Forschung oder ein höheres Labor.
+- Am Anfang kannst du zwei einreihen. Ein Labor auf Stufe 30, 40 und 50 bringt weitere Plätze.
+- Geforscht wird immer nacheinander.
 
 ## Zeit-Untergrenze
 
@@ -310,27 +307,20 @@ Ascension-Queueplätze und Ascension-Speedbonus erzeugen selbst keine zusätzlic
 
 ## Commander Tips
 
-- Forschung sollte selten stillstehen — die erweiterten Queue-Slots sind für langfristige Vorausplanung gedacht.
-- Labor auf mindestens einer Welt gezielt hoch halten; für das Forschungsnetzwerk zählt das stärkste einzelne Labor.
-- Ab L50 Tribute/Gate bis zur nächsten Ascension mitplanen.
-- Tech-Tree-Seite zeigt Abhängigkeiten; priorisiere Engpass-Techs vor Output-Push.
+- Lass immer eine Forschung laufen.
+- Baue das Labor auf einem Planeten so hoch wie möglich, das höchste zählt.
+- **Hyperraum-Navigation** bringt mehr Flotten und ist für neue Kolonien nötig.
 
 ## FAQ
 
-**Warum kann ich eine Tech nicht starten?**  
-Fehlendes Labor-Level, fehlende Vor-Tech, volle Forschungsqueue oder nicht genug Ferronit/Crytite auf der aktiven Welt.
+**Warum kann ich etwas nicht erforschen?**
+Es fehlt an Laborstufe, einer anderen Forschung oder Rohstoffen auf dem aktiven Planeten.
 
-**Laufen bei 10 Slots zehn Forschungen gleichzeitig?**  
-Nein. Es laufen weiterhin sequenziell geplante Jobs. 10 Slots bedeuten bis zu 10 vorausgeplante Forschungsaufträge.
-
-**Kann ich mehrere Labore ascenden und die Slots addieren?**  
-Nein. Das stärkste einzelne Labor bestimmt die Forschungsnetzwerk-Kapazität.
-
-**Unterschied Planet-Tech vs. Account-Forschung?**  
-Account = Imperium. Planet-Tech = nur die gewählte Welt in Planet Evolution.
+**Was ist Planetenforschung?**
+Sie wirkt nur auf einem Planeten. Du findest sie unter **Planeten-Evolution**.
 
 ## Discord Summary
 
-**Account-Forschung — Forschungsnetzwerk-Ascension**
+**Forschung**
 
-Queue bleibt sequenziell, wächst aber mit dem stärksten Forschungslabor: 2 Slots → L30: 3 → L40: 4 → L50: 5. Danach Ascension I–V bis 10 Slots, L100 und +10 % Research-Speed. Keine Slot-Summe über mehrere Planeten.
+**Forschung** verbessert dein ganzes Imperium: mehr Produktion, schnelleres Bauen, stärkere Schiffe und mehr Flotten.

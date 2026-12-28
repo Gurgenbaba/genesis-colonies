@@ -187,6 +187,7 @@ Live combat-balance bot accounts (`gc_combat_bot_alpha` / `beta`) and cron autom
 ```yaml
 ---
 codex_id: combat
+title: "Kampf"
 band: III
 difficulty: intermediate
 estimated_read: 4 min
@@ -210,28 +211,23 @@ teaser_key: codex_unlock_combat_teaser
 
 ## Quick Help
 
-Kampf entsteht, wenn eine **Angriff**-Flotte an einer verteidigten Welt ankommt: Flotte vs. Hangar und planetare Verteidigung — Berichte für beide Seiten.
+Schick eine Flotte mit **Angriff** los. Sie kämpft gegen Schiffe und Verteidigung am Ziel.
 
 ## Summary
 
-Combat ist **rundenbasiert** (bis zu sechs Runden): Angreifer-Flotte gegen Verteidiger-Hangar plus **stationäre Verteidigung** am Ziel-Planeten. Ergebnis: Verluste, Trümmerfeld, optional Plunder für den Sieger, Kampfberichte in Nachrichten. Forschung (`weapon_tech`, `armor_tech`, `shield_tech`) modifiziert Kampfwerte.
+Ein **Kampf** beginnt, wenn eine Flotte mit der Mission **Angriff** ankommt. Sie trifft auf die Schiffe und die Verteidigung des Planeten. Ein Kampf dauert höchstens sechs Runden.
 
 ## Why
 
-PvP und Risiko auf Kolonien brauchen klare, serverseitige Resolution — kein Client-Math. Kampf koppelt Fleet, Defense, Research und Ranking (militärischer Score).
+Gewinnst du, bringst du Rohstoffe heim. Verlierst du, sind Schiffe weg.
 
 ## How it works
 
-- Sende **attack**-Mission von der Fleet-Seite gegen fremde oder eigene Testziele (PvP-Regeln beachten).
-- Wähle Ziel per Quick-Target, Koordinaten oder Galaxie-Link — Server berechnet Flugzeit und Brennzellen.
-- Bei Ankunft: Simulation → Verluste auf Flotte, `planet_ships`, `planet_defense`.
-- **Sieger Angreifer:** Plunder bis Frachtraum der zurückkehrenden Flotte; Gutschrift bei Rückkehr (nicht sofort am Ziel).
-- **Trümmerfeld** am Zielkoordinaten — sichtbar in Galaxie-Systemansicht; `recycle`-Mission kann bergen.
-- Beide Spieler erhalten **Kampfberichte** (strukturierte Inbox) mit Runden, Verlusten und Ergebnis.
-- **Verteidigung** (stationär) und **Hangar-Schiffe** kämpfen gemeinsam — nur Hangar reicht nicht.
-- Kampf-Techs (`weapon_tech`, `armor_tech`, `shield_tech`) modifizieren Werte imperiumsweit.
-- **Effektive Stats:** angezeigte Kampfwerte können zusätzlich Boni aus Commander-Klasse, Tech-Tree und Titans enthalten — UI zeigt Server-Gesamtbonus; keine Client-Formel.
-- Kampfformeln und Einzelwerte: nicht im Codex — Schiff/Defense-Detail und Technische Daten.
+- Spioniere das Ziel zuerst mit **Phantom Probes** aus.
+- Schick Kampfschiffe mit **Angriff** los. Nimm Frachter für die Beute mit.
+- Nach einem Sieg holst du bis zur Hälfte der gelagerten Rohstoffe, soweit deine Schiffe sie tragen können.
+- Zerstörte Einheiten hinterlassen ein Trümmerfeld. **Vulture Reclaimer** sammeln es mit **Recycler** ein. Es bleibt 7 Tage liegen.
+- Beide Spieler bekommen einen Bericht in den **Nachrichten**.
 
 ## Related Systems
 
@@ -242,27 +238,23 @@ PvP und Risiko auf Kolonien brauchen klare, serverseitige Resolution — kein Cl
 
 ## Commander Tips
 
-- Kampf-Techs vor dem ersten Angriff — sie wirken auf die gesamte Flotte bzw. Verteidigung.
-- Verteidigung am Planeten zählt mit — nicht nur Schiffe im Hangar.
-- Plunder ist begrenzt durch Rückkehr-Cargo, nicht durch unendlichen Raub.
+- Erforsche **Waffenentwicklung**, **Panzerungstechnik** und **Schildtechnologie** vor deinem ersten Angriff.
+- Probiere den Kampf vorher im **Kampfsimulator** aus.
+- Ohne Frachtraum bringst du keine Beute mit.
 
 ## FAQ
 
-**Wann sehe ich den Kampf-Guide?**
-Nach der ersten gesendeten Flotte (Unlock) — oder sobald Angriff relevant wird.
+**Wen kann ich angreifen?**
+Spieler mit mindestens einem Fünftel und höchstens dem Fünffachen deiner Punkte. Eine Ausnahme sind weiter entwickelte Spieler, die inaktiv sind.
 
-**Sofortiger Sieg ohne Runden?**
-Wenn eine Seite keine Kampfeinheiten hat — technisch 0 Runden.
+**Wie oft kann ich denselben Planeten angreifen?**
+Bis zu fünfmal innerhalb von 24 Stunden.
 
 ## Discord Summary
 
-**Kampf — Angriff-Flotte vs. Planet**
+**Kampf**
 
-Rundenbasierter Resolver, max. 6 Runden. Verluste, Trümmer, Plunder für Sieger. Berichte an beide Seiten. Research-Modifikatoren. Trümmer in Galaxie sichtbar.
-
-### GC-AL-WAR-02 — Alliance war meta
-
-PvP-Attack reports call the derived `game/alliance_war.py` recorder through `messages.dispatch_combat_reports()`. Only an active `alliance_diplomacy.relation = 'war'` counts. War Score reuses `compute_destroyed_raw_from_losses()`; `fleet_id` is the idempotency key. The returned `alliance_war` metadata powers the localized WAR badge and campaign score panel in `static/js/messages.js`. Combat resolution itself remains unchanged.
+Ein **Kampf** beginnt, wenn eine Flotte mit der Mission **Angriff** ankommt. Sie trifft auf die Schiffe und die Verteidigung des Planeten. Ein Kampf dauert höchstens sechs Runden.
 
 ## Locks and retries on PostgreSQL (GC-COMBAT-ONCE-001 / 002)
 
