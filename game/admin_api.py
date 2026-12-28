@@ -2159,6 +2159,8 @@ def api_broadcast_system_messages(admin_id: int, body: Dict[str, Any]) -> Dict[s
     result = admin_broadcast_system_message(
         str(body.get("subject") or ""),
         str(body.get("body") or ""),
+        subject_en=str(body.get("subject_en") or ""),
+        body_en=str(body.get("body_en") or ""),
     )
     if not result.get("ok"):
         err = str(result.get("error") or "error")
