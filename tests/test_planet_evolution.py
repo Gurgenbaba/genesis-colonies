@@ -595,7 +595,7 @@ def test_planet_research_queue(evo_db):
     assert n >= 1
     conn.close()
 
-def test_compute_planet_research_reward_xp_uses_canonical_formula():
+def test_compute_planet_research_reward_xp_uses_canonical_formula(evo_db):
     t1 = compute_planet_research_reward_xp("industry_t1_automation")
     assert t1["reward_xp"] == 40
     assert t1["reward_xp_base"] == 25
