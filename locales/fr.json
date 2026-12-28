@@ -483,6 +483,9 @@
   "admin_maint_mode_off": "OFF",
   "admin_maint_mode_sidecar": "Sidecar",
   "admin_messages_broadcast_btn": "Envoyer la diffusion",
+  "admin_messages_broadcast_en_hint": "Facultatif : version anglaise pour ceux dont le jeu n’est pas en allemand.",
+  "admin_messages_broadcast_subject_en": "Objet (anglais)",
+  "admin_messages_broadcast_body_en": "Message (anglais)",
   "admin_messages_broadcast_confirm": "Envoyer la diffusion du système à tous les joueurs",
   "admin_messages_broadcast_confirm_required": "Case à cocher de confirmation requise.",
   "admin_messages_broadcast_hint": "Apparaît dans la boîte de réception sous la catégorie Système (pas MOTD).",
@@ -9686,5 +9689,14 @@
   "v2_titan_too_fast": "Le vol n’a pas pu être évalué",
   "v2_titan_busy": "Le vol est en cours d’évaluation",
   "v2_titan_failed": "Cela n’a pas marché, réessaie",
-  "v2_titan_max_level": "Niveau maximal atteint"
+  "v2_titan_max_level": "Niveau maximal atteint",
+  "discord_ask_title": "Connecte ton Discord",
+  "discord_ask_lead": "En un clic, tu participes à tout ce qui se passe dans Genesis Colonies.",
+  "discord_ask_news": "Découvre en premier les nouvelles versions et les événements",
+  "discord_ask_games": "Gagne des Timekeeper sur Discord chaque jour sur la bêta",
+  "discord_ask_help": "Une aide rapide et un contact direct avec l'équipe",
+  "discord_ask_link": "Connecter Discord",
+  "discord_ask_none": "Je n'ai pas Discord ou je ne veux pas le connecter",
+  "discord_ask_continue": "Continuer",
+  "discord_ask_error": "Cela n'a pas fonctionné. Réessaie."
 }

@@ -587,6 +587,9 @@ def get_fleet_slot_status(player_id: int, *, conn=None) -> Dict[str, Any]:
             conn.close()
 
 
+PLANET_SHIPS_SQL = "SELECT ship_key, amount FROM planet_ships WHERE planet_id = ? AND amount > 0;"
+
+
 def get_planet_ships(planet_id: int, *, conn=None) -> Dict[str, int]:
     own = conn is None
     if own:
@@ -596,7 +599,7 @@ def get_planet_ships(planet_id: int, *, conn=None) -> Dict[str, int]:
             return {}
         cur = conn.cursor()
         cur.execute(
-            "SELECT ship_key, amount FROM planet_ships WHERE planet_id = ? AND amount > 0;",
+            PLANET_SHIPS_SQL,
             (int(planet_id),),
         )
         return {str(r["ship_key"]): _safe_int(r["amount"]) for r in cur.fetchall()}

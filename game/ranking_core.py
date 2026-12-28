@@ -2630,12 +2630,74 @@ def get_sorted_ranking_entries(limit: int = 100, offset: int = 0, conn=None) -> 
             conn.close()
 
 
+def _player_rank_in_sql(player_id: int, conn) -> Tuple[Optional[int], int]:
+    """Same order as below, counted by PostgreSQL (NUMERIC is exact) instead of loading every player."""
+
+    def number(column: str) -> str:
+        if not column_exists(conn, "player_scores", column):
+            return "0"
+        return f"GREATEST(0, CAST(COALESCE(ps.{column}, '0') AS NUMERIC))"
+
+    hidden_sql, hidden = "", ()
+    from .pirates.accounts import PIRATE_BOT_USERNAMES
+    from .pirates.settings import is_pirates_ai_hard_disabled
+
+    if is_pirates_ai_hard_disabled() and PIRATE_BOT_USERNAMES:
+        hidden = tuple(sorted(str(name) for name in PIRATE_BOT_USERNAMES))
+        hidden_sql = (
+            "WHERE NOT EXISTS (SELECT 1 FROM users pu WHERE pu.id = p.id AND pu.username IN ("
+            + ",".join("?" for _ in hidden)
+            + "))"
+        )
+    row = conn.execute(
+        f"""
+        WITH parts AS (
+            SELECT p.id AS player_id,
+                   {number("score_buildings")} AS building,
+                   {number("score_research")} AS research,
+                   {number("score_fleet")} + {number("score_defense")} + {number("score_planet_evolution")} AS other
+            FROM players p
+            LEFT JOIN player_scores ps ON ps.player_id = p.id
+            {hidden_sql}
+        ), me AS (
+            SELECT * FROM parts WHERE player_id = ?
+        )
+        SELECT COUNT(*) AS total_players,
+               COUNT(me.player_id) AS found,
+               COALESCE(SUM(CASE
+                   WHEN a.building + a.research + a.other > me.building + me.research + me.other THEN 1
+                   WHEN a.building + a.research + a.other < me.building + me.research + me.other THEN 0
+                   WHEN a.building > me.building THEN 1
+                   WHEN a.building < me.building THEN 0
+                   WHEN a.research > me.research THEN 1
+                   WHEN a.research < me.research THEN 0
+                   WHEN a.player_id < me.player_id THEN 1
+                   ELSE 0
+               END), 0) AS better
+        FROM parts a
+        LEFT JOIN me ON 1 = 1;
+        """,
+        (*hidden, int(player_id)),
+    ).fetchone()
+    return (int(row["better"]) + 1 if int(row["found"]) else None), int(row["total_players"])
+
+
 def get_player_rank_from_snapshot(player_id: int, conn=None) -> Tuple[Optional[int], int]:
     owns_conn = False
     if conn is None:
         conn = db()
         owns_conn = True
     try:
+        if get_db_backend() == "postgres":
+            conn.execute("SAVEPOINT gc_rank")
+            try:
+                found = _player_rank_in_sql(int(player_id), conn)
+                conn.execute("RELEASE SAVEPOINT gc_rank")
+                return found
+            except Exception:  # e.g. a score that is no number: the slow way skips it
+                logger.warning("rank in SQL failed, reading all scores", exc_info=True)
+                conn.execute("ROLLBACK TO SAVEPOINT gc_rank")
+                conn.execute("RELEASE SAVEPOINT gc_rank")
         rows = _all_score_rows_exact(conn)
         rows.sort(key=lambda r: (-r["total_score"], -r["building_score"], -r["research_score"], r["player_id"]))
         pid = int(player_id)

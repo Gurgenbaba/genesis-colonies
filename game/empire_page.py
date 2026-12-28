@@ -385,6 +385,35 @@ def _build_empire_matrix(
     }
 
 
+def _load_colonies_at_once(conn, planets: List[Dict[str, Any]]) -> None:
+    """PostgreSQL: one statement per table for all colonies; the snapshots below keep their simple reads."""
+    from .defense import defense_schema_ready
+    from .fleet import PLANET_SHIPS_SQL, fleet_schema_ready
+    from .mine_evolution.nodebuster import PLANET_MINE_SKILLS_SQL, PLANET_MINE_STATE_SQL, schema_ready
+    from .models import PLANET_BUILDINGS_SQL, PLANET_DEFENSE_SQL
+    from .pg_request_reads import prime
+    from .planet_evolution.repository import (
+        PLANET_RESEARCH_LEVELS_SQL,
+        evolution_schema_ready,
+        remember_planet_rows,
+    )
+    from .planet_evolution.scoring import PLANET_EXISTS_SQL
+
+    ids = [int(planet["id"]) for planet in planets]
+    remember_planet_rows(planets)
+    prime(conn, PLANET_BUILDINGS_SQL, ids)
+    prime(conn, PLANET_EXISTS_SQL, ids)
+    if schema_ready(conn):
+        prime(conn, PLANET_MINE_STATE_SQL, ids)
+        prime(conn, PLANET_MINE_SKILLS_SQL, ids)
+    if evolution_schema_ready(conn):
+        prime(conn, PLANET_RESEARCH_LEVELS_SQL, ids)
+    if defense_schema_ready(conn):
+        prime(conn, PLANET_DEFENSE_SQL, ids)
+    if fleet_schema_ready(conn):
+        prime(conn, PLANET_SHIPS_SQL, ids)
+
+
 def _build_colony_snapshot(
     planet: Dict[str, Any],
     *,
@@ -538,6 +567,7 @@ def get_empire_production_aggregate(player_id: int, *, conn=None) -> Dict[str, i
             settings = get_game_settings()
 
         per_hour = {"metal": 0, "crystal": 0, "fuel_cells": 0}
+        _load_colonies_at_once(conn, planets)
         for planet in planets:
             if _safe_int(planet.get("player_id")) != uid:
                 continue
@@ -654,6 +684,7 @@ def build_empire_context(
             vacation_frozen = bool(vacation_freezes_account_progress(uid, conn=conn))
 
         colonies: List[Dict[str, Any]] = []
+        _load_colonies_at_once(conn, planets)
         for planet in planets:
             if _safe_int(planet.get("player_id")) != uid:
                 continue

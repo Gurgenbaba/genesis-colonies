@@ -294,6 +294,10 @@ def _pin_request_postgres_connection(conn: DbConn) -> bool:
         g.gc_pg_request_connection_real_rollback = real_rollback
         # Legacy marker retained for the original request-pool guard contract.
         g.gc_pg_request_connections = [conn]
+        from game import pg_request_reads
+
+        if pg_request_reads.wanted_for_request():
+            pg_request_reads.enable_for_request(conn)
         return True
     except Exception:
         return False
@@ -491,6 +495,8 @@ def recover_aborted_transaction(conn: DbConn) -> None:
         if status is not None and int(status) == 3:
             rollback(conn)
             return
+        if status is not None and int(status) in (0, 2):  # healthy: no probe, it would be a round trip
+            return
     except Exception:
         pass
     try:
@@ -520,7 +526,8 @@ def begin_write_transaction(conn: DbConn, *, retries: int = 12) -> None:
         for attempt in range(max(1, int(retries))):
             try:
                 if get_db_backend() == "postgres":
-                    conn.execute("BEGIN")
+                    if not (hasattr(conn, "begin") and conn.begin()):
+                        conn.execute("BEGIN")
                     if hasattr(conn, "_in_tx"):
                         conn._in_tx = True  # type: ignore[attr-defined]
                 else:

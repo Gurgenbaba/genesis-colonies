@@ -16,10 +16,14 @@ from ..db import (
     lock_planet_for_update,
     rollback,
 )
+from ..pg_request_reads import prime
 
 logger = logging.getLogger(__name__)
 from ..models import (
+    PLANET_BUILDINGS_SQL,
+    PLANET_DEFENSE_SQL,
     db,
+    defense_schema_ready,
     get_game_settings,
     get_planets_by_player,
     try_spend_resources_conn,
@@ -56,6 +60,7 @@ from .repository import (
     get_policies,
     get_production_chains,
     get_special_resources,
+    remember_planet_rows,
     set_active_planet_id,
 )
 
@@ -169,6 +174,11 @@ def list_player_planets(player_id: int, conn: Optional[sqlite3.Connection] = Non
     try:
         active = get_active_planet_id(int(player_id), conn=conn)
         planets = get_planets_by_player(int(player_id), conn=conn)
+        remember_planet_rows(planets)
+        colony_ids = [int(p["id"]) for p in planets if not p.get("is_homeworld")]
+        prime(conn, PLANET_BUILDINGS_SQL, colony_ids)
+        if defense_schema_ready(conn):
+            prime(conn, PLANET_DEFENSE_SQL, colony_ids)
         rows = [
             _planet_switcher_row(p, active_id=active, conn=conn)
             for p in planets
