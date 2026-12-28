@@ -213,6 +213,9 @@ const Life = (() => {
   function sync() { if (!X || X.queued) return; const S = X; S.queued = true; traffic(); S.todo.unshift(flows, plumes, arcs, () => { lamps(); light(); S.queued = false; }); }
   function touch() { if (X && !X.queued) { const S = X; S.queued = true; S.todo.unshift(plumes, arcs, () => { light(); S.queued = false; }); } }
 
+  // Einmal reihum, was sonst auf die ersten Bilder verteilt wird: vor dem ersten Bild entstehen so alle Materialien der Kolonie
+  function settle() { for (let i = X?.todo.length || 0; i > 0; i--) X.todo.shift()(); }
+
   let flash = 0, next = 9;
   function tick(t, dt, night, e, cam, hush) {
     if (!X) return; const c = X.col, a = X.air; if (X.todo.length) X.todo.shift()();
@@ -233,5 +236,5 @@ const Life = (() => {
   function landing(dt) {
     const o = X.col.ship; if (!o.visible) return; const low = X.col.jet.material.opacity / .9, h = o.position.y - PLACE.orbital_shipyard[3]; if (low > .3 && h < 13 && !calm && rnd() < dt * 34) { V3.set(o.position.x + (rnd() - .5) * 5, PLACE.orbital_shipyard[3] + 1, o.position.z + (rnd() - .5) * 7); Dig.fx.dust(V3, 1, 1.6, 5); }
   }
-  return { build, sky, clock, start, sync, touch, tick, flow, mover, share, band, cage, wave, get storm() { return storm; }, test(o) { force = o; return X; } /* nur fuer Bildpruefungen: Tageszeit und Sturm festhalten */ };
+  return { build, sky, clock, start, sync, touch, settle, tick, flow, mover, share, band, cage, wave, get storm() { return storm; }, test(o) { force = o; return X; } /* nur fuer Bildpruefungen: Tageszeit und Sturm festhalten */ };
 })();
