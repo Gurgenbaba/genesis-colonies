@@ -17,7 +17,7 @@ _TEXT_PREFIXES = (
     "timekeeper_", "initiation_step_", "technical_", "techcard_", "research_effect_", "ship_detail_stat_", "troop_detail_stat_", "unit_technical_", "desc_",
     "combat_type", "combat_honor_", "fleet_evade_",
 )
-_TEXT_KEYS = ("initiation_go_btn", "metal", "crystal", "fuel_cells", "galaxy_pirate_base_field", "fleet_expedition_hours_label", "research_network_ascend", "wb_status_defeated")
+_TEXT_KEYS = ("initiation_go_btn", "metal", "crystal", "fuel_cells", "galaxy_pirate_base_field", "fleet_expedition_hours_label", "research_network_ascend", "wb_status_defeated", "fleet_preset_save")
 
 # Every classic page and where it lives in the 3D world. The page itself stays the classic one (same
 # functions, same rules); static/v2/pages.js shows it as a window. Columns: group, key, endpoint, label

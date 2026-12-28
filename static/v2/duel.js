@@ -15,13 +15,14 @@ const Duel = (() => {
 
   // ---------- Angriff ----------
   const last = () => { try { return JSON.parse(localStorage.getItem('gc_v2_duel')) || {}; } catch { return {}; } };
+  const before = () => ({ weapon: last().weapon || null, shield: last().shield || null });
   async function aim(p) { // p: das offene Flottenfenster; liefert true, wenn neu gezeichnet werden soll
-    if (!on('types')) return false; p.duel ??= { weapon: last().weapon || null, shield: last().shield || null }; let fresh = false; if (!cat) fresh = !!await book(C.planet());
+    if (!on('types')) return false; p.duel ??= before(); let fresh = false; if (!cat) fresh = !!await book(C.planet());
     const id = p.p.slot.planet_id; if (id && !p.duel.asked) { p.duel.asked = true; const r = await C.api('/api/combat-types/target?planet_id=' + id); if (r.ok && r.data.types) { p.duel.foe = r.data.types; p.duel.intel = r.data.intel; fresh = true; } } return fresh;
   }
   const against = (side, foe) => (cat?.[side + 's'] || []).find(q => q.strong_against === foe)?.key;
   function attack(p) { // Auswahl im Flottenfenster
-    const d = p.duel; if (!d || !cat) return ''; const f = d.foe, w = f && against('weapon', f.shield), s = f && against('shield', f.weapon);
+    if (!on('types') || !cat) return ''; const d = p.duel ??= before(); const f = d.foe, w = f && against('weapon', f.shield), s = f && against('shield', f.weapon);
     return `<div class="duel">${f ? `<div class="spot"><b>${esc(say('combat_types_intel_title'))} ${d.intel.level}</b><span>${esc(say('combat_types_weapon_label'))}: ${esc(f.weapon ? name('weapon', f.weapon) : say('combat_types_spy_unset'))}</span><span>${esc(say('combat_types_shield_label'))}: ${esc(f.shield ? name('shield', f.shield) : say('combat_types_spy_unset'))}</span></div>` : ''}${cards('weapon', d.weapon, w)}${cards('shield', d.shield, s)}</div>`;
   }
   const order = p => p.duel ? { combat_weapon: p.duel.weapon, combat_shield: p.duel.shield } : {};
@@ -52,7 +53,7 @@ const Duel = (() => {
     const T = m.combat_types, h = m.honor, L = []; const pct = f => (f >= 1 ? '+' : '') + Math.round((f - 1) * 100);
     if (T) { const side = q => [T[q]?.weapon && name('weapon', T[q].weapon), T[q]?.shield && name('shield', T[q].shield)].filter(Boolean).join(', ') || say('combat_types_spy_unset'); L.push(`${m.attacker_name}: ${side('attacker')}`, T.defender_hidden ? say('combat_types_report_hidden') : `${m.defender_name}: ${side('defender')}`); for (const q of ['attacker', 'defender']) if (T[q + '_hit_factor'] && T[q + '_hit_factor'] !== 1) L.push(`${m[q + '_name']}: ${say('combat_types_report_hits', { percent: pct(T[q + '_hit_factor']) })}`); }
     if (h?.titan) L.push(h.before == null ? say('combat_honor_report_titan_defender', { tank: h.titan.tank_pct, boost: h.titan.boost_pct }) : say('combat_honor_report_titan_attacker')); else if (h?.change) L.push(say('combat_honor_change', h));
-    const e = m.evade, x = m.evade_failed; if (e) L.push(e.target_coords ? say('fleet_evade_report_defender', { count: C.fmt(e.ships), coords: e.target_coords, fuel: C.fmt(e.fuel) }) : say('fleet_evade_report_attacker', { count: C.fmt(e.ships) }));
+    const e = m.evade && { ...m.evade, ships: Object.values(m.evade.ships || {}).reduce((q, v) => q + Number(v), 0) }, x = m.evade_failed; if (e) L.push(e.target_coords ? say('fleet_evade_report_defender', { count: C.fmt(e.ships), coords: e.target_coords, fuel: C.fmt(e.fuel) }) : say('fleet_evade_report_attacker', { count: C.fmt(e.ships) }));
     if (x) L.push(x.fuel_needed == null ? say('fleet_evade_report_no_planet') : say('fleet_evade_report_no_fuel', { need: C.fmt(x.fuel_needed), have: C.fmt(x.fuel_have) })); return L.join('\n');
   }
   function init(c) {
