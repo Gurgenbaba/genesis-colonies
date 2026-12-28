@@ -1,0 +1,8 @@
+{% if v2_mail_ask %}
+<section id="mailask" class="hud" aria-labelledby="mailask-title" data-state="{{ v2_mail_ask }}" data-csrf="{{ v2_boot.csrf }}" data-sent="{{ T('options_mail_updates_confirmation_sent') }}" data-pending="{{ T('options_mail_updates_pending') }}" data-resend="{{ T('options_mail_updates_resend') }}" data-error="{{ T('options_mail_updates_unavailable') }}" hidden>
+  <h2 id="mailask-title">{{ T('mail_updates_prompt_title') }}</h2>
+  <p>{{ T('mail_updates_prompt_body') }}</p>
+  <p class="mailask-note" role="status">{{ T('options_mail_updates_need_email') if v2_mail_ask == 'no_email' else T('options_mail_updates_verify_first') if v2_mail_ask == 'email_unverified' else T('mail_updates_prompt_privacy') }}</p>
+  <div><button type="button" class="go" data-mail-go>{{ T('mail_updates_prompt_enable') if v2_mail_ask == 'ask' else T('v2_open') }}</button><button type="button" data-mail-later>{{ T('mail_updates_prompt_later') }}</button></div>
+</section>
+{% endif %}

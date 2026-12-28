@@ -2708,6 +2708,7 @@ def v2_world_view():
 
     return render_template(
         "v2_world.html",
+        v2_mail_ask=mail_hub_logic.ask_state(get_current_user() or {}),
         v2_boot={"csrf": generate_csrf_token(), "player_id": user_id, "text": build_v2_texts(), "pages": build_v2_pages(), "levels": build_v2_levels(user_id), "duel": build_v2_duel(user_id), "alarm": get_notify_sound_settings(user_id).get("notify_attack_sound", 0), "titans": is_titan_missions_enabled_for(user_id), "comeback": comeback and {**comeback, "label": T("comeback_title")}},
     )
 
@@ -10850,6 +10851,12 @@ def api_admin_messages_broadcast():
     return _admin_json(
         admin_api_logic.api_broadcast_system_messages(_admin_actor_id(), _admin_body())
     )
+
+
+@app.route("/api/admin/mail-hub/import", methods=["POST"])
+@require_admin_api
+def api_admin_mail_hub_import():
+    return _admin_json(admin_api_logic.api_import_mail_hub_contacts(_admin_actor_id()))
 
 
 def _options_request_meta() -> Dict[str, Optional[str]]:
