@@ -74,11 +74,11 @@ KINDS: Dict[str, Dict[str, int]] = {
 # Everything a flight can pay. ``minutes`` = minutes of the active colony's own production.
 FULL_RUNS_PER_DAY = 5
 LOOT: Dict[str, Dict[str, int]] = {
-    "S": {"shards": 45, "tokens": 2, "minutes": 30, "ships": 20, "intel": 3},
-    "A": {"shards": 33, "tokens": 1, "minutes": 20, "ships": 15, "intel": 2},
-    "B": {"shards": 22, "tokens": 0, "minutes": 12, "ships": 10, "intel": 1},
-    "C": {"shards": 12, "tokens": 0, "minutes": 6, "ships": 5, "intel": 0},
-    "D": {"shards": 4, "tokens": 0, "minutes": 0, "ships": 0, "intel": 0},
+    "S": {"shards": 55, "tokens": 3, "minutes": 40, "ships": 25, "intel": 3},
+    "A": {"shards": 40, "tokens": 1, "minutes": 25, "ships": 18, "intel": 2},
+    "B": {"shards": 27, "tokens": 0, "minutes": 15, "ships": 12, "intel": 1},
+    "C": {"shards": 15, "tokens": 0, "minutes": 8, "ships": 6, "intel": 0},
+    "D": {"shards": 5, "tokens": 0, "minutes": 0, "ships": 0, "intel": 0},
 }
 LATE_SHARDS_PCT = 25  # shards from the sixth finished flight of the day on, everything else pays nothing then
 TIER_SHARDS_PCT = 35  # more shards per difficulty step

@@ -220,7 +220,7 @@ def test_salvage_returns_part_of_a_lost_fleet_once(me):
     lose(me)
     body = fly(me, "salvage", grade="B")[1]
     assert body["loot"]["ships"] == {"falcon_interceptor": 200 * tm.LOOT["B"]["ships"] // 100}
-    assert sql("SELECT SUM(amount) AS n FROM planet_ships WHERE ship_key = 'falcon_interceptor'")[0]["n"] == 20
+    assert sql("SELECT SUM(amount) AS n FROM planet_ships WHERE ship_key = 'falcon_interceptor'")[0]["n"] == 200 * tm.LOOT["B"]["ships"] // 100
     assert tx(lambda c: tm.start_run(me, "planet_eater", "salvage", 1, conn=c))["error"] == "nothing_lost"
 
 
