@@ -81,7 +81,7 @@ def test_homeworld_verwaltung_only_utility_modules():
     nav = resolve_sidebar_nav(empire_role_key='homeworld', is_homeworld=True)
     admin_modules = [m for m in visible_sidebar_modules(nav) if module_in_section(nav, m, 'administration')]
     assert set(admin_modules) == {
-        'alliance', 'ranking', 'hall_of_fame', 'referrals', 'records', 'story', 'chronicles',
+        'alliance', 'search', 'ranking', 'hall_of_fame', 'referrals', 'records', 'story', 'chronicles',
     }
 
 def test_homeworld_messages_standalone_shortcut():

@@ -360,7 +360,8 @@ def test_build_foreign_command_center_public_only(gc592_db):
     for key in _FOREIGN_FORBIDDEN:
         assert key not in cc
     assert cc.get('details')
-    assert 'owner_player_id' not in cc
+    # Public id only: the client needs it for live name styles and the player card.
+    assert cc.get('owner_player_id') == owner_id
 
 def test_foreign_command_center_mission_actions(gc592_db):
     from game.db import db

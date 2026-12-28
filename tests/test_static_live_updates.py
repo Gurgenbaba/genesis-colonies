@@ -219,7 +219,7 @@ def test_main_js_game_state_polling_idempotent():
     assert "_finishRefreshArmed" in src
     assert "resolveFlight" in src
     nav_section = src.split("GC.navigateTo = async function navigateTo")[1].split("function initPjax")[0]
-    pre_nav = nav_section.split("beginPjaxNavigation")[0]
+    pre_nav = nav_section.split("beginPjaxNavigation(")[0]
     assert "abortInFlightGameStateFetches()" in pre_nav
     assert "GC.stopPolling()" in pre_nav
     assert "releaseShellNavigationBlockers(\"pjax_nav\")" in pre_nav
@@ -819,7 +819,7 @@ def test_app_gc745_pjax_server_fastpath():
     assert "GC.cleanupPage({ preserveGameLoop:" in js.split("async function applyPjaxPayload")[1].split("function pjaxPayloadFromDoc")[0]
     assert "quiesceLiveClientFetches(\"logout-click\")" in js
     nav = js.split("GC.navigateTo = async function navigateTo")[1].split("function initPjax")[0]
-    pre_nav = nav.split("beginPjaxNavigation")[0]
+    pre_nav = nav.split("beginPjaxNavigation(")[0]
     assert "isIngameShellPjaxNavigation(url, opts)" in nav
     assert "abortInFlightGameStateFetches()" in pre_nav
     assert "GC.stopPolling()" in pre_nav
@@ -1544,9 +1544,10 @@ def test_main_js_gc540_unified_page_timers():
     assert "refreshPageAfterQueueEvent" in src
     assert "timer_done" in src
     assert "_pageTimerLoopRunning" in src
-    overview = _read("templates/overview.html")
-    assert "data-timer-target" in overview
-    assert "data-refresh-on-zero" in overview
+    # Overview activity rows are built live (800c3e46), with the same timer attributes.
+    row = src.split('etaEl.className = "overview-activity-eta gc-mono";', 1)[1][:700]
+    assert "etaEl.dataset.timerTarget" in row
+    assert "etaEl.dataset.refreshOnZero" in row
     fleet = _read("templates/fleet.html")
     base = _read("templates/base.html")
     assert "data-timer-kind" in fleet or "data-fleet-preview" in fleet
@@ -1652,7 +1653,9 @@ def test_main_js_gc542_research_shipyard_queue_timer_parity():
     assert "applyQueueJobTimerAttrs" in render_card_queue
     assert "data-countdown-at" in mini_partial or "countdown-at" in render_card_queue
     render_shipyard = src.split("function renderShipyardQueue(page, queueData)")[1].split("function parseShipyardPageData")[0]
-    assert "_renderProductionMiniQueue" in render_shipyard
+    assert "_renderShipyardMiniQueueAndFinalize(qd)" in render_shipyard
+    finalize = src.split("function _renderShipyardMiniQueueAndFinalize(qd)")[1].split("\n  }\n")[0]
+    assert '_renderProductionMiniQueue("shipyard-mini-queue", qd' in finalize
     assert "_updateShipyardQueueCompact" not in src
     assert "_updatePageQueueCompact" not in src
     apply = src.split("function applyGameStateData(data, _reason, opts)")[1].split("function refreshPageAfterQueueEvent")[0]
@@ -1678,7 +1681,7 @@ def test_main_js_gc542_research_shipyard_queue_timer_parity():
     assert "cardQueueTimerTarget(queueJob, isActive)" in render_card
     render_sy = src.split("function renderShipyardQueue(page, queueData)")[1].split("function parseShipyardPageData")[0]
     assert "if (!jobs.length)" in render_sy
-    assert "_renderProductionMiniQueue" in render_sy
+    assert "_renderShipyardMiniQueueAndFinalize(qd)" in render_sy
     action = src.split("function applyActionState(json, reason)")[1].split("function logStatusPollErrorOnce")[0]
     assert "_lastDefenseQueueSignature = \"\"" in action
     assert "_lastPePlanetTechQueueSignature = \"\"" in action
@@ -1694,9 +1697,11 @@ def test_main_js_gc631_formatted_unit_inputs_and_queue_clear():
     shipyard_bind = _read("static/js/pages/shipyard.js").split("function bindShipyardOnce()")[1].split(
         "function initShipyard"
     )[0]
-    assert "readNumberInput(qtyInp)" in shipyard_bind
+    # Exact integers beyond 2^53 since #242: no Number() on the submitted amount.
+    assert "var amount = readGameplayIntegerInput(qtyInp);" in shipyard_bind
     assert "maxBtn.dataset.maxQty" in shipyard_bind
-    assert "parseIntNumber(" in shipyard_bind
+    assert "normalizeGameplayInteger(" in shipyard_bind
+    assert "parseIntNumber(" not in shipyard_bind
     assert "function clearProductionCardQueueState(card)" in src
     patch_sy = src.split("function patchShipyardCardQueues(page")[1].split("function shipyardIconUrl")[0]
     assert "clearAllProductionCardQueues(page)" in patch_sy
@@ -1998,7 +2003,9 @@ def test_main_js_gc657_fleet_drawer_timer_selection_separation():
     assert "formatFleetDrawerArrivalCompact" in src
     assert "fleetDrawerTotalShips" in src
     assert "toggleFleetDrawerSelection" not in src
-    assert "data-fleet-drawer-detail" not in src
+    # Touch only (f75a317e): tapping a row opens ship/cargo details, desktop keeps the tooltip.
+    assert "if (!fleetDrawerHoverTooltipsEnabled()) {" in src
+    assert "function ensureFleetDrawerRowDetailEl(row)" in src
     assert "gc-fleet-drawer-timer-pulse" in css
     assert ".gc-fleet-hud-row" in css
     countdown = src.split("function patchFleetDrawerRowCountdown(row, mv)")[1].split("function createFleetDrawerFlightRoute")[0]
@@ -2230,7 +2237,8 @@ def test_main_js_gc640e_fleet_logistics_merge():
     assert "build_logistics_page_context" in app_py
     logistics_view = app_py.split("def logistics_view")[1].split("def fleet_view")[0]
     assert "redirect" in logistics_view
-    assert "mode=" in logistics_view
+    assert 'redirect_args: Dict[str, Any] = {"mode": mode}' in logistics_view
+    assert 'url_for("fleet_view", **redirect_args)' in logistics_view
 
 
 def test_main_js_gc546d_production_completion_poll_storm_guards():
@@ -2462,14 +2470,15 @@ def test_main_js_gc547c_perf_idle_fps_compositor():
     assert "isPerfIdle()" in sync
     assert "!shouldRunGameLoop()" in src.split("function isPerfIdle()")[1].split("function syncPerfBodyClasses()")[0]
 
-    # startResourceTicker/tickLiveResourceBar throttle via the same
-    # _hasActiveProgressJobs() signal isPerfIdle() itself reads
-    # (isPerfIdle() == !_hasActiveProgressJobs() while the game loop runs),
-    # now centralized in _resourceTickerIntervalMs() rather than each ticker
-    # function calling isPerfIdle() directly.
+    # The ticker is fast only while something visible counts down (0067a5f8);
+    # one owner for the interval, no tickers with their own rule.
     assert "function _resourceTickerIntervalMs()" in src
     interval_fn = src.split("function _resourceTickerIntervalMs()")[1].split("function pauseResourceTicker()")[0]
-    assert "_hasActiveProgressJobs()" in interval_fn
+    assert "if (_hasResourceTickerBusyActivity()) return RESOURCE_TICKER_MS_ACTIVE;" in interval_fn
+    busy = src.split("function _hasResourceTickerBusyActivity()")[1].split("\n  }\n")[0]
+    for signal in ("BUILDQ", "RESEARCHQ", "SHIPYARDQ", "DEFENSEQ"):
+        assert f"{signal}.active.finishTime > now" in busy
+    assert "activeFleetCount > 0" in busy
     assert "_resourceTickerIntervalMs()" in src.split("function startResourceTicker()")[1][:200]
     assert "isPerfIdle()" in src.split("function syncPerfBodyClasses()")[1][:400]
 
@@ -2521,7 +2530,9 @@ def test_main_js_pjax_preserves_shell_landscape_when_payload_empty():
         "function _schedulePlanetEvolutionRefreshAfterAction"
     )[0]
     assert "ensurePlanetLandscapeAfterSoftNav()" in soft_pe
-    switch = src.split('applyActionState(res, "planet_switch")')[1][:2200]
+    switch = src.split('applyActionState(res, "planet_switch")')[1].split(
+        'GC.releaseShellNavigationBlockers("planet_switch")'
+    )[0]
     assert "ensurePlanetLandscapeAfterSoftNav()" in switch
 
 
@@ -2778,7 +2789,7 @@ def test_gc551a_fuel_cell_icon_and_hero_level_badge():
     assert fuel_png.is_file() and fuel_png.stat().st_size > 700
     assert fuel_svg.is_file()
     assert "img/res/Brennzellen.webp" in progression
-    fuel_block = base_html.split('class="hud-res-panel hud-res-fuel-cells"')[1].split("</div>", 1)[0]
+    fuel_block = base_html.split('class="hud-res-panel hud-res-fuel-cells')[1].split("</div>", 1)[0]
     assert "onerror" not in fuel_block
     assert "icons/energy.png" not in fuel_block
     assert ".gc-level-badge.gc-bld-card-level--hero" in css
@@ -3476,8 +3487,11 @@ def test_liveops_claims_are_state_first_without_soft_reload():
     assert "panel.replaceWith" not in claim
 
     shop = src.split("function bindShopBuyOnce()")[1].split("function initShop()")[0]
-    assert "_markShopSkuOwned(sku)" in shop
-    assert 'reason: "shop_fulfilled"' not in shop
+    # Single buy and cart share one response handler.
+    assert shop.count("_shopHandleCheckoutResponse(res, {") == 2
+    handler = src.split("function _shopHandleCheckoutResponse(")[1].split("\n  }\n")[0]
+    assert "_markShopSkuOwned(sku)" in handler
+    assert 'reason: "shop_fulfilled"' not in shop + handler
 
 
 def test_world_boss_cooldown_ui_keeps_auto_attack_clickable():
@@ -3602,7 +3616,8 @@ def test_gc_instant_hud_storage_warn_ssr_contract():
     assert "macro hud_storage_warn_level" in macros or "macro hud_storage_warn_level(" in macros
     assert "macro render_hud_storage_warn" in macros or "macro render_hud_storage_warn(" in macros
     assert "hud_storage_full" in macros
-    assert "0.92" in macros or "92" in macros
+    # "Almost full" from 90 % (03dd06a6), the same limit in template and script.
+    assert "((cap * 90) / 100)|int" in macros
     base = _read("templates/base.html")
     assert "render_hud_storage_warn" in base
     assert "hud-res-panel--storage-full" in base
@@ -3614,7 +3629,8 @@ def test_gc_instant_hud_storage_warn_ssr_contract():
     warn_fn = _read("static/main.js").split("function patchHudStorageWarnings(")[1].split(
         "function syncHeaderVacationBanner"
     )[0]
-    assert "STORAGE_WARN_RATIO = 0.92" in warn_fn
+    assert "STORAGE_WARN_RATIO = 0.9;" in warn_fn
+    assert "v * BigInt(10) >= c * BigInt(9)" in warn_fn
     assert 'hud_storage_full' in warn_fn
 
 

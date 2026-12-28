@@ -36,35 +36,60 @@ def _high_priority_count(fragment: str) -> int:
 
 @pytest.fixture()
 def buildings_resources_html(game_client):
+    """Default view: Retro cards (since #442)."""
     client, _pid = game_client
     resp = client.get("/buildings?tab=resources")
     assert resp.status_code == 200
     return resp.get_data(as_text=True)
 
 
+@pytest.fixture()
+def stage_resources_html(game_client):
+    """Optional Colony Stage view: cards are only hidden sources for the popup."""
+    from game.options import update_buildings_ui_settings
+
+    client, pid = game_client
+    assert update_buildings_ui_settings(int(pid), buildings_ui_mode="stage")[0]
+    resp = client.get("/buildings?tab=resources")
+    assert resp.status_code == 200
+    return resp.get_data(as_text=True)
+
+
 def test_gc861_preloads_first_tab_hero_webp(buildings_resources_html):
-    # Stage is default: LCP is planet landscape (base preload), not a card hero.
-    assert 'data-gc-landscape-preload="1"' in buildings_resources_html or 'id="gc-planet-landscape-preload"' in buildings_resources_html
-    assert "herocard" in buildings_resources_html or "gc-planet-landscape-preload" in buildings_resources_html
-    # Retro card hero preload must not steal bandwidth in Stage mode.
-    assert 'id="gc-lcp-hero-preload"' not in buildings_resources_html
+    # Cards view: the first visible hero is the LCP image and gets the one preload.
+    tag = re.search(r'<link[^>]*id="gc-lcp-hero-preload"[^>]*>', buildings_resources_html, re.S)
+    assert tag, "missing hero preload"
+    assert ".webp" in tag.group(0)
+    assert "metal_mine" in tag.group(0)
+
+
+def test_gc861_stage_view_has_no_hero_preload(stage_resources_html):
+    # Stage view: planet landscape owns first paint, hidden cards must not compete.
+    assert 'id="gc-planet-landscape-preload"' in stage_resources_html
+    assert 'id="gc-lcp-hero-preload"' not in stage_resources_html
+    cards = _first_resources_cards(stage_resources_html, 4)
+    assert len(cards) >= 4
+    for card in cards:
+        hero = _hero_slice(card)
+        assert 'fetchpriority="high"' not in hero
+        assert 'loading="lazy"' in hero
+        assert 'data-gc-lcp-hero="1"' not in card
 
 
 def test_gc861_only_first_card_high_priority(buildings_resources_html):
-    # Hidden stage card sources keep lazy heroes (no LCP competition).
     cards = _first_resources_cards(buildings_resources_html, 4)
     assert len(cards) >= 4
-    for card in cards:
+    assert _high_priority_count(_hero_slice(cards[0])) == 1
+    for card in cards[1:]:
         hero = _hero_slice(card)
         assert 'fetchpriority="high"' not in hero
         assert 'loading="lazy"' in hero
 
 
 def test_gc861_first_card_marks_lcp_hero(buildings_resources_html):
-    # Stage mode: no card LCP marker — landscape owns first paint.
-    cards = _first_resources_cards(buildings_resources_html, 1)
-    assert cards
-    assert 'data-gc-lcp-hero="1"' not in cards[0]
+    cards = _first_resources_cards(buildings_resources_html, 4)
+    assert 'data-gc-lcp-hero="1"' in cards[0]
+    assert not any('data-gc-lcp-hero="1"' in card for card in cards[1:])
 
 
 def test_gc861_active_stack_single_high_priority_in_template():
