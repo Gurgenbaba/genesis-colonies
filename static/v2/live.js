@@ -164,7 +164,7 @@ async function loadYard(k, force) {
 async function openRoom(key, item = null) {
   if (G.dim) await moving; // ohne Kosten und Voraussetzungen waere der Raum leer
   closePop(); if (!G.rows[key]) return; if (Decks.on) Decks.close(true); if (key === 'orbital_shipyard' && item && G.view === 'hall') await go('orbit'); if (G.view === 'system' || G.view === 'hall') { G.view = 'colony'; draw(); } room = { key, item, amt: 1 }; aim(); drawRoom(); $('#room').classList.add('on'); document.body.classList.add('in'); setTimeout(() => $('.back')?.focus({ preventScroll: true }), 60);
-  if (YARD[key]) { if (key !== 'research_lab') await loadYard('research_lab'); await loadYard(key); if (room?.key === key) { drawRoom(); $('.strip .on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); } }
+  if (YARD[key]) { await Promise.all([key !== 'research_lab' && loadYard('research_lab'), loadYard(key)]); if (room?.key === key) { drawRoom(); $('.strip .on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); } }
 }
 const aim = () => World.focus(G.view === 'orbit' && CRAFT[room.item] ? room.item : room.key);
 function closeRoom() { Sheet.close(); World.blur(); room = null; $('#room').className = ''; document.body.classList.remove('in'); draw(); }
@@ -198,14 +198,14 @@ function special(key, r, lock) {
   return h;
 }
 async function roomDo(b) {
-  if ('sure' in b.dataset && !b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = t('v2_sure'); return; } b.disabled = true; const r = await api(b.dataset.roomDo, { ...JSON.parse(b.dataset.body), request_id: rid() }); toast(r.ok ? t('v2_done') : why(r), !r.ok); await after(r); if (room) drawRoom();
+  if ('sure' in b.dataset && !b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = t('v2_sure'); return; } b.disabled = true; const r = await api(b.dataset.roomDo, { ...JSON.parse(b.dataset.body), request_id: rid() }); toast(r.ok ? t('v2_done') : why(r), !r.ok, true); await after(r); if (room) drawRoom();
 }
 // Datenblatt zu dem, was im Raum gerade gewaehlt ist
 function sheet() { if (!room) return; const i = room.item && G.yard[room.key]?.items.find(x => x.key === room.item); Sheet.open(!i ? 'build' : room.key === 'research_lab' ? 'tech' : room.key, i ? i.key : room.key, i ? i.name : bName(room.key)); }
 async function act() {
   const { key, item, amt } = room, y = YARD[key], me = room; if (me.wait) return; me.wait = true; drawRoom();
   const r = await api(item ? y.post : '/api/buildings/upgrade', item ? { [y.id]: item, amount: amt, request_id: rid() } : { building_type: key, request_id: rid() }); me.wait = false;
-  toast(r.ok ? t('v2_started') : why(r), !r.ok); await after(r);
+  toast(r.ok ? t('v2_started') : why(r), !r.ok, true); await after(r);
 }
 
 // ---------- Ziel im System: jede Flottenmission ----------
@@ -243,7 +243,7 @@ let preT, preN = 0; function preview() {
 }
 async function keep(b) { // Flug als Vorlage merken, samt Ziel, damit der Sammelstart ihn kennt
   readPop(); const o = order(), name = $('#pop [data-preset-name]').value.trim(); if (!name) { toast(t('fleet_error_preset_name_required'), true); return $('#pop [data-preset-name]').focus(); } if (!Object.keys(o.ships).length) return toast(t('v2_no_ships'), true); b.disabled = true;
-  const r = await api('/api/fleet/presets', { name, preset_type: { attack: 'raid', spy: 'spy', transport: 'transport', deploy: 'deploy', expedition: 'expedition' }[o.mission_type] || 'custom', mission_type: o.mission_type, ships: o.ships, resources: o.resources || {}, speed_percent: o.speed_percent, target_galaxy: o.target_galaxy, target_system: o.target_system, target_position: o.target_position }); b.disabled = false; toast(r.ok ? t('fleet_preset_saved') : why(r), !r.ok); if (r.ok) $('#pop [data-preset-name]').value = '';
+  const r = await api('/api/fleet/presets', { name, preset_type: { attack: 'raid', spy: 'spy', transport: 'transport', deploy: 'deploy', expedition: 'expedition' }[o.mission_type] || 'custom', mission_type: o.mission_type, ships: o.ships, resources: o.resources || {}, speed_percent: o.speed_percent, target_galaxy: o.target_galaxy, target_system: o.target_system, target_position: o.target_position }); b.disabled = false; toast(r.ok ? t('fleet_preset_saved') : why(r), !r.ok, true); if (r.ok) $('#pop [data-preset-name]').value = '';
 }
 async function send() {
   readPop(); const b = $('#pop [data-send]'); b.disabled = true; const r = await api('/api/fleet/send', { ...order(), request_id: rid() }); if (!r.ok) { toast(why(r), true); b.disabled = false; return; }
@@ -256,11 +256,11 @@ function openFly(id) {
     <div class="prog" data-prog="${j.id}"><i></i><span>${t(j.back ? 'v2_returning' : 'v2_flight')}</span><b></b></div><div class="acts"><button class="go alt" data-to="${esc(j.back ? m.origin_coords : m.target_coords)}">${t('v2_system')}</button>${m.can_recall ? `<button class="go" data-recall="${m.movement_id}">${t('v2_recall')}</button>` : ''}</div>`; e.hidden = false; putPop(null); tick();
 }
 const openAir = id => id.startsWith('foe') ? Hud.show() : openFly(id);
-async function recall(id) { const r = await api('/api/fleet/recall', { movement_id: Number(id), request_id: rid() }); toast(r.ok ? t('fleet_recall_success') : why(r), !r.ok); closePop(); G.busy = false; await refresh(true); }
+async function recall(id) { const r = await api('/api/fleet/recall', { movement_id: Number(id), request_id: rid() }); toast(r.ok ? t('fleet_recall_success') : why(r), !r.ok, true); closePop(); G.busy = false; await refresh(true); }
 const STOP = { build: '/api/buildings/cancel', tech: '/api/research/cancel', orbital_shipyard: '/api/shipyard/queue/cancel', defense_factory: '/api/defense/cancel', barracks: '/api/troops/cancel' };
 async function cancel(b) { // zweiter Druck bestaetigt
   if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = t('v2_cancel_sure'); return; } b.disabled = true; const r = await api(STOP[b.dataset.kind], { job_id: Number(b.dataset.cancel), planet_id: G.gs.active_planet_id, request_id: rid() });
-  toast(r.ok ? t('v2_cancelled') : why(r), !r.ok); await after(r);
+  toast(r.ok ? t('v2_cancelled') : why(r), !r.ok, true); await after(r);
 }
 
 // ---------- Titan ----------
@@ -309,13 +309,13 @@ Decks.init({ titans: !!BOOT.titans, war: d => defended(d) && !matchMedia('(prefe
   async upload(url, f) { const b = new FormData(); for (const k in f) if (f[k] != null) b.append(k, f[k]); const r = await fetch(url, { method: 'POST', body: b, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-Token': BOOT.csrf, 'X-Requested-With': 'XMLHttpRequest' } }).catch(() => null); return r ? r.json().catch(() => ({ ok: false })) : { ok: false, reason: 'v2_offline' }; } });
 
 // ---------- Eingaben ----------
-let toastT, toastAt = 0; const later = []; function toast(m, bad) { // mehrere Meldungen kommen nacheinander, keine verdraengt die andere
-  const free = toastAt + 1900 - Date.now(); if (free > 0) { if (later.length < 4 && !later.some(q => q[0] === m)) { later.push([m, bad]); if (later.length === 1) setTimeout(function next() { const q = later.shift(); if (!q) return; toastAt = 0; toast(...q); if (later.length) setTimeout(next, 1950); }, free); } return; } toastAt = Date.now(); const e = $('#toast'); e.innerHTML = `<h2>${esc(m)}</h2>`; e.className = 'on' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => { e.className = ''; }, 3200); }
+let toastT, toastAt = 0; const later = []; function toast(m, bad, mine) { // mehrere Meldungen kommen nacheinander; nur die Antwort auf den eigenen Klick kommt sofort
+  const free = toastAt + 1900 - Date.now(); if (free > 0 && !mine) { if (later.length < 4 && !later.some(q => q[0] === m)) { later.push([m, bad]); if (later.length === 1) setTimeout(function next() { const q = later.shift(); if (!q) return; toastAt = 0; toast(...q); if (later.length) setTimeout(next, 1950); }, free); } return; } toastAt = Date.now(); const e = $('#toast'); e.innerHTML = `<h2>${esc(m)}</h2>`; e.className = 'on' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => { e.className = ''; }, 3200); }
 document.addEventListener('click', ev => {
   const e = ev.target.closest('button'); if (!e) return; const d = e.dataset;
   if ('menu' in d) Pages.menu(); else if (d.page) openPage(d.page, d.url); else if ('pageClose' in d) Pages.close(); else if ('bossClose' in d) closeBoss(); else if (d.hit) bossDo('attack', { auto_select: true, hit_mult: Number(d.hit) }, true); else if (d.auto) bossDo('auto-attack', { enabled: d.auto === '1', auto_select: true }); else if ('tame' in d) bossDo('catch', {});
   else if (d.roomDo) roomDo(e); else if (d.cancel) cancel(e); else if (d.recall) recall(d.recall); else if (d.to) { const c = coords({ coordinates_formatted: d.to }); goSys(c[0], c[1]); } else if (d.mis) { readPop(); pop.mis = d.mis; drawPop(); } else if (d.all) { const i = $(`[data-ship-n=${d.all}]`); i.value = i.value === i.dataset.of ? '' : i.dataset.of; preview(); } else if (d.fill) { const i = $(`[data-res=${d.fill}]`), free = Math.max(0, (pop.v?.cargo_total || 0) - RES.reduce((a, [k]) => a + (k === d.fill ? 0 : pop.res[k] || 0), 0)); i.value = Math.min(Math.floor(have(d.fill)), free) || ''; preview(); }
-  else if (d.v) go(d.v); else if (d.w) toPlanet(d.w); else if (d.hop) { const [g, s] = G.at; goSys(g, Math.max(1, s + Number(d.hop))); } else if ('close' in d) closeRoom(); else if ('xpop' in d) closePop(); else if (d.job) $('#jobs').list.find(j => j.id === d.job)?.open();
+  else if (d.v) go(d.v); else if (d.w) toPlanet(d.w); else if (d.hop) { if (!G.at) return; const [g, s] = G.at; goSys(g, Math.max(1, s + Number(d.hop))); } else if ('close' in d) closeRoom(); else if ('xpop' in d) closePop(); else if (d.job) $('#jobs').list.find(j => j.id === d.job)?.open();
   else if (d.visit) toPlanet(d.visit); else if ('send' in d) send(); else if ('keep' in d) keep(e); else if ('do' in d) act(); else if ('sheet' in d) Sheet.on ? Sheet.close() : sheet(); else if ('item' in d) { room.item = d.item || null; room.amt = 1; if (G.view === 'orbit') aim(); drawRoom(); if (Sheet.on) sheet(); } else if (d.max) { room.amt = Math.max(1, Number(d.max)); drawRoom(); }
   else if (d.air) openAir(d.air); else if (d.b) openRoom(d.b); else if (d.ship) openRoom('orbital_shipyard', d.ship); else if (d.p) openPop(d.p);
 });
