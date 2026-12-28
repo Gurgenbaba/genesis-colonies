@@ -218,7 +218,7 @@ const World = (() => {
   // Bildrate: 60 beim Spielen, 30 im Stillstand, 15 hinter einem anderen Fenster. Sonst rechnet ein 144-Hz-Schirm jedes Bild voll.
   let drawn = 0, touched = 0, shade = 0, res = 1; const SLACK = 4;
   const travels = () => { const c = CAM[view]; return view !== 'gate' && c.cur.some((v, i) => Math.abs(v - c.to[i]) > (i < 4 ? .05 : .002)); };
-  const rate = ms => !document.hasFocus() ? Q.by(5, 10, 15) : trans || fight || film || ms - touched < 3000 || travels() || view === 'gate' && Gate.warp > .01 ? Q.by(30, 60, 60) : Q.by(20, 30, 30);
+  const rate = ms => !document.hasFocus() ? Q.by(5, 10, 15) : trans || fight || film || ms - touched < 3000 || travels() || view === 'gate' && Gate.warp > .01 ? Q.by(30, 60, 60) : ms - touched > 60000 ? Q.by(10, 15, 20) : Q.by(20, 30, 30);
   function guard(cv) { cv.addEventListener('webglcontextlost', e => { e.preventDefault(); paused = true; Q.drop(); let n = 0; try { n = Number(sessionStorage.getItem('gc_v2_lost')) || 0; sessionStorage.setItem('gc_v2_lost', n + 1); } catch { } if (n < 2) setTimeout(() => location.reload(), 900); else cb.lost?.(); }); }
   function place(dt) {
     if (view === 'gate') return Gate.view(cam, dt, calm); if (view === 'ride') return arena?.view(cam, dt);
@@ -278,7 +278,7 @@ const World = (() => {
       c.ship.position.set(px, ph + DOCK + low * 1.6 + up, pz + dz); c.ship.rotation.set(u > .72 ? .14 * Math.min(1, up / 9) : a < 1 ? -.1 * (1 - a) : 0, Math.PI * b, 0); c.jet.position.copy(c.ship.position).add(V.set(0, -1.2, 0)); c.jet.material.opacity = low * .9; }
     const f = focus || (hov?.[0] === 'b' ? hov.slice(1) : null) || sel; c.ring.visible = !!f && !!c.b[f]; if (c.ring.visible) { const [x, z, R, h] = PLACE[f]; c.ring.position.set(x, h + .35, z); c.ring.scale.setScalar(R * (1.02 + Math.sin(t * 4) * .015)); }
     for (const k in c.busy) { const g = c.busy[k]; if (g.tick) { g.tick(t, dt); continue; } g.sc.position.y = (Math.sin(t * 1.3) * .5 + .5) * g.h; g.sp.forEach((o, i) => { const a = t * .7 + i * 2.1; o.position.set(Math.cos(a) * g.R * .8, (Math.sin(t * .6 + i * 2) * .5 + .5) * g.h, Math.sin(a) * g.R * .8); o.material.opacity = Math.random() < .55 ? 1 : .15; }); }
-    if (t - shade > (!document.hasFocus() ? 2 : Q.by(2, .25, .12)) || t < shade || Q.l && !fit(c.sun, true)) { shade = t; if (Q.l) fit(c.sun); r.shadowMap.needsUpdate = true; }
+    if (t - shade > (!document.hasFocus() || performance.now() - touched > 60000 ? 2 : Q.by(2, .25, .12)) || t < shade || Q.l && !fit(c.sun, true)) { shade = t; if (Q.l) fit(c.sun); r.shadowMap.needsUpdate = true; }
   }
   function tickOrbit(t, dt) { tickAir(t); U.top.value = 0; Space.tickOrbit(t, dt, air, hov, SLOT); post.fin.uniforms.ex.value = 1; ENVM.forEach(k => { MAT[k].envMapIntensity = 1; }); MAT.win.emissiveIntensity = 1.6; }
   function tickSystem(t, dt) {
