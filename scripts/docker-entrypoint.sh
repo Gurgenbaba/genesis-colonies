@@ -74,6 +74,10 @@ if not ok:
 
 # Canonical worker policy: SQLite => 1; PostgreSQL => >=2 in production.
 # Resolve after init_config() so mounted .env values are visible in this process.
+# GC-PERF-MEM-001: memory is billed by the minute. Few malloc arenas and an early trim keep the processes small.
+export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
+export MALLOC_TRIM_THRESHOLD_="${MALLOC_TRIM_THRESHOLD_:-131072}"
+
 WORKERS="$(python -c 'from game.config import init_config, get_gunicorn_workers; init_config(); print(get_gunicorn_workers())')"
 # GC-PROD-SQLITE-STALL-001: HTTP availability must not depend on a single gevent
 # event loop. Default to gthread so sync sqlite3 work cannot freeze /healthz.
@@ -159,5 +163,5 @@ echo "[GC] Starting gunicorn on 0.0.0.0:${PORT} (workers=${WORKERS}, worker_clas
 export SYSTEMOS_WEB_PROCESS=1
 # shellcheck disable=SC2086
 exec gunicorn -k "${WORKER_CLASS}" -w "${WORKERS}" ${GUNICORN_EXTRA} -b "0.0.0.0:${PORT}" --timeout 120 \
-  --access-logfile - --error-logfile - --log-level info \
+  -c scripts/gunicorn_conf.py --access-logfile - --error-logfile - --log-level info \
   app:app
