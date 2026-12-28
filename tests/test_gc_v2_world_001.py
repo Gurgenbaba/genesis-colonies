@@ -964,3 +964,12 @@ def test_long_room_titles_shrink_on_phones_instead_of_being_cut():
     css = (V2 / "world.css").read_text(encoding="utf-8")
     assert '<h2 style="--n:${' in js
     assert "font-size:clamp(13px,calc((100vw - 74px) / (var(--n) * .63)),18px)" in css
+
+
+def test_a_phone_held_sideways_keeps_the_thing_in_sight():
+    css = (V2 / "world.css").read_text(encoding="utf-8")
+    halls = (V2 / "halls.js").read_text(encoding="utf-8")
+    sideways = css.split("@media(max-height:520px) and (orientation:landscape){", 1)[1]
+    assert sideways.startswith(".side,#deck .side{left:auto;right:0;")  # a column beside it, not a sheet over it
+    assert "const flat = () => innerHeight <= 520 && !tall();" in halls
+    assert "flat() ? 10 : 15" in halls and "per = Halls.wall" in halls  # page size and wall agree

@@ -3,7 +3,7 @@ const Hud = (() => {
   let C, prev = null, planet = 0, seen = '', quiet = (() => { try { return sessionStorage.getItem('gc_v2_quiet') || ''; } catch { return ''; } })(), near = '', asked = 0, ctx = null, siren = 0, title = document.title, foes = [];
   const $ = (s, r = document) => r.querySelector(s), box = () => $('#jobs'), KEY = 'gc_v2_orders', LANES = ['build', 'tech', 'orbital_shipyard', 'defense_factory', 'barracks', 'fly'], FULL = 6;
   const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
-  let wide = get(KEY) === null ? innerWidth > 820 : get(KEY) === '1', inHall = false, open = wide; // in Raeumen startet die Leiste schmal, dort stehen Dinge dahinter
+  let wide = get(KEY) === null ? innerWidth > 820 && innerHeight > 520 : get(KEY) === '1', inHall = false, open = wide; // in Raeumen startet die Leiste schmal, dort stehen Dinge dahinter
 
   // ---------- Bauschleife ----------
   const lane = k => k === 'build' ? C.t('v2_lane_build') : k === 'tech' ? C.t('v2_lane_tech') : k === 'fly' ? C.t('v2_lane_fly') : C.building(k);
