@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 import pytest
 
 from game.models import create_user, db, ensure_player_and_homeworld, get_planets_by_player, init_db
@@ -37,7 +38,7 @@ def _player(conn=None):
     own = conn is None
     if own:
         conn = db()
-    ok, err, user = create_user(f"ex_user_{id(conn)}", "test-pass-123")
+    ok, err, user = create_user(f"ex_user_{uuid.uuid4().hex[:7]}", "test-pass-123")
     assert ok, err
     uid = int(user["id"])
     ensure_player_and_homeworld(uid, player_name="Trader", conn=conn)
@@ -510,7 +511,7 @@ def test_overview_excludes_planet_teaser_widget(exchange_db, tmp_path, monkeypat
     app_module.app.config["TESTING"] = True
 
     conn = dbmod.db()
-    ok, err, user = models.create_user(f"ov_pe_{os.getpid()}", "test-pass-123")
+    ok, err, user = models.create_user(f"ov_pe_{uuid.uuid4().hex[:7]}", "test-pass-123")
     assert ok, err
     uid = int(user["id"])
     models.ensure_player_and_homeworld(uid, conn=conn)

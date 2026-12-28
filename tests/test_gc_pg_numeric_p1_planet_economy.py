@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import time
+import uuid
 from decimal import Decimal, localcontext
 from pathlib import Path
 
@@ -95,7 +95,7 @@ def test_live_postgres_planet_economy_roundtrip_and_transfer_is_exact(pg_parity_
     )
     from game.planet_evolution.service import colonize_planet, create_trade_route
 
-    username = f"PgNumericPEC{int(time.time() * 1000) % 10_000_000}"
+    username = f"PgNumericPEC{uuid.uuid4().hex[:7]}"
     ok, reason, user = create_user(username, "Pass!NumericPECxx99")
     assert ok and user, reason
     player_id = int(user["id"])

@@ -131,7 +131,7 @@ def test_scrapyard_api_persists_recycle(scrap_db, tmp_path, monkeypatch):
     app_module.app.config["TESTING"] = True
 
     conn = db()
-    ok, err, user = create_user(f"scrap_api_{os.getpid()}", "test-pass-123")
+    ok, err, user = create_user(f"scrap_api_{uuid.uuid4().hex[:7]}", "test-pass-123")
     assert ok, err
     uid = int(user["id"])
     ensure_player_and_homeworld(uid, conn=conn)

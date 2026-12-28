@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 import time
 from pathlib import Path
 
@@ -87,7 +88,7 @@ def test_live_postgres_final_no_max_roundtrips_through_runtime_owners(pg_parity_
         record_hull_mass_delivery,
     )
 
-    username = f"PgNumericFinal{int(time.time() * 1000) % 10_000_000}"
+    username = f"PgNumericFinal{uuid.uuid4().hex[:7]}"
     ok, reason, user = create_user(username, "Pass!NumericFinalxx99")
     assert ok and user, reason
     player_id = int(user["id"])

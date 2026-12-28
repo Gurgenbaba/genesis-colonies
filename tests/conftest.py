@@ -11,7 +11,7 @@ pytest_plugins = ["pg_fixtures"]
 
 
 def _uuids_that_pass_the_name_filter():
-    """About 150 tests build player names from ``uuid4().hex[:n]``. Now and then such a random part hits
+    """About 150 tests build player names from ``uuid4()``. Now and then such a random part hits
     the name filter (for example 1488) and an unrelated test fails, so draw again in that case."""
     import uuid
 
@@ -22,7 +22,8 @@ def _uuids_that_pass_the_name_filter():
     def uuid4():
         while True:
             value = draw()
-            if all(validate_player_name(f"x_{value.hex[:n]}")[0] for n in range(4, 13)):
+            parts = [value.hex[:n] for n in range(4, 13)] + [f"{value.int % 10**n:0{n}d}" for n in range(4, 13)]
+            if all(validate_player_name(f"x_{part}")[0] for part in parts):
                 return value
 
     uuid.uuid4 = uuid4
