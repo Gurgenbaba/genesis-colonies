@@ -1445,6 +1445,8 @@
   "bp_season_soon": "Sezon {n} kończy się za {time}! Zdobądź jeszcze poziomy. Zaraz potem rusza sezon {next}.",
   "bp_season_soon_title": "Sezon {n} wkrótce się kończy",
   "bp_season_switching": "Sezon {n} dobiegł końca. Sezon {next} rusza za kilka minut.",
+  "bp_season_pause": "Sezon {n} dobiegł końca. Tutaj zobaczysz, kiedy zacznie się sezon {next}. Wszystko, co odebrano, zostaje.",
+  "bp_season_open_end": "Sezon {n} trwa do {date}. Wszystko, co odebrano, zostaje.",
   "bp_season_started": "Sezon {n} się rozpoczął",
   "bp_season_started_levels": "Wszyscy zaczynają znów od poziomu 1, czeka 50 poziomów z nagrodami.",
   "bp_season_started_keep": "Wszystko, co odebrano, zostaje u ciebie. Zapomniane nagrody z poprzedniego sezonu nadal odbierzesz w karnecie sezonowym.",

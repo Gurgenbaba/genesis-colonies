@@ -1445,6 +1445,8 @@
   "bp_season_soon": "A temporada {n} termina em {time}! Ganhe mais níveis até lá. A temporada {next} começa logo depois.",
   "bp_season_soon_title": "A temporada {n} termina em breve",
   "bp_season_switching": "A temporada {n} acabou. A temporada {next} começa em alguns minutos.",
+  "bp_season_pause": "A temporada {n} terminou. Aqui você verá quando a temporada {next} começa. Tudo o que você resgatou continua seu.",
+  "bp_season_open_end": "A temporada {n} vai até {date}. Tudo o que você resgatou continua seu.",
   "bp_season_started": "A temporada {n} começou",
   "bp_season_started_levels": "Todos recomeçam no nível 1, e 50 níveis de recompensas esperam.",
   "bp_season_started_keep": "Você mantém tudo o que já resgatou. As recompensas esquecidas da última temporada ainda podem ser resgatadas no passe de temporada.",

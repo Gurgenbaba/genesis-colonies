@@ -1445,6 +1445,8 @@
   "bp_season_soon": "Sezon {n} {time} içinde bitiyor! O zamana kadar seviye kazanmaya devam et. Hemen ardından sezon {next} başlar.",
   "bp_season_soon_title": "Sezon {n} yakında bitiyor",
   "bp_season_switching": "Sezon {n} bitti. Sezon {next} birkaç dakika içinde başlıyor.",
+  "bp_season_pause": "Sezon {n} sona erdi. Sezon {next} başladığında burada göreceksin. Aldığın her şey sende kalır.",
+  "bp_season_open_end": "Sezon {n}, {date} tarihine kadar sürüyor. Aldığın her şey sende kalır.",
   "bp_season_started": "Sezon {n} başladı",
   "bp_season_started_levels": "Herkes yeniden 1. seviyeden başlar, 50 seviyelik ödül seni bekliyor.",
   "bp_season_started_keep": "Topladığın her şey sende kalır. Geçen sezonun unutulan ödüllerini Sezon Bileti’nde hâlâ alabilirsin.",

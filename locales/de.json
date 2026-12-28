@@ -1442,6 +1442,8 @@
   "bp_season_soon": "Season {n} endet in {time}! Sammle bis dahin noch Stufen. Danach startet sofort Season {next}.",
   "bp_season_soon_title": "Season {n} endet bald",
   "bp_season_switching": "Season {n} ist vorbei. Season {next} startet in wenigen Minuten.",
+  "bp_season_pause": "Season {n} ist vorbei. Wann Season {next} startet, erfährst du hier. Alles Abgeholte bleibt dir.",
+  "bp_season_open_end": "Season {n} läuft bis {date}. Alles Abgeholte bleibt dir.",
   "bp_season_started": "Season {n} hat begonnen",
   "bp_season_started_levels": "Alle starten wieder auf Stufe 1, 50 Stufen mit Belohnungen warten.",
   "bp_season_started_keep": "Was du schon abgeholt hast, bleibt dir. Vergessene Belohnungen der letzten Season holst du weiter im Season Pass ab.",
