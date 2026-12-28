@@ -180,6 +180,27 @@ def build_v2_pages() -> Dict[str, Any]:
     }
 
 
+def build_v2_levels(player_id: int, *, conn=None) -> Dict[int, Dict[str, int]]:
+    """Building levels of all own planets, so a planet switch can show the right colony at once."""
+    from .db import db
+
+    own = conn is None
+    conn = db() if own else conn
+    try:
+        rows = conn.execute(
+            "SELECT b.* FROM planet_buildings b JOIN planets p ON p.id = b.planet_id WHERE p.player_id = ?;",
+            (int(player_id),),
+        ).fetchall()
+    finally:
+        if own:
+            conn.close()
+    out: Dict[int, Dict[str, int]] = {}
+    for row in rows:
+        data = dict(row)
+        out[int(data.pop("planet_id"))] = {k: int(v or 0) for k, v in data.items() if isinstance(v, (int, type(None)))}
+    return out
+
+
 def build_v2_research(player_id: int) -> Dict[str, Any]:
     """Research cards for the lab. Read-only: due jobs are finished by the worker and the game-state poll."""
     from .research import get_research_status
