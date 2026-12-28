@@ -4926,15 +4926,18 @@ def _handle_attack_arrival(movement: Dict[str, Any], *, conn, now: float) -> boo
                     now=now,
                     sender_locale=sender_locale,
                 )
-        if defender_id > 0 and is_fleet_evade_enabled_for(defender_id):
-            from .fleet_evade import on_attack_arrival
-
+        evade_on = defender_id > 0 and is_fleet_evade_enabled_for(defender_id)
+        if defender_id > 0 and (evade_on or combat_types_enabled() or is_combat_honor_enabled_for(player_id)):
             # Planet before movement, the order of the rest of this handler and of a colony wipe. The
-            # row lock on the attack keeps a second worker from starting the fleet again.
+            # row lock on the attack keeps a second worker from resolving it again, the planet lock
+            # makes a second attack wait; what was read before is read again under the locks.
             lock_planet_for_update(conn, int(target_id))
             if not _lock_movement_for_status(conn, movement_id, "outbound"):
                 return False
-            movement.update(on_attack_arrival(movement, defender_id=defender_id, conn=conn, now=now))
+            if evade_on:
+                from .fleet_evade import on_attack_arrival
+
+                movement.update(on_attack_arrival(movement, defender_id=defender_id, conn=conn, now=now))
             snapshot = _target_planet_snapshot(int(target_id), conn=conn)
         defender_name = str(snapshot.get("owner_name") or "")
         attacker_name = _player_name(player_id, conn=conn)

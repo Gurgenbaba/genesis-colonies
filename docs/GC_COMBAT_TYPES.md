@@ -622,4 +622,6 @@ Without fuel research, full speed, to the nearest own planet.
 flight_seconds}, emergency_start {evade_stronger, evade_always: {fuel_cost, enough, problem}}}`; `problem` is null,
 `no_planet` or `not_enough_fuel`. With a flag off its routes answer 404 and its fields are missing.
 
-Not tested: a real PostgreSQL server. The migrations and the lock order are only checked on SQLite and in the code.
+PostgreSQL: `.github/workflows/fairness-pg.yml` runs all migrations and `tests/test_gc_pg_fairness.py` on a real server
+with all three flags on, including workers, attackers and the owner acting at the same moment. As soon as one of the
+flags applies to an attack, it locks the planet and then the attack before it reads the defender.
