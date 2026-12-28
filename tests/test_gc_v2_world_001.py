@@ -957,3 +957,10 @@ def test_fairness_choices_stay_hidden_until_switched_on(client, monkeypatch):
     source = (ROOT / "static" / "v2" / "duel.js").read_text(encoding="utf8")
     used = set(re.findall(r"say\('([a-z_0-9]+)'", source))
     assert used and not [key for key in used if not any(k == key or (key.endswith("_") and k.startswith(key)) for k in texts)]
+
+
+def test_long_room_titles_shrink_on_phones_instead_of_being_cut():
+    js = (V2 / "decks.js").read_text(encoding="utf-8")
+    css = (V2 / "world.css").read_text(encoding="utf-8")
+    assert '<h2 style="--n:${' in js
+    assert "font-size:clamp(13px,calc((100vw - 74px) / (var(--n) * .63)),18px)" in css
