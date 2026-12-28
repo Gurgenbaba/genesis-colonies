@@ -25,7 +25,7 @@ _FILES_LOCK = threading.Lock()
 
 
 def _wanted(request: Any, response: Any) -> str:
-    if response.status_code != 200 or request.method != "GET" or response.headers.get("Content-Encoding"):
+    if response.status_code != 200 or request.method not in ("GET", "POST") or response.headers.get("Content-Encoding"):
         return ""
     if os.environ.get("GC_HTTP_GZIP", "on").strip().lower() in ("0", "off", "false", "no"):
         return ""

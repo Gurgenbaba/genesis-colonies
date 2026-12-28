@@ -217,7 +217,7 @@ def test_gzip_only_where_it_is_safe(monkeypatch):
     monkeypatch.delenv("GC_HTTP_GZIP", raising=False)
     app = Flask(__name__)
     big = {"a": "x" * 5000}
-    app.add_url_rule("/api/big", "big", lambda: jsonify(big))
+    app.add_url_rule("/api/big", "big", lambda: jsonify(big), methods=["GET", "POST"])
     app.add_url_rule("/api/small", "small", lambda: jsonify(a=1))
     app.add_url_rule("/page", "page", lambda: Response("<p>" + "x" * 5000, mimetype="text/html"))
     app.after_request(lambda r: compress_response(request, r))
@@ -227,6 +227,7 @@ def test_gzip_only_where_it_is_safe(monkeypatch):
     assert app.json.loads(gzip.decompress(packed.data)) == big
     assert int(packed.headers["Content-Length"]) == len(packed.data)
     assert client.get("/api/big").get_json() == big
+    assert client.post("/api/big", headers=gz).headers["Content-Encoding"] == "gzip"  # planet switch
     for path in ("/api/small", "/page"):
         assert "Content-Encoding" not in client.get(path, headers=gz).headers
 
