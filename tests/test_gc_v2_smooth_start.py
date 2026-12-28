@@ -27,3 +27,11 @@ def test_space_sky_is_painted_one_side_at_a_time():
     world = CODE["world.js"]
     assert "deep.todo.shift()?.()" in world and "while (deep.todo.length)" in world
     assert world.count("new T.PMREMGenerator(r)") == 1
+
+
+def test_room_list_does_not_wait_for_its_pictures():
+    """The names in a room show at once; ship, gun and research pictures follow without stopping the scene."""
+    js = (Path(__file__).resolve().parent.parent / "static/v2/live.js").read_text(encoding="utf-8")
+    load = js.split("async function loadYard(", 1)[1].split("async function pictures(", 1)[0]
+    assert "Gear.need" not in load and "thumbSoon" not in load and "\n  pictures(k, pics);" in load
+    assert "${i.pic ? `src=" in js and "World.thumbSoon('ship', key)" in js
