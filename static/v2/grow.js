@@ -49,7 +49,7 @@ const Grow = (() => {
   const flat = g => { g = g.toNonIndexed(); g.computeVertexNormals(); return g; }, TR = Q.by(18, 26, 34), P8 = TAU / 16;
   const oct = (a, b, h, n = 8) => flat(G.cyl(a, b, h, n)), shell = (a, b, h, n = 8) => flat(G.cyl(a, b, h, n, true)), tor = (r, t, s = TR, q = 4) => new T.TorusGeometry(r, t, q, s).rotateX(X90);
   class Bau {
-    constructor(acc, s, level = 100) { this.level = level; this.S = []; this.M = []; this.A = []; this.foot = []; this.acc = acc; this.s = s; this.cap = s > 12 ? 'gold' : s > 8 ? 'met' : 'blk'; }
+    constructor(acc, s, level = 100) { this.level = level; this.S = []; this.M = []; this.A = []; this.foot = []; this.vent = []; this.tip = []; /* Schlote und Spitzen fuer life.js */ this.acc = acc; this.s = s; this.cap = s > 12 ? 'gold' : s > 8 ? 'met' : 'blk'; }
     // Hoehe eines Teils: jede Stufe ist ein anderer Teil des Gebaeudes dran und legt sichtbar zu (gleiche Angaben, gleiche Hoehe)
     H(a, b, from = 0) { const l = this.level - (this.level + (a * 7 + b * 13 | 0)) % 4, g = l => Math.min(1, Math.max(0, l - 1) / 60) ** .8, o = from ? g(STEP[from - 1]) : 0; return mix(a, b, clamp((g(l) - o) / (1 - o))); }
     // Teil setzen. c: Farbe, 'g' = Hausfarbe, '~' dahinter = blinkt. m: [Drehpunkt x, z, Tempo, Hub]
@@ -67,10 +67,10 @@ const Grow = (() => {
       this.add(y ? 'blk' : 'conc', oct(r * 1.2, r * 1.38, .8 + (y ? 0 : 1.2)), x, y - (y ? 0 : 1.2), z, 0, P8).add(c, shell(r * .97, r, u), x, y + .5, z, 0, P8).add('blk', oct(r * .9, r * 1.1, .4), x, y + u + .3, z, 0, P8).add(c, shell(r * .78, r * .84, h - u), x, y + u + .5, z, 0, P8);
       for (let i = 0; i < 4; i++) { const w = i * X90, X = Math.sin(w), Z = Math.cos(w), v = w + X90 / 2; this.add('g', G.box(r * .3, u * .62, .1), x + X * a, y + .5 + u * .22, z + Z * a, 0, w).add('hull', G.tap(r * .34, u * .92, r * .4, 1, .55), x + Math.sin(v) * a, y + .5, z + Math.cos(v) * a, 0, v); }
       if (h > 7) this.add('g', shell(r * .87, r * .87, .22), x, y + u + (h - u) * .55, z, 0, P8); if (h > 11) this.add('hull', shell(r * 1.06, r * 1.06, .5), x, y + u * .5 + .4, z, 0, P8);
-      this.add(this.cap, oct(r * 1.14, r * .84, .55), x, y + h + .5, z, 0, P8).add('g', shell(r * .86, r * .86, .16), x, y + h + 1.05, z, 0, P8).add('hull', oct(r * .3, r * .82, .55), x, y + h + 1.2, z, 0, P8); return o.mast === 0 ? this : this.mast(x, y + h + 1.7, z, 1 + h * .1);
+      this.add(this.cap, oct(r * 1.14, r * .84, .55), x, y + h + .5, z, 0, P8).add('g', shell(r * .86, r * .86, .16), x, y + h + 1.05, z, 0, P8).add('hull', oct(r * .3, r * .82, .55), x, y + h + 1.2, z, 0, P8); this.vent.push([x, y + h + 1.6, z]); return o.mast === 0 ? this : this.mast(x, y + h + 1.7, z, 1 + h * .1);
     }
     tank(x, z, r, h, y = 0, c = 'hull') {
-      if (!y) { this.foot.push([x, z, r * 1.25]); this.add('conc', oct(r * 1.15, r * 1.3, 1.6), x, -1.2, z, 0, P8); } const n = 12;
+      this.vent.push([x, y + h + .7 + r * .45, z]); if (!y) { this.foot.push([x, z, r * 1.25]); this.add('conc', oct(r * 1.15, r * 1.3, 1.6), x, -1.2, z, 0, P8); } const n = 12;
       this.add(c, G.cyl(r, r, h, n, true), x, y + .3, z).add(c, new T.SphereGeometry(r, n, 3, 0, TAU, 0, X90).scale(1, .5, 1), x, y + h + .3, z).add('g', G.cyl(r * 1.02, r * 1.02, .26, n, true), x, y + h * .74, z); for (let q = .5; q < h; q += 3) this.add('blk', G.cyl(r * 1.05, r * 1.05, .34, n, true), x, y + q, z);
       return this.add(this.cap, G.cyl(r * .3, r * .4, .6, 8), x, y + h + .2 + r * .45, z).add('met', G.box(.16, h + .4, .3), x, y + .2, z + r * 1.02);
     }
@@ -78,7 +78,7 @@ const Grow = (() => {
     spire(x, y, z, w, h, turn = 0) { if (!y) this.foot.push([x, z, w * .9]); return this.add('blk', G.bev(w * 1.5, .9, w * 1.5, w * .3, .1), x, y - .3, z, 0, turn).add('gun', G.tap(w, h, w, .32), x, y + .4, z, 0, turn).add('hull', G.tap(w * 1.14, h * .4, w * 1.14, .82), x, y + .4, z, 0, turn).add('g', G.tap(w * .3, h * .5, w * 1.02, .55, .52), x, y + .6 + h * .4, z, 0, turn).add(this.cap, G.cone(w * .24, w * 1.1, 4), x, y + .4 + h, z, 0, turn + X90 / 2); }
     // Kralle: steht auf dem Ring um (0,0) und neigt sich nach innen; lean = Weg der Spitze zur Mitte
     claw(w, r, h, lean, b = 1.5) {
-      const c = Math.cos(w), s = Math.sin(w), u = h * .5, a = Math.atan2(lean * .75, h - u), a0 = Math.atan2(lean * .25, u), at = (q, y, col, g, t) => this.add(col, g.rotateZ(t), c * q, y, s * q, 0, -w); this.foot.push([c * r, s * r, b * .9]);
+      this.tip.push([Math.cos(w) * (r - lean), h + .4, Math.sin(w) * (r - lean)]); const c = Math.cos(w), s = Math.sin(w), u = h * .5, a = Math.atan2(lean * .75, h - u), a0 = Math.atan2(lean * .25, u), at = (q, y, col, g, t) => this.add(col, g.rotateZ(t), c * q, y, s * q, 0, -w); this.foot.push([c * r, s * r, b * .9]);
       at(r, -.4, 'conc', G.bev(b * 1.5, 1.2, b * 1.5, .35, .1), 0); at(r, .5, 'gun', G.tap(b, u, b * .9, .78), a0); at(r + .12, .5, 'hull', G.tap(b * .8, u * .8, b * 1.02, .8), a0); at(r - lean * .25, u + .3, 'blk', G.bev(b * .98, .6, b * .9, .2, .08), a0); at(r - lean * .25, u + .6, 'gun', G.tap(b * .74, Math.hypot(h - u, lean * .75), b * .68, .3), a); at(r - lean * .25 - .1, u + .8, 'g', G.tap(b * .7, Math.hypot(h - u, lean * .75) * .7, b * .24, .42), a); return at(r - lean, h + .4, 'g~', new T.OctahedronGeometry(b * .3), 0);
     }
     lattice(x, z, w, h, c = 'acc') { // Gittermast
@@ -178,12 +178,12 @@ const Grow = (() => {
       for (const [n, y, r] of [[7, 12.2, 2], [9, 14.6, 1.6]]) if (s > n) k.add('gun', oct(.9, 1.2, 2.4, 12), x, y - 1.4, z).add('hull', tor(r, .62, 18, 6), x, y, z).add('g', tor(r, .66, 18).scale(1, .22, 1), x, y, z); if (s > 8) k.ring(x, 9.3, z, 4, .7, { n: 4 }); if (s > 11) k.beam(x, 14.8, z, 1, 30); if (s > 13) k.ring(x, 17, z, 3, .8, { n: 4 });
     }],
     research_lab: ['cy', (k, s) => {
-      const coil = (x, z, h) => { k.foot.push([x, z, 1]); k.add('blk', oct(.95, 1.15, .9), x, .3, z, 0, P8).add('gun', oct(.3, .5, h), x, 1, z); for (let i = 0; i < 3 + (s >> 2); i++) k.add(i % 2 ? 'met' : 'blk', oct(.85 - i * .07, .85 - i * .07, .2), x, 1.6 + i * h / (4 + (s >> 2)), z, 0, P8); k.add('g~', new T.IcosahedronGeometry(.62, 1), x, h + 1.5, z); };
+      const coil = (x, z, h) => { k.foot.push([x, z, 1]); k.tip.push([x, h + 1.5, z]); k.add('blk', oct(.95, 1.15, .9), x, .3, z, 0, P8).add('gun', oct(.3, .5, h), x, 1, z); for (let i = 0; i < 3 + (s >> 2); i++) k.add(i % 2 ? 'met' : 'blk', oct(.85 - i * .07, .85 - i * .07, .2), x, 1.6 + i * h / (4 + (s >> 2)), z, 0, P8); k.add('g~', new T.IcosahedronGeometry(.62, 1), x, h + 1.5, z); };
       both(q => k.tower(q * 3.5, -9, .9, k.H(4.5, 18))); if (s > 1) coil(-5.2, 7.7, k.H(2.4, 7)); if (s > 2) coil(6.3, 7.3, k.H(2.4, 8)); if (s > 4) both(q => both(p => k.spire(q * 2.9, 10.6, p * 2.9, .75, k.H(2, 6.4, 5))));
       if (s > 7) k.ring(0, 14.4, 0, 6, .3, { t: .22 }); if (s > 8) k.ring(0, 14.4, 0, 6.9, -.35, { t: .16, tilt: .5, n: 3 }); if (s > 10) k.ring(0, 14.4, 0, 7.8, .28, { t: .16, tilt: -.42, n: 3 }); if (s > 11) k.dome(0, 13.4, 0, 3, 1, 1); if (s > 13) k.beam(0, 16, 0, 1.1, 40);
     }],
     shield_generator: ['cy', (k, s) => {
-      const h = k.H(3.4, 13); [48, 228, 349, 105, 289, 167].slice(0, 2 + Math.min(4, s)).forEach(w => { const x = Math.cos(w * TAU / 360) * 7.3, z = Math.sin(w * TAU / 360) * 7.3; k.spire(x, .01, z, 1.15, h, -w * TAU / 360); k.foot.push([x, z, 1.2]); if (s > 5) k.gem(x, h + 2.6, z, .55, 1); });
+      const h = k.H(3.4, 13); [48, 228, 349, 105, 289, 167].slice(0, 2 + Math.min(4, s)).forEach(w => { const x = Math.cos(w * TAU / 360) * 7.3, z = Math.sin(w * TAU / 360) * 7.3; k.spire(x, .01, z, 1.15, h, -w * TAU / 360); k.tip.push([x, h + 1.6, z]); k.foot.push([x, z, 1.2]); if (s > 5) k.gem(x, h + 2.6, z, .55, 1); });
       if (s > 4) k.ring(0, 11.6, 0, 4.4, .5); if (s > 9) k.dome(0, .6, 0, 8.7, 1.75); if (s > 10) k.ring(0, 17.4, 0, 4.4, .3, { t: .28, n: 8 }); if (s > 11) k.beam(0, 10, 0, 1.6, 40); if (s > 13) k.gem(0, 18.6, 0, 1.6, .5);
     }],
     academy: ['mag', (k, s) => {
@@ -250,7 +250,7 @@ const Grow = (() => {
 
   // Zuwachs bauen. Ohne Mesh-Paket stehen die einfachen Ersatzgebaeude mit anderem Grundriss da, die wachsen nur ueber BUILD
   function dress(key, level, R, fresh) {
-    const d = LOOK3[key], s = stage(level); if (!d || !Mesh.has(key)) return null; const k = new Bau(d[0], s, level); if (s) d[1](k, s); const top = modules(k, key, level, fresh); plinth(k, key, R); const g = k.build(), a = [];
+    const d = LOOK3[key], s = stage(level); if (!d || !Mesh.has(key)) return null; const k = new Bau(d[0], s, level); if (s) d[1](k, s); const top = modules(k, key, level, fresh); plinth(k, key, R); const g = k.build(), a = []; g.userData = { vent: k.vent, tip: k.tip };
     if (top) { const e = top.build(); let t = -.5; e.position.y = 14; e.visible = false; g.add(e); a.push([e, (now, dt) => { if (t >= 1.5) return; t += Math.min(dt, .05); const u = Math.max(0, Math.min(1, t / 1.3)); e.visible = t > 0; e.position.y = 14 * (1 - u) ** 3 + (u === 1 ? 0 : .2); }]); } return { g, a };
   }
   return { stage, next, dress };
