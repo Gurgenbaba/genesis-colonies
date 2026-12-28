@@ -27,7 +27,7 @@ const Hud = (() => {
     const rows = LANES.map(k => { const L = by(k), max = slots[k], n = max?.used ?? L.length, own = max?.open !== false; if (!L.length && !(open && own && (k === 'build' || k === 'tech'))) return '';
       const show = L.slice(0, open ? FULL : 1), rest = L.length - show.length; return `<section data-lane="${k}"><h3>${C.esc(lane(k))}<b>${max?.limit ? `${n} / ${max.limit}` : n}</b></h3>${show.map(j => open && head(L, j) ? `<div class="now">${row(j)}<button class="zap" data-boost="${k}" aria-expanded="${boosting === k}" title="${C.esc(C.t('v2_boost'))}" aria-label="${C.esc(C.t('v2_boost'))}">⚡</button></div>${boosting === k ? boostKeys(j) : ''}` : row(j)).join('')}${rest > 0 ? `<button class="rest" data-orders="${open && k === 'fly' ? 'fleet' : 1}">+${rest}</button>` : ''}${!L.length ? `<button class="free" data-free="${k}">${C.esc(C.t('v2_lane_free'))}</button>` : ''}</section>`; }).join('');
     const h = `<button class="head" data-orders="${open ? 0 : 1}" aria-expanded="${open}"><span>${C.esc(C.t('v2_orders'))}</span><b>${J.length}</b></button>${rows}`;
-    e.classList.toggle('open', open); if (e.dataset.h !== h) { const y = e.scrollTop; e.innerHTML = h; e.dataset.h = h; e.scrollTop = y; }
+    e.classList.toggle('open', open); e.classList.toggle('none', !J.length); if (e.dataset.h !== h) { const y = e.scrollTop; e.innerHTML = h; e.dataset.h = h; e.scrollTop = y; }
   }
   function toggle(v) { if (C.hall()) inHall = v; else { wide = v; put(KEY, v ? '1' : '0'); } }
   // was seit dem letzten Stand fertig wurde oder ankam

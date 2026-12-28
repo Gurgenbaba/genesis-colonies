@@ -596,7 +596,7 @@ def test_world_limits_frame_rate_and_resolution():
     world = (V2 / "world.js").read_text(encoding="utf-8")
     frame = world[world.index("function frame(ms)"):world.index("function dodge(")]
     assert frame.index("1000 / rate(ms) - SLACK) return;") < frame.index("post.render(")
-    assert "!document.hasFocus() ? Q.by(5, 10, 15)" in world and "Q.by(30, 60, 60) : Q.by(20, 30, 30);" in world
+    assert "!document.hasFocus() ? Q.by(5, 10, 15)" in world and "Q.by(30, 60, 60) : ms - touched > 60000 ? Q.by(10, 15, 20) : Q.by(20, 30, 30);" in world
     # Slowness is judged by the browser's own beat, otherwise the 30 fps idle rate would look like a weak device.
     assert "slow = gap > .04" in frame and "slow = raw" not in frame
     assert "Math.sqrt(Q.by(.8e6, 2.1e6, 3.7e6) / (W * H))" in world

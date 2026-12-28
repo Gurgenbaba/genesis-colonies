@@ -218,7 +218,7 @@ const World = (() => {
   // Bildrate: 60 beim Spielen, 30 im Stillstand, 15 hinter einem anderen Fenster. Sonst rechnet ein 144-Hz-Schirm jedes Bild voll.
   let drawn = 0, touched = 0, shade = 0, res = 1; const SLACK = 4;
   const travels = () => { const c = CAM[view]; return view !== 'gate' && c.cur.some((v, i) => Math.abs(v - c.to[i]) > (i < 4 ? .05 : .002)); };
-  const rate = ms => !document.hasFocus() ? Q.by(5, 10, 15) : trans || fight || film || ms - touched < 3000 || travels() || view === 'gate' && Gate.warp > .01 ? Q.by(30, 60, 60) : Q.by(20, 30, 30);
+  const rate = ms => !document.hasFocus() ? Q.by(5, 10, 15) : trans || fight || film || ms - touched < 3000 || travels() || view === 'gate' && Gate.warp > .01 ? Q.by(30, 60, 60) : ms - touched > 60000 ? Q.by(10, 15, 20) : Q.by(20, 30, 30);
   function guard(cv) { cv.addEventListener('webglcontextlost', e => { e.preventDefault(); paused = true; Q.drop(); let n = 0; try { n = Number(sessionStorage.getItem('gc_v2_lost')) || 0; sessionStorage.setItem('gc_v2_lost', n + 1); } catch { } if (n < 2) setTimeout(() => location.reload(), 900); else cb.lost?.(); }); }
   function place(dt) {
     if (view === 'gate') return Gate.view(cam, dt, calm); if (view === 'ride') return arena?.view(cam, dt);
@@ -278,7 +278,7 @@ const World = (() => {
       c.ship.position.set(px, ph + DOCK + low * 1.6 + up, pz + dz); c.ship.rotation.set(u > .72 ? .14 * Math.min(1, up / 9) : a < 1 ? -.1 * (1 - a) : 0, Math.PI * b, 0); c.jet.position.copy(c.ship.position).add(V.set(0, -1.2, 0)); c.jet.material.opacity = low * .9; }
     const f = focus || (hov?.[0] === 'b' ? hov.slice(1) : null) || sel; c.ring.visible = !!f && !!c.b[f]; if (c.ring.visible) { const [x, z, R, h] = PLACE[f]; c.ring.position.set(x, h + .35, z); c.ring.scale.setScalar(R * (1.02 + Math.sin(t * 4) * .015)); }
     for (const k in c.busy) { const g = c.busy[k]; if (g.tick) { g.tick(t, dt); continue; } g.sc.position.y = (Math.sin(t * 1.3) * .5 + .5) * g.h; g.sp.forEach((o, i) => { const a = t * .7 + i * 2.1; o.position.set(Math.cos(a) * g.R * .8, (Math.sin(t * .6 + i * 2) * .5 + .5) * g.h, Math.sin(a) * g.R * .8); o.material.opacity = Math.random() < .55 ? 1 : .15; }); }
-    if (t - shade > (!document.hasFocus() ? 2 : Q.by(2, .25, .12)) || t < shade || Q.l && !fit(c.sun, true)) { shade = t; if (Q.l) fit(c.sun); r.shadowMap.needsUpdate = true; }
+    if (t - shade > (!document.hasFocus() || performance.now() - touched > 60000 ? 2 : Q.by(2, .25, .12)) || t < shade || Q.l && !fit(c.sun, true)) { shade = t; if (Q.l) fit(c.sun); r.shadowMap.needsUpdate = true; }
   }
   function tickOrbit(t, dt) { tickAir(t); U.top.value = 0; Space.tickOrbit(t, dt, air, hov, SLOT); post.fin.uniforms.ex.value = 1; ENVM.forEach(k => { MAT[k].envMapIntensity = 1; }); MAT.win.emissiveIntensity = 1.6; }
   function tickSystem(t, dt) {
@@ -319,13 +319,13 @@ const World = (() => {
   }
   // Schilder in den Hallen weichen einander aus und bleiben im Bild
   let tick = 0, ease = 1, eased = 0; const taken = [];
-  function dodge(l, x, y) {
+  let busy = 0; function dodge(l, x, y) {
     if (l.w) x = l.w > W - 12 ? W / 2 : clamp(x, l.w / 2 + 6, W - l.w / 2 - 6); else return [x, y];
-    let to = y; const way = Halls.now?.spec.scene === 'table' ? 1 : -1; for (let i = 0; i < 14; i++) { const hit = taken.find(q => Math.abs(q[0] - x) < (q[2] + l.w) / 2 + 3 && Math.abs(q[1] - to) < (q[3] + l.h) / 2 + 2); if (!hit) break; to = hit[1] + way * ((hit[3] + l.h) / 2 + 2.5); }
+    let to = y; const free = x, side = () => { x = W <= 820 && busy && to > 190 && to < 262 ? Math.min(free, W - 142 - l.w / 2) : free; }; /* auf dem Handy sitzt rechts oben die Auftragsliste */ side(); const way = Halls.now?.spec.scene === 'table' ? 1 : -1; for (let i = 0; i < 14; i++) { const hit = taken.find(q => Math.abs(q[0] - x) < (q[2] + l.w) / 2 + 3 && Math.abs(q[1] - to) < (q[3] + l.h) / 2 + 2); if (!hit) break; to = hit[1] + way * ((hit[3] + l.h) / 2 + 2.5); side(); }
     taken.push([x, to, l.w, l.h]); l.up = l.up === undefined ? to - y : l.up + (to - y - l.up) * ease; return [x, y + l.up];
   }
   function paintLabels() {
-    taken.length = 0; if (view === 'hall') { const all = tick++ % 30 === 0, at = performance.now(); ease = 1 - Math.exp(-Math.min(500, at - eased) / 70); eased = at; for (const l of labels.values()) if (all || !l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; } } // neue Schilder sofort messen, auf langsamen Rechnern gleich schnell ausweichen
+    taken.length = 0; if (view === 'hall') { const all = tick++ % 30 === 0, at = performance.now(); ease = 1 - Math.exp(-Math.min(500, at - eased) / 70); eased = at; if (all) busy = document.getElementById('jobs')?.offsetWidth; for (const l of labels.values()) if (all || !l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; } } // neue Schilder sofort messen, auf langsamen Rechnern gleich schnell ausweichen
     for (const [k, l] of labels) { let v = null; if (l.view === view && !fight && !(l.t === 'p' && !sy.b?.[l.k])) { if (l.t === 'b' && view === 'colony') { const b = col.b[l.k]; if (b) v = V.set(b.g.position.x, b.g.position.y + Math.min(b.top, 24) + 1.6, b.g.position.z); } else if (l.t === 'b') { v = V.copy(orb.st.position); v.y += 17; } else if (l.t === 'titan') { if (!col.levAway) { v = V.copy(col.levHit.position); v.y += 6; } } else if (l.t === 'dig') { const p = Dig.at(l.k); if (p) v = V.copy(p); } else if (l.t === 'air') { const e = view === 'system' ? sy.fl.get(l.k) : air.get(l.k); if (e) { v = V.copy(e.g.position); v.y += view === 'system' ? 3.4 : 4.6; } } else if (l.t === 'ship') { v = V.copy(orb.ships[l.k].g.position); v.y -= 4.2 * SLOT[l.k][3]; } else if (l.t === 'h') { const e = Halls.now?.at[l.k]; if (e) { v = V.copy(e.g.position); if (Halls.now.spec.scene === 'table') v.z += 3.2; else v.y += Halls.now.tree ? -2.75 : Halls.now.spec.scene === 'star' ? -2.6 : e.top + .5; } } else if (l.t === 'p') { const e = sy.b[l.k]; v = V.copy(e.g.position).addScaledVector(ray3.set(0, 1, 0).applyQuaternion(cam.quaternion), -e.R * 1.12 - 2.6); } }
       if (v) { v.project(cam); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) v = null; } if (!v || focus) { l.el.style.visibility = 'hidden'; continue; } let x = (v.x * .5 + .5) * W, y = (.5 - v.y * .5) * H; if (l.t === 'h') { if (Halls.now.tree && y < (W <= 820 ? 232 : 60)) { l.el.style.visibility = 'hidden'; continue; } [x, y] = dodge(l, x, y); } l.el.style.visibility = 'visible'; l.el.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; l.el.style.zIndex = 1000 - v.z * 900 | 0; }
   }
