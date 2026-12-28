@@ -30,6 +30,9 @@ def research_timer_db(tmp_path, monkeypatch):
     monkeypatch.setattr(dbmod, "DB_PATH", db_file)
     monkeypatch.setattr(models, "DB_PATH", db_file)
     init_db()
+    import migrate
+
+    migrate.main()
     return db_file
 
 
@@ -140,11 +143,11 @@ def test_research_pjax_page_queue_subtitle_matches_status(research_timer_db, mon
     html = res.get_data(as_text=True)
     status = get_research_status(pid, skip_finish=True)
     expected_remaining = int(status["summary"]["first_finish_in"])
-    assert "gc-card-queue-timer" in html
+    assert "gc-mini-queue-card__timer" in html
     assert 'data-timer-kind="research"' in html
     import re
 
-    timer_match = re.search(r'gc-card-queue-timer[^>]*>(\d+)s</div>', html)
+    timer_match = re.search(r'gc-mini-queue-card__timer[^>]*data-timer-kind="research"[^>]*>(\d+)s</span>', html)
     assert timer_match, "research queue timer SSR contract missing"
     rendered_remaining = int(timer_match.group(1))
     assert abs(rendered_remaining - expected_remaining) <= 2
