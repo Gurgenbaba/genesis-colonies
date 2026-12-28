@@ -913,6 +913,32 @@ def _player_sections_for_version(entries: List[Dict[str, Any]]) -> List[Dict[str
     return sections
 
 
+def _is_changelog_row(entry: Dict[str, Any]) -> bool:
+    return str(entry.get("source_ref") or "").startswith("changelog:")
+
+
+def _readable_rows(
+    rows: List[Dict[str, Any]], pack: Dict[str, Any] | None, *, tag: str, locale: str | None
+) -> List[Dict[str, Any]]:
+    """The imported changelog is German and written for developers. A version with a written pack shows the
+    pack in the reader's language instead; without one, readers of other languages get the version and its intro.
+    """
+    raw = [r for r in rows if _is_changelog_row(r) and not r.get("is_major_release")]
+    if not raw or (not pack and str(locale or "de").lower().startswith("de")):
+        return rows
+    kept = [r for r in rows if not (_is_changelog_row(r) and not r.get("is_major_release"))]
+    if not pack or any(str(r.get("source_ref") or "").startswith("release:") for r in kept):
+        return kept
+    for section in ("added", "changed", "fixed"):
+        for i, text in enumerate(pack.get(section) or []):
+            row = dict(raw[0], title=str(text)[:200], body=str(text), entry_section=section, is_banner=False)
+            row["id"] = f"{tag}-{section}-{i}"
+            row["source_ref"] = f"release:{tag}:{section}:{i}"
+            row["category"] = "BUGFIX" if section == "fixed" else "FEATURE"
+            kept.append(row)
+    return kept
+
+
 def _version_block_recency(version: Dict[str, Any]) -> Tuple[int, int, int, str]:
     """Newest-first key: major published_at, then version number, then tag."""
     rows = version.get("entries") or []
@@ -950,6 +976,7 @@ def build_player_timeline(
             version_label = str(version.get("version_label") or "").strip()
             clean_label = _sanitize_player_text(version_label.split("*")[0])
             # Prefer curated pack label for known releases (already locale-resolved on entries).
+            pack_slice = None
             try:
                 from game.universe_news_packs import get_pack_locale
 
@@ -963,8 +990,13 @@ def build_player_timeline(
             if major:
                 release_date = str(major.get("published_label") or "")
                 intro = _sanitize_player_text(major.get("body") or "")
-                if not intro or intro == _sanitize_player_text(major.get("title") or ""):
+                # The import stored its intro in one language; the reader gets it in theirs.
+                stored = _is_changelog_row(major) and intro == _major_release_intro(clean_label or version_label, locale="de")
+                if stored or not intro or intro == _sanitize_player_text(major.get("title") or ""):
                     intro = _major_release_intro(clean_label or version_label, locale=locale)
+                if pack_slice and pack_slice.get("intro") and _is_changelog_row(major):
+                    intro = str(pack_slice["intro"]).strip()
+            rows = _readable_rows(rows, pack_slice, tag=tag, locale=locale)
             sections = _player_sections_for_version(rows)
             if not sections and not major:
                 continue
