@@ -10,6 +10,27 @@ import pytest
 pytest_plugins = ["pg_fixtures"]
 
 
+def _uuids_that_pass_the_name_filter():
+    """About 150 tests build player names from ``uuid4().hex[:n]``. Now and then such a random part hits
+    the name filter (for example 1488) and an unrelated test fails, so draw again in that case."""
+    import uuid
+
+    from game.name_policy import validate_player_name
+
+    draw = uuid.uuid4
+
+    def uuid4():
+        while True:
+            value = draw()
+            if all(validate_player_name(f"x_{value.hex[:n]}")[0] for n in range(4, 13)):
+                return value
+
+    uuid.uuid4 = uuid4
+
+
+_uuids_that_pass_the_name_filter()
+
+
 @pytest.fixture(scope="session")
 def _session_default_db(tmp_path_factory):
     """Empty core-schema database for tests that never choose one themselves."""
