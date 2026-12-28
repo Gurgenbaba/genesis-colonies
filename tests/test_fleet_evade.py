@@ -454,7 +454,9 @@ def test_wipe_and_locks(world):
     assert fe.get_mode(other[1], other[0], conn=conn) == "defend"
     # GC-PG-DEADLOCK-190: the planet is locked before anything of it is read, and only that one.
     handler = inspect.getsource(fleet_module._handle_attack_arrival)
-    assert handler.index("lock_planet_for_update(") < handler.index("_lock_movement_for_status(")
+    assert handler.index("_lock_attack_for_resolution(") < handler.index("_target_planet_snapshot(")
+    locks = inspect.getsource(fleet_module._lock_attack_for_resolution)
+    assert locks.index("lock_planet_for_update(") < locks.index("_lock_movement_for_status(")
     source = inspect.getsource(fe._evade)
     assert source.index("lock_planet_for_update(conn, planet_id)") < source.index("get_mode(")
     assert source.count("lock_planet_for_update(conn") == 1 and "lock_player" not in source

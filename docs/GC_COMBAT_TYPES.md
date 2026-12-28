@@ -623,5 +623,5 @@ flight_seconds}, emergency_start {evade_stronger, evade_always: {fuel_cost, enou
 `no_planet` or `not_enough_fuel`. With a flag off its routes answer 404 and its fields are missing.
 
 PostgreSQL: `.github/workflows/fairness-pg.yml` runs all migrations and `tests/test_gc_pg_fairness.py` on a real server
-with all three flags on, including workers, attackers and the owner acting at the same moment. As soon as one of the
-flags applies to an attack, it locks the planet and then the attack before it reads the defender.
+with all three flags on, including workers, attackers and the owner acting at the same moment. Every attack locks the
+planet and then its movement before it reads the defender (GC-COMBAT-ONCE-001, `tests/test_gc_pg_combat_resolve_once.py`).
