@@ -436,8 +436,9 @@ def test_api_planets_active_switch_returns_fresh_colony_resources(switcher_db, m
     assert body["ok"] is True
     st = body["state"]
     assert st["active_planet_id"] == hw_id
-    assert int(st["resources"]["metal"]) == 100
-    assert int(st["player"]["metal"]) == 100
+    # Production keeps running between the setup and the answer; the colony would show 9000.
+    assert 100 <= int(st["resources"]["metal"]) < 1000
+    assert 100 <= int(st["player"]["metal"]) < 1000
 
 
 def test_planet_evolution_template_no_switch_or_colonize_ui():
