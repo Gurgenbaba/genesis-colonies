@@ -1914,14 +1914,16 @@ def serialize_catalog_for_client(*, conn, player_id: Optional[int] = None) -> Di
         titan_cap_max = get_companion_capacity(int(player_id), conn=conn) >= int(
             MAX_COMPANION_CAPACITY
         )
-    from .comeback_event import last_day_label, reference_bps, sale_fields, shop_discount_bps, shop_percent
+    from .comeback_event import last_day_label, reference_bps, sale_fields, saving_percent, shop_discount_bps
 
     sale_bps = shop_discount_bps(player_id)
+    saving = 0
     if sale_bps:
         from .server_events import active_shop_discount_bps
 
         sale_bps = max(sale_bps, int(active_shop_discount_bps(conn=conn) or 0))
         used_bps = reference_bps(conn)
+        saving = saving_percent(sale_bps, used_bps)
     out = []
     for p in products:
         entry = dict(p)
@@ -1976,7 +1978,7 @@ def serialize_catalog_for_client(*, conn, player_id: Optional[int] = None) -> Di
         "enabled": is_shop_enabled(),
         "products": out,
         "providers": _available_providers(),
-        **({"sale": {"percent": shop_percent(), "until": last_day_label()}} if sale_bps else {}),
+        **({"sale": {"percent": saving, "until": last_day_label()}} if saving else {}),
     }
 
 

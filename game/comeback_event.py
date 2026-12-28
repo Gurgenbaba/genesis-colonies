@@ -384,7 +384,7 @@ def build_state(player_id: int, *, conn, now: Optional[float] = None) -> Dict[st
         "need_level": plan["who"]["need_level"],
         "level": plan["who"]["level"],
         "open_at": plan["who"]["open_at"],
-        "discount": shop_percent(),
+        "discount": saving_percent(shop_percent() * 100, reference_bps(conn, now=ts)),
     }
     if "welcome" in plan["gifts"]:
         out["welcome"] = show("welcome", WELCOME)
@@ -515,6 +515,11 @@ def reference_bps(conn, *, now: Optional[float] = None) -> int:
             if str(effect.get("kind") or "") == KIND_SHOP_DISCOUNT_BPS:
                 best = max(best, int(effect.get("bps") or 0))
     return best
+
+
+def saving_percent(bps: int, used_bps: int) -> int:
+    """The only percentage players may see: the saving against the lowest price of the last 30 days, not the list price."""
+    return max(0, int(bps) - int(used_bps)) * 100 // max(1, 10000 - int(used_bps))
 
 
 def sale_fields(price_cents: int, bps: int, used_bps: int) -> Dict[str, Any]:

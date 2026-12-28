@@ -549,6 +549,32 @@ def test_reference_price_is_the_lowest_of_the_last_thirty_days(me, monkeypatch):
     assert ce.sale_fields(1000, 2500, 3000) == {"sale_cents": 750}  # was cheaper before: no crossed out price
 
 
+def test_shown_percentage_is_the_saving_against_the_crossed_out_price(me, monkeypatch):
+    from game.shop import serialize_catalog_for_client
+
+    assert [ce.saving_percent(2500, used) for used in (0, 1500, 2000, 2500, 3000)] == [25, 11, 6, 0, 0]
+    live(monkeypatch)
+    start = ce.fixed_start()
+
+    def shown():
+        conn = db()
+        try:
+            return serialize_catalog_for_client(player_id=me, conn=conn), ce.build_state(me, conn=conn)["discount"]
+        finally:
+            conn.close()
+
+    shop, hall = shown()
+    assert shop["sale"]["percent"] == hall == 25
+    for slug, bps, want in (("zwanzig", 2000, 6), ("dreissig", 3000, 0)):
+        sql("INSERT INTO server_events (slug, title, starts_at, ends_at, enabled, effects_json, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, 1, 1)",
+            slug, slug, int(start - 9 * 86400), int(start - 8 * 86400), json.dumps([{"kind": "shop_discount_bps", "bps": bps}]))
+        shop, hall = shown()
+        assert hall == want and shop.get("sale", {}).get("percent", 0) == want
+        # the general number never promises more than any single product keeps, and the price itself stays
+        assert all(p.get("sale_percent", 0) >= want for p in shop["products"])
+        assert next(p for p in shop["products"] if p["sku"] == "tk_pack_m")["sale_cents"] == 225
+
+
 def test_recovered_full_price_payment_is_recorded_as_paid(me, monkeypatch):
     live(monkeypatch)
     assert order(me, events=False)["amount_cents"] == 299
