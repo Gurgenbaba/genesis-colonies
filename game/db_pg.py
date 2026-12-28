@@ -12,7 +12,8 @@ from __future__ import annotations
 import os
 import threading
 import time
-from typing import Any, Iterable, Optional, Sequence
+from contextlib import contextmanager
+from typing import Any, Iterable, Iterator, Optional, Sequence
 
 from game import pg_request_reads
 
@@ -420,6 +421,18 @@ class PgConnection:
         self._in_tx = True
         pg_request_reads.forget_for(pg_request_reads.LOCK, "")
         return True
+
+    @contextmanager
+    def single_reads(self) -> Iterator[None]:
+        """Reads that stand alone: no BEGIN in front and no ROLLBACK behind. Inside a transaction nothing changes."""
+        alone = getattr(self._conn, "autocommit", None) is False and self._status() == 0 and not self._in_tx
+        if alone:
+            self._conn.autocommit = True  # only a flag of the client, psycopg sends nothing
+        try:
+            yield
+        finally:
+            if alone:
+                self._conn.autocommit = False
 
     @property
     def in_transaction(self) -> bool:

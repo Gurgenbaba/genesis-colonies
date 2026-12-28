@@ -1124,31 +1124,22 @@ def get_player_stats(*, conn: sqlite3.Connection | None = None) -> dict:
     try:
         cur = c.cursor()
 
-        total_players = get_registered_player_count(conn=c)
-
         from .presence_store import effective_last_seen_scalar_sql
 
         last_seen_expr = effective_last_seen_scalar_sql(player_alias="p")
+        # One pass over the players for all four numbers.
         cur.execute(
-            f"SELECT COUNT(*) AS c FROM players p WHERE {last_seen_expr} >= ?",
-            (day_ago,),
+            f"""
+            SELECT COUNT(*) AS total_players,
+                   COALESCE(SUM(CASE WHEN s.seen >= ? THEN 1 ELSE 0 END), 0) AS active_24h,
+                   COALESCE(SUM(CASE WHEN s.seen >= ? THEN 1 ELSE 0 END), 0) AS active_7d,
+                   COALESCE(SUM(CASE WHEN s.seen >= ? THEN 1 ELSE 0 END), 0) AS online_now
+            FROM (SELECT {last_seen_expr} AS seen FROM players p) s
+            """,
+            (day_ago, week_ago, now - ONLINE_WINDOW_SEC),
         )
-        active_24h = int(cur.fetchone()["c"])
-
-        cur.execute(
-            f"SELECT COUNT(*) AS c FROM players p WHERE {last_seen_expr} >= ?",
-            (week_ago,),
-        )
-        active_7d = int(cur.fetchone()["c"])
-
-        online_now = get_online_player_count(conn=c, now=now)
-
-        return {
-            "total_players": total_players,
-            "active_24h": active_24h,
-            "active_7d": active_7d,
-            "online_now": online_now,
-        }
+        row = cur.fetchone()
+        return {key: int(row[key]) for key in ("total_players", "active_24h", "active_7d", "online_now")}
     finally:
         if own_conn:
             c.close()

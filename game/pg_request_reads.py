@@ -12,10 +12,13 @@ Private helper of ``game.db_pg``. Two things, both only for the checkout that is
    A savepoint around reads that were all answered from the store is never sent. As long as only plain reads
    followed a savepoint, the next one marks exactly the same state: the old one is used again under its new
    name instead of being released and set anew.
+
+``GC_PG_REQUEST_READS=off`` switches both off without a new build.
 """
 
 from __future__ import annotations
 
+import os
 import re
 import time
 from functools import lru_cache
@@ -37,7 +40,7 @@ _SOURCES = re.compile(r"\b(?:FROM|JOIN)\s+(\(|\"?\w+)", re.I)
 REFERENCE_TABLES = frozenset({
     "game_settings", "gd_galaxy_state", "gd_galaxy_personality_state", "gd_resolution_state", "gd_emergency_state",
     "alliance_technologies", "alliance_buildings", "player_commander", "player_commander_skills",
-    "player_active_boosters", "server_events", "users",
+    "player_active_boosters", "server_events", "users", "alliances", "alliance_members",
 })
 
 # One id, no ORDER BY / LIMIT: the only shape ``prime`` may turn into an IN list.
@@ -127,6 +130,8 @@ def enable_for_request(conn: Any) -> None:
     """Switch both savings on for the pinned checkout until the request ends."""
     ctx = _g()
     if ctx is None or getattr(ctx, "gc_pg_request_connection", None) is not conn:
+        return
+    if os.environ.get("GC_PG_REQUEST_READS", "on").strip().lower() in ("0", "off", "false", "no"):
         return
     if getattr(ctx, "gc_pg_reads", None) is None:
         ctx.gc_pg_reads = {}

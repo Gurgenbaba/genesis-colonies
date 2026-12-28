@@ -11445,6 +11445,7 @@ def _payload_from_live_context(
     panel_page: str = "",
     panel_tab: Optional[str] = None,
     timekeeper_snapshot: Optional[Dict[str, Any]] = None,
+    slim: bool = False,
     conn=None,
 ) -> Dict[str, Any]:
     """Build JSON payload from an already-refreshed live context."""
@@ -11551,7 +11552,7 @@ def _payload_from_live_context(
         except Exception:
             payload["timekeeper"] = {"ready": False, "balance_sec": 0, "label": "0min"}
 
-    if not timekeeper_partial:
+    if not timekeeper_partial and not slim:
         try:
             from game.commander_classes import serialize_for_client as serialize_commander
 
@@ -11801,18 +11802,19 @@ def _payload_from_live_context(
     server_event_rows = None
     active_booster_rows = None
     if not timekeeper_partial:
-        try:
-            from game.battle_pass import serialize_for_client as bp_serialize
+        if not slim:  # slim: the nav badge counts for itself
+            try:
+                from game.battle_pass import serialize_for_client as bp_serialize
 
-            # Build once per game-state request. The same state feeds the premium payload
-            # and the nav claimable badge.
-            battle_pass_state = bp_serialize(
-                int(user_id),
-                conn=conn,
-                include_tracks=not lightweight and not action_slim,
-            )
-        except Exception:
-            battle_pass_state = {"ready": False}
+                # Build once per game-state request. The same state feeds the premium payload
+                # and the nav claimable badge.
+                battle_pass_state = bp_serialize(
+                    int(user_id),
+                    conn=conn,
+                    include_tracks=not lightweight and not action_slim,
+                )
+            except Exception:
+                battle_pass_state = {"ready": False}
 
         with perf_span("payload.nav_badges"):
             try:
@@ -12012,7 +12014,8 @@ def _payload_from_live_context(
         except Exception:
             payload["login_rewards"] = {"ready": False, "available": False}
 
-        payload["battle_pass"] = battle_pass_state
+        if not slim:
+            payload["battle_pass"] = battle_pass_state
 
     if include_panel:
         try:
@@ -12035,7 +12038,7 @@ def _payload_from_live_context(
 
     # GC-PERF-NAV-007: diet + mutation action states both discard
     # player_stats. Do not run universe-wide presence counts just to pop them.
-    if not lightweight and not action_slim:
+    if not lightweight and not action_slim and not slim:
         try:
             from game.models import get_player_stats
 
@@ -12190,7 +12193,7 @@ def _payload_from_live_context(
     except Exception:
         pass
 
-    if not lightweight and not action_slim:
+    if not lightweight and not action_slim and not slim:
         try:
             from game.planet_evolution.teaser import get_overview_planet_teaser
 
@@ -12210,7 +12213,7 @@ def _payload_from_live_context(
         except Exception:
             payload["planet_teaser"] = {"visible": False}
 
-    if not lightweight and not action_slim:
+    if not lightweight and not action_slim and not slim:
         try:
             from game.codex import codex_for_game_state
 
@@ -12251,10 +12254,14 @@ def _build_game_state_payload(
     conn=None,
     authenticated_user_id: Optional[int] = None,
     timekeeper_snapshot: Optional[Dict[str, Any]] = None,
+    slim: bool = False,
 ) -> Tuple[dict, int]:
     """
     Zentraler Spielzustand für Polling + AJAX-Refresh (kein Page-Reload).
     Returns (payload, player_id).
+
+    slim: without codex, battle_pass, commander, player_stats and planet_teaser (not even built);
+    a panel answer then carries poll_version for the next ?since= poll.
     """
     if authenticated_user_id is not None:
         user_id = int(authenticated_user_id or 0)
@@ -12308,6 +12315,7 @@ def _build_game_state_payload(
             panel_page=page,
             panel_tab=panel_tab,
             timekeeper_snapshot=timekeeper_snapshot,
+            slim=slim,
             conn=conn,
         )
         from game.live_state import current_action_perf
@@ -12325,6 +12333,10 @@ def _build_game_state_payload(
                 clear_diet_poll_fingerprint(user_id)
             except Exception:
                 pass
+            if slim:
+                from game.live_state import attach_poll_version
+
+                attach_poll_version(payload)
         return payload, user_id
     finally:
         try:
@@ -12615,6 +12627,7 @@ def api_game_state():
     since_raw = request.args.get("since", "").strip()
     delta_raw = os.environ.get("GC_STATE_DELTA", "1").strip().lower()
     delta_enabled = delta_raw not in ("0", "false", "no", "off")
+    slim = request.args.get("slim", "").lower() in ("1", "true", "yes")
 
     # GC-PERF-STATE-004: idle diet short-circuit before expensive payload build.
     if delta_enabled and since_raw.isdigit() and not want_panel and not delta_keys:
@@ -12647,11 +12660,13 @@ def api_game_state():
             force_include_panel=True,
             panel_page=panel_page,
             panel_tab=panel_tab,
+            slim=slim,
         )
     else:
         payload, _player_id = _build_game_state_payload(
             include_panel=False,
             finish_source="game_state",
+            slim=slim,
         )
     if not payload.get("ok"):
         return jsonify({"ok": False, "error": "not_logged_in"}), 401
