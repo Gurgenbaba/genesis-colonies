@@ -1,0 +1,45 @@
+// Leitstand, nur fuer Admins geladen: Bereiche der Verwaltung als Raum. Gefaehrliches (Wipe, Reset, Balance, Server) bleibt bewusst im klassischen Fenster.
+// Ein Pult: urls = was es liest, view = was es zeigt. T bringt die Helfer aus decks.js mit.
+const Desk = (() => {
+const A = '/api/admin/', arr = v => Array.isArray(v) ? v : v ? Object.values(v) : [];
+const TINT = { active: 'grn', scheduled: 'amb', ended: 'wht', disabled: 'wht' };
+const DAY = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const ROOM = {
+  events: { urls: { ev: 'events' }, view({ ev }, { t, n, act, day, dur, now }) {
+    const kinds = Object.fromEntries(arr(ev.kinds).map(k => [k.kind, t(k.label_key, k.kind)])), effects = L => arr(L).map(e => ({ name: kinds[e.kind] || e.kind, n: e.kind === 'shop_discount_bps' ? `−${(e.mult ?? e.bps ?? e.value ?? 0) / 100} %` : `×${e.mult ?? e.value}` })), L = arr(ev.events);
+    const live = L.filter(e => e.status === 'active' || e.status === 'scheduled');
+    return { head: [[t('admin_events_kpi_active'), L.filter(e => e.status === 'active').length]], items: [
+      ...live.map(e => ({ id: 'e' + e.id, kind: 'capsule', big: true, ready: e.status === 'active', tint: TINT[e.status], name: t(e.title_key, e.title), value: t('admin_events_status_' + e.status), timer: e.status === 'active' ? e.ends_at : e.starts_at, sub: `${day(e.starts_at)} – ${day(e.ends_at)}`, steps: effects(e.effects), acts: [act(t('v2_off'), `${A}events/${e.id}`, { enabled: false }, { method: 'PATCH', sure: true, back: true })] })),
+      ...arr(ev.presets).map(p => ({ id: 'p' + p.id, kind: 'capsule', tint: 'cy', name: t(p.title_key, p.title), sub: t('admin_events_presets_title'), steps: [...effects(p.effects), ...(p.has_world_boss ? [{ name: t('admin_events_preset_wb') }] : [])], acts: [act(t('admin_events_preset_apply'), `${A}events/presets/${encodeURIComponent(p.id)}/apply`, { tz_offset_minutes: -new Date().getTimezoneOffset(), force_world_boss: false }, { sure: true, back: true })] })),
+      ...arr(ev.schedules).map(s => { const w = s.next_window; return { id: 's' + s.id, kind: 'capsule', tint: s.enabled ? 'amb' : 'wht', dim: !s.enabled, name: s.name, value: t('admin_events_schedule_' + (s.enabled ? 'on' : 'off')), sub: `${t('admin_events_schedules_title')} · ${arr(s.weekdays).map(d => t('admin_events_weekday_' + DAY[d], d)).join(', ')} ${s.local_start_hhmm}`, facts: w?.starts_at ? [[t('admin_events_schedule_next'), day(w.starts_at)]] : [], acts: [act(t(s.enabled ? 'v2_off' : 'v2_on'), `${A}events/schedules/${s.id}`, { enabled: !s.enabled }, { method: 'PATCH', sure: true })] }; }),
+      ...L.filter(e => !live.includes(e)).slice(0, 12).map(e => ({ id: 'e' + e.id, kind: 'capsule', dim: true, tint: 'wht', name: t(e.title_key, e.title), value: t('admin_events_status_' + e.status), sub: `${day(e.starts_at)} – ${day(e.ends_at)}`, steps: effects(e.effects), acts: [] }))] };
+  } },
+  votes: { urls: { st: 'votes/stats', pl: 'votes/players' }, view({ st, pl }, { t, n, day, dur, profile }) {
+    const s = st.summary || {};
+    return { head: [[t('admin_votes_metric_24h'), n(s.rewards_granted_24h)], [t('admin_votes_metric_7d'), n(s.rewards_granted_7d)], [t('admin_votes_metric_pending'), n(s.pending_rewards)]], note: st.ready === false ? t('admin_votes_unavailable') : '', items: [
+      ...arr(st.providers).map(p => ({ id: 'v' + p.provider_key, kind: 'capsule', big: true, tint: 'amb', name: p.display_name, value: n(p.votes_7d), sub: t('admin_votes_col_7d'), facts: [[t('admin_votes_metric_player'), n(p.external_votes_7d)], [t('admin_votes_col_votes'), n(p.rewards_granted_7d)], [t('v2_time'), dur(p.cooldown_sec)]], acts: [] })),
+      ...arr(pl.players).map(p => ({ id: 'u' + p.user_id, kind: 'capsule', tint: p.activity === 'active' ? 'cy' : 'wht', dim: p.activity !== 'active', name: p.player_name || p.username, value: n(p.total_votes), sub: day(p.last_seen), facts: [[t('admin_votes_metric_player'), n(p.external_votes)], [t('admin_votes_col_pending'), n(p.pending_rewards)]], steps: arr(p.providers).map(q => ({ name: q.display_name, text: q.can_vote ? t('admin_votes_ready') : dur(q.cooldown_remaining_sec), done: !!q.can_vote })), acts: [{ name: t('v2_profile'), alt: true, run: () => profile(p.user_id) }] }))] };
+  } },
+  queues: { urls: { q: 'queues' }, view({ q }, { t, n, day, thing, act, profile }) {
+    const row = (type, r, key, lvl, end) => ({ id: type + r.id, kind: 'capsule', tint: { build: 'amb', research: 'vio', shipyard: 'cy', defense: 'red' }[type], ready: r.status === 'finished', name: thing(key), value: lvl, timer: end, sub: [r.username, r.planet_name].filter(Boolean).join(' · '), facts: [[t('v2_time'), day(end)]], acts: [act(t('v2_cancel'), `${A}queue/${type}/${r.id}/cancel`, {}, { sure: true, back: true }), ...(r.player_id || r.user_id ? [{ name: t('v2_profile'), alt: true, run: () => profile(r.player_id || r.user_id) }] : [])] });
+    const items = [...arr(q.build_queue).map(r => row('build', r, r.building_type, '', r.finish_time)), ...arr(q.research_queue).map(r => row('research', r, r.tech_key, '', r.finish_at)), ...arr(q.shipyard_queue).map(r => row('shipyard', r, r.ship_key, '×' + n(r.amount), r.finish_at)), ...arr(q.defense_queue).map(r => row('defense', r, r.defense_key, '×' + n(r.amount), r.finish_at))];
+    return { head: [[t('admin_queues_title'), items.length]], items };
+  } },
+  fleets: { urls: { fl: 'fleets', lk: 'fleet-mission-locks' }, view({ fl, lk }, { t, n, act, day, now, mission, profile }) {
+    const reason = r => t('admin_fleet_lock_reason_' + r, r || '');
+    return { head: [[t('admin_fleets_active_title'), fl.count || 0]], items: [
+      ...arr(fl.movements).map(m => ({ id: 'm' + m.id, ship: 'falcon_interceptor', tint: { returning: 'grn', holding: 'amb' }[m.status] || 'hot', name: m.player_name, value: mission(m.mission_type), sub: `${m.origin_name} → ${m.target_coords}`, timer: now() + (m.remaining_seconds || 0), facts: [[t('admin_events_col_status'), t('admin_fleet_status_' + m.status, m.status)], ['×', n(m.ship_count)]], cost: Object.fromEntries(Object.entries(m.resources || {}).filter(e => e[1] > 0)), free: true, acts: [{ name: t('v2_profile'), alt: true, run: () => profile(m.player_id) }] })),
+      ...Object.entries(lk.locks || {}).map(([k, v]) => ({ id: 'l' + k, kind: 'capsule', tint: v.locked ? 'red' : 'grn', name: mission(k), value: t('admin_fleet_lock_status_' + (v.locked ? 'locked' : 'active')), sub: t('admin_fleet_mission_locks'), text: t('admin_fleet_mission_locks_hint'), facts: [...(v.locked && v.reason ? [[t('admin_fleet_lock_reason_col'), reason(v.reason)]] : []), ...(v.locked_until ? [[t('admin_fleet_lock_until_col'), day(v.locked_until)]] : [])],
+        fields: v.locked ? [] : [{ k: 'reason', label: t('admin_fleet_lock_reason_col'), type: 'select', options: ['maintenance', 'event', 'exploit', 'manual'].map(r => [r, reason(r)]) }],
+        acts: [act(t(v.locked ? 'admin_fleet_lock_unlock' : 'admin_fleet_lock_lock'), A + 'fleet-mission-locks', f => ({ mission: k, locked: !v.locked, reason: f.reason || null }), { sure: true })] }))] };
+  } },
+  audit: { urls: { au: 'audit-log' }, view: ({ au }, { t, day }) => ({ items: arr(au.entries).map(e => ({ id: 'a' + e.id, kind: 'capsule', tint: /ban|delete|wipe|reset|clear/.test(e.action) ? 'red' : 'cy', name: String(e.action).replace(/_/g, ' '), value: day(e.created_at), sub: `${e.admin_username} → ${[e.target_type, e.target_id].filter(Boolean).join(' ')}`, steps: Object.entries(e.payload || {}).map(([k, v]) => ({ name: k.replace(/_/g, ' '), text: typeof v === 'object' ? JSON.stringify(v) : String(v) })), acts: [] })) }) },
+  performance: { urls: { pf: 'performance' }, view({ pf }, { t, n }) {
+    const p = pf.performance || pf, x = p.process || {}, r = p.requests?.['5m'] || {}, ms = v => `${n(Math.round(v || 0))} ms`;
+    return { head: [[t('admin_perf_status'), String(p.status || '-').toUpperCase()], [t('admin_perf_memory'), `${n(Math.round(x.rss_mb || 0))} MB`], [t('admin_perf_p95'), ms(r.p95_ms)]], note: arr(p.routes).length ? '' : t('admin_perf_empty'), items: [
+      ...arr(p.routes).map((q, i) => ({ id: 'r' + i, kind: 'capsule', big: i < 3, tint: q.p95_ms >= 1500 ? 'red' : q.p95_ms >= 500 ? 'amb' : 'grn', name: q.route, value: ms(q.p95_ms), sub: `${n(q.request_count)} ×`, facts: [[t('admin_perf_p50'), ms(q.p50_ms)], [t('admin_perf_p95'), ms(q.p95_ms)], ['max', ms(q.max_ms)], ['SQL', n(Math.round(q.avg_query_count || 0))], ['DB', ms(q.avg_db_ms)]], acts: [] })),
+      ...arr(p.components).slice(0, 15).map((q, i) => ({ id: 'c' + i, kind: 'capsule', tint: 'vio', name: String(q.component).replace(/[._]/g, ' '), value: ms(q.avg_ms), sub: t('admin_perf_col_component'), facts: [['×', n(q.samples)], ['%', Math.round((q.share || 0) * 100)]], acts: [] }))] };
+  } },
+};
+return { has: k => !!ROOM[k], async load(k, api) { const U = Object.entries(ROOM[k].urls), R = await Promise.all(U.map(e => api(A + e[1]))), bad = R.find(r => !r.ok); return { k, bad, ...Object.fromEntries(U.map((e, i) => [e[0], R[i]])) }; }, view: (d, T) => ROOM[d.k].view(d, T) };
+})();

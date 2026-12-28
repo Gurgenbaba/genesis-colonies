@@ -530,6 +530,7 @@ def test_admin_hall_is_for_admins_only(client, monkeypatch):
     monkeypatch.setenv("GC_V2_WORLD", "on")
     boot = lambda: json.loads(re.search(r'<script id="gc-v2" type="application/json">(.*?)</script>', client.get("/v2").get_data(as_text=True), re.S).group(1))
     assert "admin" not in {page["key"] for page in boot()["pages"]["list"]}
+    assert "v2/desk.js" not in client.get("/v2").get_data(as_text=True)
     assert client.get("/api/v2/page/admin").status_code == 404
     assert "/v2" not in client.get("/admin").headers.get("Location", "")
 
@@ -542,6 +543,7 @@ def test_admin_hall_is_for_admins_only(client, monkeypatch):
     assert data["players"]["players"][0]["username"] == "v2_user"
     assert len(data["boss"]["definitions"]) == 4 and data["tickets"]["ok"] and data["health"]["ok"]
     assert client.get("/admin").headers["Location"].endswith("/v2#admin")
+    assert "v2/desk.js" in client.get("/v2").get_data(as_text=True)
     # the desks open the classic sections as windows inside the world
     assert client.get("/admin?tab=balance", headers={"Sec-Fetch-Dest": "iframe"}).status_code == 200
 
@@ -550,6 +552,30 @@ def test_every_admin_section_has_a_desk():
     tabs = set(re.findall(r'data-admin-tab="([a-z_]+)"', (ROOT / "templates" / "admin_panel.html").read_text(encoding="utf-8")))
     desk = re.search(r"const DESK = (.*?)\]\];", (V2 / "decks.js").read_text(encoding="utf-8"), re.S).group(1)
     assert len(tabs) > 20 and not {tab for tab in tabs if not re.search(rf"\b{tab}: ", desk)}
+
+
+def test_admin_rooms_read_known_addresses_and_leave_the_dangerous_ones_alone(client):
+    import app as app_module
+
+    source = (V2 / "desk.js").read_text(encoding="utf-8")
+    readable = {rule.rule for rule in app_module.app.url_map.iter_rules() if "GET" in rule.methods}
+    rooms = re.findall(r"^  (\w+): \{ urls: \{ ([^}]+) \}", source, re.M)
+    assert [name for name, _urls in rooms] == ["events", "votes", "queues", "fleets", "audit", "performance"]
+    conn = dbmod.db()
+    conn.execute("UPDATE users SET is_admin = 1 WHERE id = ?", (client.uid,))
+    conn.commit()
+    conn.close()
+    for _name, urls in rooms:
+        for url in re.findall(r"'([^']+)'", urls):
+            assert f"/api/admin/{url}" in readable
+            assert client.get(f"/api/admin/{url}").get_json()["ok"], url
+    writes = re.findall(r"\$\{A\}([^`]+)`|A \+ '([^']+)'", source)
+    writes = {a or b for a, b in writes}
+    assert writes and {address.split("/")[0] for address in writes} == {"events", "queue", "fleet-mission-locks"}
+    assert not [address for address in writes if "delete" in address]
+    # everything that changes something asks twice
+    acts = re.findall(r"act\(t\((?:[^()]|\([^()]*\))*\)[^\n]*?(?=act\(|\] )", source)
+    assert acts and all("sure: true" in act for act in acts)
 
 
 def test_story_voice_package_is_installed_with_the_app():
