@@ -8,6 +8,7 @@
 <link rel="icon" href="{{ url_for('static', filename='img/res/Energie.webp') }}" type="image/webp">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&family=Orbitron:wght@600;800&family=Inter:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="{{ url_for('static', filename='v2/world.css') }}?v={{ GC_ASSET_VERSION }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='v2/duel.css') }}?v={{ GC_ASSET_VERSION }}">
 </head>
 <body>
 <canvas id="world" aria-label="{{ T('v2_colony') }}"></canvas>
@@ -30,6 +31,7 @@
 <div id="pop" role="dialog" hidden></div>
 <div id="room" role="dialog" aria-modal="true"></div>
 <div id="sheet" role="region" aria-label="{{ T('v2_sheet_open') }}" hidden></div>
+<div id="duel" role="region" aria-label="{{ T('v2_duel_title') }}" hidden></div>
 <div id="boss" hidden></div>
 <div id="deck" hidden></div>
 <div id="menu" role="dialog" aria-label="{{ T('v2_menu') }}" hidden></div>
@@ -39,6 +41,6 @@
 <script id="gc-v2" type="application/json">{{ v2_boot|tojson }}</script>
 <script>window.GC_V2_FLASH = {{ get_flashed_messages(with_categories=true)|tojson }}; window.GC_V2_MESHES = {{ {"ships": url_for("static", filename="v2/meshes/ships.bin") ~ "?v=" ~ GC_ASSET_VERSION, "city": url_for("static", filename="v2/meshes/city.bin") ~ "?v=" ~ GC_ASSET_VERSION, "deck": url_for("static", filename="v2/meshes/deck.bin") ~ "?v=" ~ GC_ASSET_VERSION}|tojson }}; window.GC_V2_PACKS = {{ {"gear": url_for("static", filename="v2/meshes/gear.bin") ~ "?v=" ~ GC_ASSET_VERSION, "loot": url_for("static", filename="v2/meshes/loot.bin") ~ "?v=" ~ GC_ASSET_VERSION}|tojson }}; window.GC_V2_TITANS = { {% for k in ('ancient_leviathan', 'planet_eater', 'rogue_ai_nexus', 'void_titan') %}{{ k }}: {{ (url_for("static", filename="v2/meshes/titan_" ~ k ~ ".bin") ~ "?v=" ~ GC_ASSET_VERSION)|tojson }}, {% endfor %}};</script>
 <script src="{{ three_js_url }}" crossorigin="anonymous"></script>
-{% for name in ('core', 'mesh', 'models', 'titans', 'grow', 'gear', 'fit', 'halls', 'dig', 'life', 'show', 'war', 'space', 'world', 'titansim', 'ride', 'pages', 'voice', 'decks', 'hud', 'sheet', 'live') %}<script src="{{ url_for('static', filename='v2/' ~ name ~ '.js') }}?v={{ GC_ASSET_VERSION }}"></script>
+{% for name in ('core', 'mesh', 'models', 'titans', 'grow', 'gear', 'fit', 'halls', 'dig', 'life', 'show', 'war', 'space', 'world', 'titansim', 'ride', 'pages', 'voice', 'decks', 'hud', 'sheet', 'duel', 'live') %}<script src="{{ url_for('static', filename='v2/' ~ name ~ '.js') }}?v={{ GC_ASSET_VERSION }}"></script>
 {% endfor %}</body>
 </html>

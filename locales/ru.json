@@ -9761,5 +9761,9 @@
   "fleet_evade_saved": "Правило отхода сохранено.",
   "fleet_evade_disabled": "Правило отхода сейчас недоступно.",
   "fleet_evade_invalid_mode": "Такого варианта нет.",
-  "fleet_evade_planet_not_found": "Это не твоя планета."
+  "fleet_evade_planet_not_found": "Это не твоя планета.",
+  "v2_duel_title": "Настроить оборону",
+  "v2_duel_flee": "Когда приходит атака",
+  "v2_duel_save": "Сохранить",
+  "v2_duel_saved": "Оборона сохранена."
 }

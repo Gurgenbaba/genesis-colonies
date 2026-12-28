@@ -9761,5 +9761,9 @@
   "fleet_evade_saved": "Regra de fuga guardada.",
   "fleet_evade_disabled": "A regra de fuga não está disponível de momento.",
   "fleet_evade_invalid_mode": "Esta opção não existe.",
-  "fleet_evade_planet_not_found": "Este não é um dos teus planetas."
+  "fleet_evade_planet_not_found": "Este não é um dos teus planetas.",
+  "v2_duel_title": "Configurar a defesa",
+  "v2_duel_flee": "Quando chega um ataque",
+  "v2_duel_save": "Guardar",
+  "v2_duel_saved": "Defesa guardada."
 }

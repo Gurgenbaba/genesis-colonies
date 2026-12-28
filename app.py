@@ -2654,7 +2654,7 @@ def research_view():
 def v2_world_view():
     """GC-V2-WORLD-001: 3D world on the live game APIs. Flag off -> 404."""
     from game.titan_missions import is_titan_missions_enabled_for
-    from game.v2_world import THREE_JS_URL, build_v2_levels, build_v2_pages, build_v2_texts, is_v2_world_enabled_for
+    from game.v2_world import THREE_JS_URL, build_v2_duel, build_v2_levels, build_v2_pages, build_v2_texts, is_v2_world_enabled_for
 
     user_id = int(session["user_id"])
     if not is_v2_world_enabled_for(user_id):
@@ -2665,7 +2665,7 @@ def v2_world_view():
     return render_template(
         "v2_world.html",
         three_js_url=THREE_JS_URL,
-        v2_boot={"csrf": generate_csrf_token(), "player_id": user_id, "text": build_v2_texts(), "pages": build_v2_pages(), "levels": build_v2_levels(user_id), "alarm": get_notify_sound_settings(user_id).get("notify_attack_sound", 0), "titans": is_titan_missions_enabled_for(user_id)},
+        v2_boot={"csrf": generate_csrf_token(), "player_id": user_id, "text": build_v2_texts(), "pages": build_v2_pages(), "levels": build_v2_levels(user_id), "duel": build_v2_duel(user_id), "alarm": get_notify_sound_settings(user_id).get("notify_attack_sound", 0), "titans": is_titan_missions_enabled_for(user_id)},
     )
 
 

@@ -9761,5 +9761,9 @@
   "fleet_evade_saved": "Regla de huida guardada.",
   "fleet_evade_disabled": "La regla de huida no está disponible ahora.",
   "fleet_evade_invalid_mode": "Esta opción no existe.",
-  "fleet_evade_planet_not_found": "Este no es uno de tus planetas."
+  "fleet_evade_planet_not_found": "Este no es uno de tus planetas.",
+  "v2_duel_title": "Configurar la defensa",
+  "v2_duel_flee": "Cuando llega un ataque",
+  "v2_duel_save": "Guardar",
+  "v2_duel_saved": "Defensa guardada."
 }

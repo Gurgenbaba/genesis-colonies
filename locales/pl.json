@@ -9761,5 +9761,9 @@
   "fleet_evade_saved": "Zapisano zasadę ucieczki.",
   "fleet_evade_disabled": "Zasada ucieczki jest obecnie niedostępna.",
   "fleet_evade_invalid_mode": "Nie ma takiej opcji.",
-  "fleet_evade_planet_not_found": "To nie jest twoja planeta."
+  "fleet_evade_planet_not_found": "To nie jest twoja planeta.",
+  "v2_duel_title": "Ustaw obronę",
+  "v2_duel_flee": "Gdy nadchodzi atak",
+  "v2_duel_save": "Zapisz",
+  "v2_duel_saved": "Obrona zapisana."
 }

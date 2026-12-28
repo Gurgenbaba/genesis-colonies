@@ -9761,5 +9761,9 @@
   "fleet_evade_saved": "Escape rule saved.",
   "fleet_evade_disabled": "The escape rule is not available right now.",
   "fleet_evade_invalid_mode": "This choice does not exist.",
-  "fleet_evade_planet_not_found": "This is not one of your planets."
+  "fleet_evade_planet_not_found": "This is not one of your planets.",
+  "v2_duel_title": "Set up defence",
+  "v2_duel_flee": "When an attack arrives",
+  "v2_duel_save": "Save",
+  "v2_duel_saved": "Defence saved."
 }

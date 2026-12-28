@@ -9761,5 +9761,9 @@
   "fleet_evade_saved": "Règle de fuite enregistrée.",
   "fleet_evade_disabled": "La règle de fuite n’est pas disponible pour le moment.",
   "fleet_evade_invalid_mode": "Ce choix n’existe pas.",
-  "fleet_evade_planet_not_found": "Ce n’est pas une de tes planètes."
+  "fleet_evade_planet_not_found": "Ce n’est pas une de tes planètes.",
+  "v2_duel_title": "Régler la défense",
+  "v2_duel_flee": "Quand une attaque arrive",
+  "v2_duel_save": "Enregistrer",
+  "v2_duel_saved": "Défense enregistrée."
 }

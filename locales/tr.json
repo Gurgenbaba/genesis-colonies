@@ -9761,5 +9761,9 @@
   "fleet_evade_saved": "Kaçış kuralı kaydedildi.",
   "fleet_evade_disabled": "Kaçış kuralı şu anda kullanılamıyor.",
   "fleet_evade_invalid_mode": "Böyle bir seçenek yok.",
-  "fleet_evade_planet_not_found": "Bu senin gezegenlerinden biri değil."
+  "fleet_evade_planet_not_found": "Bu senin gezegenlerinden biri değil.",
+  "v2_duel_title": "Savunmayı ayarla",
+  "v2_duel_flee": "Bir saldırı geldiğinde",
+  "v2_duel_save": "Kaydet",
+  "v2_duel_saved": "Savunma kaydedildi."
 }

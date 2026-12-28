@@ -9761,5 +9761,9 @@
   "fleet_evade_saved": "Fluchtregel gespeichert.",
   "fleet_evade_disabled": "Die Fluchtregel ist zurzeit nicht verfügbar.",
   "fleet_evade_invalid_mode": "Diese Auswahl gibt es nicht.",
-  "fleet_evade_planet_not_found": "Das ist keiner deiner Planeten."
+  "fleet_evade_planet_not_found": "Das ist keiner deiner Planeten.",
+  "v2_duel_title": "Verteidigung einstellen",
+  "v2_duel_flee": "Wenn ein Angriff kommt",
+  "v2_duel_save": "Speichern",
+  "v2_duel_saved": "Verteidigung gespeichert."
 }
