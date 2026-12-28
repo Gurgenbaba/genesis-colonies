@@ -159,7 +159,7 @@ def wanted_for_request() -> bool:
         if request.headers.get("Upgrade"):  # a WebSocket request lives for hours
             return False
         path = str(request.path or "")
-        return path.startswith("/api/") and not path.startswith("/api/admin/")
+        return path == "/v2" or path.startswith("/api/") and not path.startswith("/api/admin/")
     except Exception:
         return False
 

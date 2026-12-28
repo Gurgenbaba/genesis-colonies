@@ -76,6 +76,29 @@ def test_page_carries_texts_and_token(client, monkeypatch):
         assert boot["text"].get(key), key
 
 
+def test_page_starts_the_opening_tasks_without_the_classic_shell(client, monkeypatch):
+    """The shell built rank, HUD, codex and news for a page that shows none of it, but it also started the tasks."""
+    import game.universe_news as news
+    from game.db import db
+
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+
+    seen = []
+    monkeypatch.setattr(news, "sidebar_release_nav", lambda *a, **k: seen.append("news") or {})
+    monkeypatch.setattr(news, "get_banner_entry", lambda *a, **k: seen.append("banner"))
+    conn = db()
+    conn.execute("DELETE FROM player_initiation;")
+    conn.commit()
+    conn.close()
+    assert client.get("/v2").status_code == 200
+    assert seen == []
+    conn = db()
+    try:
+        assert conn.execute("SELECT COUNT(*) AS n FROM player_initiation;").fetchone()["n"] == 1
+    finally:
+        conn.close()
+
+
 def test_page_has_exactly_one_state_poller(client, monkeypatch):
     monkeypatch.setenv("GC_V2_WORLD", "on")
     html = client.get("/v2").get_data(as_text=True)
