@@ -1,3 +1,3 @@
-**Sammler-Markt**
+**Sammlermarkt**
 
-Auf dem **Sammler Markt** tauschst du Fragmente und Sammelstücke gegen Booster, Werkzeuge und andere Belohnungen.
+Auf dem **Sammlermarkt** tauschst du Fragmente und Sammelstücke gegen Booster, Werkzeuge und andere Belohnungen.

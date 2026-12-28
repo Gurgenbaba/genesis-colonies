@@ -507,7 +507,7 @@ Fehlt dir ein Rohstoff, kannst du ohne Warten weitermachen.
 ## How it works
 
 - Wähle den Planeten, auf dem die Rohstoffe liegen.
-- Öffne den **Trader Hub** und geh zu **Ress Tausch**.
+- Öffne den **Trader Hub** und geh zu **Rohstoffe tauschen**.
 - Wähle, was du gibst und was du willst, und tausche.
 - Es gibt ein Tageslimit für dein ganzes Imperium. Es wächst mit deiner Produktion.
 - Beim **Schrotthändler** verkaufst du Schiffe und bekommst 50 bis 75 Prozent ihrer Kosten zurück.

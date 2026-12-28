@@ -57,7 +57,7 @@ Im richtigen Moment bringen sie dein Imperium schneller voran.
 - Öffne Container und benutze Booster.
 - Wandle Zeit-Gegenstände in **Timekeeper**-Zeit um. Sie gilt für dein ganzes Imperium.
 - Verkürze damit einen laufenden Bau, eine Forschung oder einen Schiffsauftrag.
-- Tausche Fragmente auf dem **Sammler Markt**.
+- Tausche Fragmente auf dem **Sammlermarkt**.
 
 ## Related Systems
 

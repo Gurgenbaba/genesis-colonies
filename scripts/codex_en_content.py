@@ -177,7 +177,7 @@ CODEX_EN_SECTIONS: dict[str, dict[str, object]] = {
         "why": "When one resource is missing, you can go on without waiting.",
         "how_it_works": (
             "- Select the planet that has the resources.\n"
-            "- Open **Trader Hub** and go to **Resource Exchange**.\n"
+            "- Open **Trader Hub** and go to **Trade resources**.\n"
             "- Choose what you give and what you want, then swap.\n"
             "- There is a daily limit for your whole empire. It grows with your production.\n"
             "- At the **Scrap Dealer** you sell ships and get back 50 to 75 percent of their cost."
@@ -934,7 +934,7 @@ CODEX_EN_SECTIONS: dict[str, dict[str, object]] = {
             "- Open containers and use boosters.\n"
             "- Turn time items into **Timekeeper** time. It counts for your whole empire.\n"
             "- Use this time on a running building, research or ship job to shorten it.\n"
-            "- Trade fragments at the **Collector Market**."
+            "- Trade fragments at the **Collector market**."
         ),
         "commander_tips": [
             "Save Timekeeper time for very long jobs.",
@@ -962,12 +962,12 @@ CODEX_EN_SECTIONS: dict[str, dict[str, object]] = {
         ),
     },
     "collector_exchange": {
-        "title": "Collector Market",
-        "quick_help": "Trade fragments for boosters and other rewards at the **Collector Market**.",
-        "summary": "At the **Collector Market** you trade fragments and collectibles for boosters, tools and other rewards.",
+        "title": "Collector market",
+        "quick_help": "Trade fragments for boosters and other rewards at the **Collector market**.",
+        "summary": "At the **Collector market** you trade fragments and collectibles for boosters, tools and other rewards.",
         "why": "Finds you do not need become something useful.",
         "how_it_works": (
-            "- Open **Trader Hub** and go to **Collector Market**.\n"
+            "- Open **Trader Hub** and go to **Collector market**.\n"
             "- Pick one of four specialists. Each one wants different collectibles.\n"
             "- Choose an offer and check whether you have enough.\n"
             "- Trade. The reward usually goes to your **Inventory**.\n"
@@ -985,7 +985,7 @@ CODEX_EN_SECTIONS: dict[str, dict[str, object]] = {
             },
             {
                 "q": "Can I trade Ferronite for Crytite here?",
-                "a": "No, use the **Resource Exchange** in the **Trader Hub** for that.",
+                "a": "No, use **Trade resources** in the **Trader Hub** for that.",
             },
             {
                 "q": "Can I get ships here?",
@@ -993,9 +993,9 @@ CODEX_EN_SECTIONS: dict[str, dict[str, object]] = {
             },
         ],
         "discord_summary": (
-            "**Collector Market**\n"
+            "**Collector market**\n"
             "\n"
-            "At the **Collector Market** you trade fragments and collectibles for boosters, tools and other rewards."
+            "At the **Collector market** you trade fragments and collectibles for boosters, tools and other rewards."
         ),
     },
     "asteroids": {

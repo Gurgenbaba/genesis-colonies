@@ -532,7 +532,7 @@ Abhängigkeit: 965A → 965B → 966* → 967/968 parallel → 969.
 ```yaml
 ---
 codex_id: collector_exchange
-title: "Sammler-Markt"
+title: "Sammlermarkt"
 band: III
 difficulty: intermediate
 estimated_read: 4 min
@@ -559,11 +559,11 @@ teaser_key: codex_unlock_collector_exchange_teaser
 
 ## Quick Help
 
-Tausche auf dem **Sammler Markt** Fragmente gegen Booster und andere Belohnungen.
+Tausche auf dem **Sammlermarkt** Fragmente gegen Booster und andere Belohnungen.
 
 ## Summary
 
-Auf dem **Sammler Markt** tauschst du Fragmente und Sammelstücke gegen Booster, Werkzeuge und andere Belohnungen.
+Auf dem **Sammlermarkt** tauschst du Fragmente und Sammelstücke gegen Booster, Werkzeuge und andere Belohnungen.
 
 ## Why
 
@@ -571,7 +571,7 @@ So wird aus Funden, die du nicht brauchst, etwas Nützliches.
 
 ## How it works
 
-- Öffne den **Trader Hub** und geh zum **Sammler Markt**.
+- Öffne den **Trader Hub** und geh zum **Sammlermarkt**.
 - Wähle einen von vier Spezialisten. Jeder will andere Sammelstücke.
 - Such dir ein Angebot aus und prüfe, ob du genug hast.
 - Tausche. Die Belohnung landet meistens in deinem **Inventar**.
@@ -597,13 +597,13 @@ So wird aus Funden, die du nicht brauchst, etwas Nützliches.
 Nein. Nur dein Bestand sinkt, die Gesamtzahl bleibt.
 
 **Kann ich hier Ferronit gegen Crytite tauschen?**
-Nein, das geht im **Trader Hub** unter **Ress Tausch**.
+Nein, das geht im **Trader Hub** unter **Rohstoffe tauschen**.
 
 **Gibt es hier Schiffe?**
 Ja, einige Angebote des **Schrottmeisters** bringen Schiffe.
 
 ## Discord Summary
 
-**Sammler-Markt**
+**Sammlermarkt**
 
-Auf dem **Sammler Markt** tauschst du Fragmente und Sammelstücke gegen Booster, Werkzeuge und andere Belohnungen.
+Auf dem **Sammlermarkt** tauschst du Fragmente und Sammelstücke gegen Booster, Werkzeuge und andere Belohnungen.
