@@ -742,17 +742,36 @@ def place_bid(
         now = time.time()
         now_i = int(now)
         begin_write_transaction(conn)
-        lock_planet_for_update(conn, int(planet_id))
         cur = conn.cursor()
-        cur.execute(
-            """
-            SELECT * FROM auction_house_listings
-            WHERE id = ? AND status = 'active' AND ends_at > ?
-            LIMIT 1;
-            """,
-            (int(listing_id), now_i),
-        )
-        listing = cur.fetchone()
+        # GC-COMBAT-ONCE-001: the bid pays from one planet and refunds another player's. Both are
+        # locked by ascending id, so two players who outbid each other cannot deadlock. When a
+        # third bid changed the refund planet meanwhile, let go and start again.
+        for _attempt in range(5):
+            cur.execute(
+                "SELECT current_bid_planet_id FROM auction_house_listings WHERE id = ? LIMIT 1;",
+                (int(listing_id),),
+            )
+            peek = cur.fetchone()
+            locked = {int(planet_id), int(peek["current_bid_planet_id"] or 0) if peek else 0} - {0}
+            for pid in sorted(locked):
+                lock_planet_for_update(conn, pid)
+            cur.execute(
+                """
+                SELECT * FROM auction_house_listings
+                WHERE id = ? AND status = 'active' AND ends_at > ?
+                LIMIT 1;
+                """,
+                (int(listing_id), now_i),
+            )
+            listing = cur.fetchone()
+            if not listing or int(listing["current_bid_planet_id"] or planet_id) in locked:
+                break
+            rollback(conn)
+            begin_write_transaction(conn)
+            cur = conn.cursor()
+        else:  # five faster bids in a row
+            rollback(conn)
+            return False, "bid_too_low", {"min_bid": _min_next_bid(listing)}
         if not listing:
             rollback(conn)
             return False, "listing_not_found", None

@@ -2426,11 +2426,17 @@ def auto_distribute_world_boss_rewards(
     contribs = list_contributions(eid, conn=conn, limit=10000)
     paid: List[Dict[str, Any]] = []
     skipped: List[Dict[str, Any]] = []
-    for row in contribs:
-        pid = int(row.get("player_id") or 0)
-        if pid <= 0 or int(row.get("damage") or 0) <= 0:
-            continue
-        result = claim_world_boss_rewards(pid, eid, conn=conn, now=ts)
+    players = [
+        int(row["player_id"])
+        for row in contribs
+        if int(row.get("player_id") or 0) > 0 and int(row.get("damage") or 0) > 0
+    ]
+    # GC-COMBAT-ONCE-001: pay by ascending player id, report in damage order as before.
+    results = {
+        pid: claim_world_boss_rewards(pid, eid, conn=conn, now=ts) for pid in sorted(players)
+    }
+    for pid in players:
+        result = results[pid]
         entry = {
             "player_id": pid,
             "ok": bool(result.get("ok")),

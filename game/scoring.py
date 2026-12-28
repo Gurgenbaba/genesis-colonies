@@ -101,6 +101,25 @@ def increment_destroyed_raw(player_id: int, delta: int, *, conn) -> None:
         )
 
 
+def _lock_score_rows(player_ids, *, conn) -> None:
+    """Both score rows of a fight, by ascending player id, before the read-add-write below.
+
+    Also without a credit for one side: a later phase of the same fight may add it, and then the
+    second row would be locked out of order. SQLite serializes writers and needs nothing.
+    """
+    from .db import get_db_backend
+
+    ids = sorted({int(p) for p in player_ids if int(p) > 0})
+    if get_db_backend() != "postgres" or not ids:
+        return
+    marks = ",".join("?" for _ in ids)
+    conn.execute(
+        f"SELECT player_id FROM player_scores WHERE player_id IN ({marks}) "
+        "ORDER BY player_id FOR NO KEY UPDATE;",
+        tuple(ids),
+    ).fetchall()
+
+
 def record_combat_outcome(
     *,
     attacker_id: int,
@@ -109,21 +128,21 @@ def record_combat_outcome(
     defender_losses: Mapping[str, int],
     conn,
 ) -> None:
-    """Credit destroyed-unit raw score to each side for units they eliminated."""
+    """Credit destroyed-unit raw score to each side for units they eliminated.
+
+    GC-COMBAT-ONCE-001: always by ascending player id. Attacker first deadlocked when two players
+    hit each other at the same moment.
+    """
     atk_id = int(attacker_id)
     def_id = int(defender_id)
+    _lock_score_rows((atk_id, def_id), conn=conn)
+    credits = {}
     if atk_id > 0 and sum((defender_losses or {}).values()) > 0:
-        increment_destroyed_raw(
-            atk_id,
-            compute_destroyed_raw_from_losses(defender_losses),
-            conn=conn,
-        )
+        credits[atk_id] = compute_destroyed_raw_from_losses(defender_losses)
     if def_id > 0 and def_id != atk_id and sum((attacker_losses or {}).values()) > 0:
-        increment_destroyed_raw(
-            def_id,
-            compute_destroyed_raw_from_losses(attacker_losses),
-            conn=conn,
-        )
+        credits[def_id] = compute_destroyed_raw_from_losses(attacker_losses)
+    for player_id in sorted(credits):
+        increment_destroyed_raw(player_id, credits[player_id], conn=conn)
 
 
 def compute_combat_score(fleet_score: int, defense_score: int) -> int:

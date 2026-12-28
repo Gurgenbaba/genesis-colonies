@@ -850,6 +850,9 @@ def _recalculate_ranks_postgres_set_based(conn) -> int:
     """
     _ensure_score_rows(conn)
     cur = conn.cursor()
+    # GC-COMBAT-ONCE-001: the UPDATE below visits the rows in join order; a fight locks two of them
+    # by ascending player id. Take them all in that order first.
+    cur.execute("SELECT player_id FROM player_scores ORDER BY player_id FOR NO KEY UPDATE;")
     cur.execute(
         """
         WITH scored AS (

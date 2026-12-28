@@ -4389,6 +4389,38 @@ def _lock_movement_for_status(
     return bool(row and str(row["status"] or "") == str(expected_status))
 
 
+def _lock_attack_for_resolution(conn, movement: Mapping[str, Any]) -> bool:
+    """GC-COMBAT-ONCE-001: become the only transaction that resolves this attack.
+
+    Taken before anything of the fight is read or written. A worker that comes second waits here,
+    sees that the movement is no longer ``outbound`` and leaves without loot, debris, kills or a
+    report. Lock order: target planet, then movement rows by ascending id, then account rows by
+    ascending player id. The planet comes first because a colony wipe holds it while it recalls
+    the fleets around it.
+    """
+    movement_id = int(movement["id"])
+    target_id = int(movement.get("target_planet_id") or 0)
+    if target_id > 0:
+        lock_planet_for_update(conn, target_id)
+        if (
+            get_db_backend() == "postgres"
+            and int((movement.get("ships") or {}).get("planet_breaker") or 0) > 0
+        ):
+            # This fight may wipe the colony and then recall the attacks that started there. Wait
+            # for those now, before this transaction holds score rows they need to finish.
+            conn.execute(
+                """
+                SELECT id FROM fleet_movements
+                WHERE id = ?
+                   OR (origin_planet_id = ? AND mission_type = 'attack' AND status = 'outbound')
+                ORDER BY id
+                FOR UPDATE;
+                """,
+                (movement_id, target_id),
+            ).fetchall()
+    return _lock_movement_for_status(conn, movement_id, "outbound")
+
+
 def _claim_movement_status(
     conn,
     movement_id: int,
@@ -4752,6 +4784,9 @@ def _handle_attack_arrival(movement: Dict[str, Any], *, conn, now: float) -> boo
     target_id = movement.get("target_planet_id")
     ships = movement.get("ships") or {}
     coords = movement.get("target_coords") or ""
+    # Covers planet, pirate base and world boss targets alike.
+    if not _lock_attack_for_resolution(conn, movement):
+        return False
     from .i18n import get_player_locale
 
     sender_locale = get_player_locale(player_id, conn=conn)
