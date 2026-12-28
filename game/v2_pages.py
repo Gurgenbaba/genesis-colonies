@@ -350,6 +350,11 @@ def load_v2_page(key: str, user_id: int) -> Dict[str, Any] | None:
             out["promo"] = str(sticky.get("code") or "") if alive else ""
         if key == "news":  # the entries are all in the timeline again
             out["news"].pop("entries", None)
+        if key == "inventory":  # every single roll of finished battles: hundreds of KB that no hall shows
+            arena = out["inventory"].get("case_battles") or {}
+            for battle in [arena.get("active"), *(arena.get("lobby") or []), *(arena.get("mine") or [])]:
+                if isinstance(battle, dict):
+                    battle.pop("rolls", None)
     elif key == "banned":
         out = _banned()  # opens its own connection
     elif key == "profile":

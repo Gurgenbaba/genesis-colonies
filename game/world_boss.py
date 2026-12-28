@@ -492,28 +492,36 @@ def lock_event_row(event_id: int, *, conn, snapshot: Optional[Mapping[str, Any]]
 
 
 def get_event_by_id(event_id: int, *, conn) -> Optional[Dict[str, Any]]:
+    return get_events_by_ids([int(event_id)], conn=conn).get(int(event_id))
+
+
+def get_events_by_ids(event_ids: Iterable[int], *, conn) -> Dict[int, Dict[str, Any]]:
+    """Many events with as few reads as possible (id -> event)."""
     if not world_boss_schema_ready(conn):
-        return None
-    row = conn.execute(
-        """
-        SELECT e.*, d.name_key, d.description_key, d.loot_pool_key
-        FROM world_boss_events e
-        LEFT JOIN world_boss_definitions d ON d.boss_key = e.boss_key
-        WHERE e.id = ?
-        LIMIT 1;
-        """,
-        (int(event_id),),
-    ).fetchone()
-    if not row:
-        return None
-    return _event_from_row(
-        row,
-        definition={
-            "name_key": row["name_key"],
-            "description_key": row["description_key"],
-            "loot_pool_key": row["loot_pool_key"],
-        },
-    )
+        return {}
+    ids = sorted({int(event_id) for event_id in event_ids})
+    out: Dict[int, Dict[str, Any]] = {}
+    for start in range(0, len(ids), 400):
+        part = ids[start : start + 400]
+        rows = conn.execute(
+            f"""
+            SELECT e.*, d.name_key, d.description_key, d.loot_pool_key
+            FROM world_boss_events e
+            LEFT JOIN world_boss_definitions d ON d.boss_key = e.boss_key
+            WHERE e.id IN ({",".join("?" for _ in part)});
+            """,
+            tuple(part),
+        ).fetchall()
+        for row in rows:
+            out[int(row["id"])] = _event_from_row(
+                row,
+                definition={
+                    "name_key": row["name_key"],
+                    "description_key": row["description_key"],
+                    "loot_pool_key": row["loot_pool_key"],
+                },
+            )
+    return out
 
 
 def get_active_event_at(
@@ -2281,25 +2289,28 @@ def format_world_boss_news(
     }
 
 
+def world_boss_news_ref(ref: str) -> Tuple[str, int]:
+    """``world_boss:defeat:12`` -> ("defeat", 12); 0 for everything that names no event."""
+    parts = str(ref or "").strip().split(":")
+    if parts[0] != "world_boss":
+        return "", 0
+    try:
+        return parts[1] if len(parts) > 1 else "spawn", max(0, int(parts[2])) if len(parts) > 2 else 0
+    except (TypeError, ValueError):
+        return parts[1], 0
+
+
 def localize_world_boss_news_entry(
     entry: Mapping[str, Any],
     *,
     locale: Optional[str] = None,
     conn=None,
+    events: Optional[Mapping[int, Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Rewrite title/body for world_boss source_ref using the viewer's locale."""
     from .i18n import current_locale, normalize_locale
 
-    ref = str(entry.get("source_ref") or "").strip()
-    if not ref.startswith("world_boss:"):
-        return dict(entry)
-
-    parts = ref.split(":")
-    kind = parts[1] if len(parts) > 1 else "spawn"
-    try:
-        event_id = int(parts[2]) if len(parts) > 2 else 0
-    except (TypeError, ValueError):
-        event_id = 0
+    kind, event_id = world_boss_news_ref(str(entry.get("source_ref") or ""))
     if event_id <= 0:
         return dict(entry)
 
@@ -2309,7 +2320,7 @@ def localize_world_boss_news_entry(
 
         conn = _db()
     try:
-        event = get_event_by_id(event_id, conn=conn)
+        event = get_event_by_id(event_id, conn=conn) if events is None else events.get(event_id)
         if not event:
             return dict(entry)
         loc = normalize_locale(locale) if locale is not None else current_locale()
