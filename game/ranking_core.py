@@ -1883,7 +1883,17 @@ def get_playercard_ranking_snapshot(
         owns_conn = True
     try:
         scores = format_scores_for_playercard(read_player_scores(int(player_id), conn=conn))
-        category_ranks = get_player_category_ranks(int(player_id), conn=conn)
+        try:
+            category_ranks = get_player_category_ranks(int(player_id), conn=conn)
+        except sqlite3.OperationalError:
+            # A busy database costs the card its ranks, not the whole card.
+            logger.debug(
+                "playercard category ranks unavailable (player_id=%s)",
+                player_id,
+                exc_info=True,
+            )
+            row = conn.execute("SELECT COUNT(*) AS cnt FROM player_scores").fetchone()
+            category_ranks = {"total_players": int(row["cnt"] or 0)}
         rank = category_ranks.get("total")
         total_players = int(category_ranks.get("total_players") or 0)
         if rank is None:

@@ -85,4 +85,4 @@ jobs:
         run: python -m pytest -q -s --tb=line tests/test_gc_perf_pg_navigation_030.py
 
       - name: V2 answers with and without the request store
-        run: python -m pytest -q --tb=short tests/test_gc_perf_v2_server_pg.py tests/test_gc_comeback_event_pg.py
+        run: python -m pytest -q --tb=short tests/test_gc_perf_v2_server_pg.py tests/test_gc_comeback_event_pg.py tests/test_gc_pg_colony_arrival.py

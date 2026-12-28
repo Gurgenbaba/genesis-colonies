@@ -128,5 +128,7 @@ def test_research_template_card_queue_markers():
     assert "rq_mini" in html
     assert "render_page_mini_queue_strip" in html
     assert "gc-mini-queue-strip" in macro
-    assert "gc-card-queue-block" in html
+    # GC-PERF-CARD-TIMERS-001: the running job lives in the mini queue only, not on every card.
+    assert "gc-card-queue-block" not in html
+    assert "gc-card-queue-timer" not in html
     assert "research-queue-root" not in html

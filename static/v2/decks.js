@@ -39,7 +39,7 @@ function forest(L) {
 const PAY = { empty_cart: 'shop_cart_empty', already_owned: 'shop_owned', shop_disabled: 'shop_disabled', provider_unconfigured: 'shop_no_providers', public_host_mismatch: 'shop_host_mismatch', paypal_auth_failed: 'shop_paypal_unavailable', paypal_session_failed: 'shop_paypal_unavailable', invalid_return_url: 'shop_invalid_return_url', legal_ack_required: 'legal_ack_required' };
 async function pay(provider, c, f) {
   if (!f.agb || !f.digital) return C.toast(t('legal_ack_required'), true); if (D.wait) return; const d = D; d.wait = true; let r;
-  try { r = await C.api('/api/shop/checkout', { from_cart: true, provider, legal_ack: true, legal_text_version: 'v1', lines: arr(c.items).map(i => ({ sku: i.sku, qty: i.qty })), request_id: C.rid() }); } finally { d.wait = false; }
+  try { r = await C.api('/api/shop/checkout', { from_cart: true, provider, legal_ack: true, lines: arr(c.items).map(i => ({ sku: i.sku, qty: i.qty })), request_id: C.rid() }); } finally { d.wait = false; }
   if (r.ok && r.checkout_url) { location.href = r.checkout_url; return; } if (r.ok && r.order_id) { location.href = '/shop/return?order_id=' + Number(r.order_id); return; }
   C.toast(r.ok ? t('v2_done') : t(PAY[r.reason] || (/^promo_/.test(r.reason) ? 'shop_promo_blocked_checkout' : 'shop_checkout_fail')), !r.ok); await reload();
 }

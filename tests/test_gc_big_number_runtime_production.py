@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import time
+import uuid
 from decimal import Decimal
 from pathlib import Path
 
@@ -129,7 +129,7 @@ def test_live_postgres_projection_roundtrip_above_float_range(pg_parity_db):
     from game.models import create_user, get_homeworld, save_planet
     from game.resources import project_planet_resource_balances
 
-    username = f"PgNoMaxProd{int(time.time() * 1000) % 10_000_000}"
+    username = f"PgNoMaxProd{uuid.uuid4().hex[:7]}"
     ok, reason, user = create_user(username, "Pass!NoMaxProduction99")
     assert ok and user, reason
     player_id = int(user["id"])

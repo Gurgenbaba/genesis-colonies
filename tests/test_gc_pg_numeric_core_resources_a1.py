@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import uuid
 import sqlite3
-import time
 from pathlib import Path
 
 import pytest
@@ -101,7 +101,7 @@ def test_live_postgres_numeric_resource_roundtrip_above_i64(pg_parity_db):
     from game.db import db
     from game.models import create_user, get_homeworld, save_planet, try_spend_resources
 
-    username = f"PgNumericA1{int(time.time() * 1000) % 10_000_000}"
+    username = f"PgNumericA1{uuid.uuid4().hex[:7]}"
     ok, reason, user = create_user(username, "Pass!NumericA1xx99")
     assert ok and user, reason
     player_id = int(user["id"])

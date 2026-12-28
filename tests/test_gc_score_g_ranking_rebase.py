@@ -28,6 +28,9 @@ from game.ranking import compute_player_scores, get_player_score_row, refresh_pl
 
 ROOT = Path(__file__).resolve().parent.parent
 MIGRATE_SCRIPT = ROOT / "migrate.py"
+
+
+@pytest.fixture()
 def temp_db(tmp_path, monkeypatch):
     db_file = tmp_path / "gc_score_g.db"
     monkeypatch.setenv("GC_DB_PATH", str(db_file))

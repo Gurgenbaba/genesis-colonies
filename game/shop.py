@@ -2030,7 +2030,7 @@ def start_checkout(
     ts = float(now if now is not None else time.time())
     legal_meta = {
         "legal_ack": True,
-        "legal_text_version": str(legal_text_version or LEGAL_TEXT_VERSION),
+        "legal_text_version": LEGAL_TEXT_VERSION,  # what this server shows, never what a client claims
         "legal_acked_at": ts,
     }
 

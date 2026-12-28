@@ -10,6 +10,56 @@ import pytest
 pytest_plugins = ["pg_fixtures"]
 
 
+def _uuids_that_pass_the_name_filter():
+    """About 150 tests build player names from ``uuid4()``. Now and then such a random part hits
+    the name filter (for example 1488) and an unrelated test fails, so draw again in that case."""
+    import uuid
+
+    from game.name_policy import validate_player_name
+
+    draw = uuid.uuid4
+
+    def uuid4():
+        while True:
+            value = draw()
+            parts = [value.hex[:n] for n in range(4, 13)] + [f"{value.int % 10**n:0{n}d}" for n in range(4, 13)]
+            if all(validate_player_name(f"x_{part}")[0] for part in parts):
+                return value
+
+    uuid.uuid4 = uuid4
+
+
+_uuids_that_pass_the_name_filter()
+
+
+@pytest.fixture(scope="session")
+def _session_default_db(tmp_path_factory):
+    """Empty core-schema database for tests that never choose one themselves."""
+    import game.db as dbmod
+    from game.models import init_db
+
+    path = tmp_path_factory.mktemp("default_db") / "game.db"
+    with pytest.MonkeyPatch.context() as mp:
+        mp.delenv("DATABASE_URL", raising=False)
+        mp.setenv("GC_DB_BACKEND", "sqlite")
+        mp.setenv("GC_DB_PATH", str(path))
+        init_db()
+    return dbmod.BASE_DIR / "game.db", path
+
+
+@pytest.fixture(autouse=True)
+def _never_use_the_developers_database(_session_default_db):
+    """Without GC_DB_PATH the game falls back to game/game.db: some tests only passed
+    when an older run had left that file behind, and they wrote into the local save.
+    """
+    import game.db as dbmod
+
+    default, replacement = _session_default_db
+    if str(dbmod.DB_PATH) == str(default):
+        dbmod.DB_PATH = replacement
+    yield
+
+
 @pytest.fixture(autouse=True)
 def _reset_auth_rate_limits_between_tests():
     """`game.security._LOGIN_BUCKETS`/`_REGISTER_BUCKETS` are process-global
@@ -27,6 +77,27 @@ def _reset_auth_rate_limits_between_tests():
     from game.security import reset_auth_rate_limits
 
     reset_auth_rate_limits()
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _reset_presence_suppression_between_tests():
+    """`touch_player_online` skips its DB write while a player id is "fresh" in a
+    process-global dict. Every test starts with the same small player ids in a new
+    database, so an earlier test's login could hide the online mark of a later one.
+    """
+    from game.models import clear_presence_local_for_tests
+
+    clear_presence_local_for_tests()
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _reset_galaxy_count_cache_between_tests():
+    """`get_galaxy_max` caches the admin setting for a few seconds across databases."""
+    import game.galaxy as galaxy
+
+    galaxy._GALAXY_MAX_CACHE = (0.0, 0)
     yield
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 import time
 from pathlib import Path
 
@@ -67,7 +68,7 @@ def test_live_postgres_unit_amounts_roundtrip_above_i64(pg_parity_db):
     from game.models import create_user, get_homeworld
     from game.troops import get_planet_troops, set_planet_troops
 
-    username = f"PgNumericB2{int(time.time() * 1000) % 10_000_000}"
+    username = f"PgNumericB2{uuid.uuid4().hex[:7]}"
     ok, reason, user = create_user(username, "Pass!NumericB2xx99")
     assert ok and user, reason
     player_id = int(user["id"])

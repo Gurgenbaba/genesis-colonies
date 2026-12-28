@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import time
+import uuid
 from decimal import Decimal
 from pathlib import Path
 
@@ -75,7 +75,7 @@ def test_live_postgres_pe_ascension_and_event_amounts_are_exact(pg_parity_db, mo
     from game.planet_evolution import events as events_module
     from game.planet_evolution.economy import ensure_special_resource_row
 
-    username = f"PgNumericPERuntime{int(time.time() * 1000) % 10_000_000}"
+    username = f"PgNumericPERuntime{uuid.uuid4().hex[:7]}"
     ok, reason, user = create_user(username, "Pass!NumericPERuntime99")
     assert ok and user, reason
     player_id = int(user["id"])

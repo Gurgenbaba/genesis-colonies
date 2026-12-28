@@ -12,6 +12,7 @@ Live PG: set GC_TEST_POSTGRES_URL (or DATABASE_URL=postgresql://…).
 
 from __future__ import annotations
 
+import uuid
 import importlib.util
 import os
 import sqlite3
@@ -55,7 +56,7 @@ def _seed_score_rows(conn=None) -> None:
         conn = db()
     try:
         for i, score in enumerate((LEX_TRAP, MID, HUGE), start=1):
-            uname = f"P1sc{i}{int(time.time() * 1000) % 100000}{i}"
+            uname = f"P1sc{i}{uuid.uuid4().hex[:7]}{i}"
             ok, reason, user = create_user(uname, f"Pass!{i}xx99Ab")
             assert ok and user, f"create_user failed: {reason}"
             pid = int(user["id"])
@@ -297,7 +298,7 @@ def test_maintenance_bag_ok_on_postgres(pg_parity_db):
 
     conn = db()
     try:
-        ok, _, user = create_user(f"bag_p1_{int(time.time())}", "BagPass!xx")
+        ok, _, user = create_user(f"bag_p1_{uuid.uuid4().hex[:7]}", "BagPass!xx")
         assert ok and user
         pid = int(user["id"])
         conn.execute(

@@ -99,7 +99,7 @@ Settings: `production_speed=1`, `research_speed=1`.
 
 ### Endgame floor
 
-With high nano + `buildtime_tech` + high `build_speed`, many upgrades hit the **1 s** floor. That behaviour is **runtime-correct**; whether it is desired balance is a separate product decision (GC-858B).
+With high nano + `buildtime_tech` + high `build_speed`, many upgrades hit the **10 s** floor. That behaviour is **runtime-correct**; whether it is desired balance is a separate product decision (GC-858B).
 
 ---
 
@@ -123,7 +123,7 @@ With high nano + `buildtime_tech` + high `build_speed`, many upgrades hit the **
 | Player confusion (nano %) | **GC-NANO-BUILDTIME-AUDIT-001** | Docs + tech-card preview (this ticket family) |
 | If perceived slowness is visual | GC-859 | Building hero image LCP audit |
 
-**Do not nerf** until product decides **BALANCE DECISION REQUIRED**.
+**BALANCE DECISION RESOLVED — 10 s floor** for every construction; production mines add the level-aware pacing floor described below.
 
 ---
 

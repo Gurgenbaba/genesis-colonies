@@ -396,6 +396,8 @@ def live(monkeypatch):
 
 def test_page_hall_and_claim_over_http(me, monkeypatch):
     live(monkeypatch)
+    # Played yesterday: without it the first page view also opens the welcome back gift.
+    sql("UPDATE players SET last_seen = ? WHERE id = ?", int(time.time()) - 86400, me)
     monkeypatch.setenv("GC_V2_WORLD", "on")
     c = browser(me)
     boot = c.get("/v2").get_data(as_text=True)

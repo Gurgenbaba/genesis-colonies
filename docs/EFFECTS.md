@@ -228,3 +228,70 @@ Run: `python -m pytest tests/test_effects.py tests/test_game_state_live.py tests
 4. Energy hint CSS class (`overview-energy-ok` / `low` / `zero`) changes without navigation.
 
 `static/main.js` `patchOverviewTable` / `patchOverviewEnergyHint` no-op when the overview partial is not in the DOM (PJAX on other pages); next poll on Overview patches cleanly.
+
+## Player Article
+
+```yaml
+---
+codex_id: threat_net
+title: Deep-Space Threat Net
+band: III
+difficulty: intermediate
+estimated_read: 2 min
+surfaces:
+  - quick_help
+  - codex
+  - faq
+routes:
+  - buildings_view
+  - fleet_view
+related_codex:
+  - fleet
+  - buildings
+  - combat
+terminology: GENESIS_TERMINOLOGY
+unlock:
+  type: building
+  building: radar_array
+teaser_key: codex_unlock_threat_net_teaser
+---
+```
+
+## Quick Help
+
+Radar = Bubble-Kontakte als HUD-Zeilen (Mission + ETA). Incoming-HUD = alles, was auf deine Welten zufliegt.
+
+## Summary
+
+Das **Radar-Array** speist das Threat Net: fremde Flotten in der Scan-Bubble erscheinen als **einzelne Kontaktzeilen** im Fleet-HUD (Mission, Route, ETA). Unabhängig davon siehst du immer Flotten, die **direkt auf deine Planeten** zufliegen (Angriff, Spionage, Stationierung, Transport).
+
+## Why
+
+Frühwarnung entscheidet über Rückruf, Verstärkung und Kasernen-Bereitschaft. Ohne Radar bleiben nur Ziel-Inbound-Alerts — Bubble-Kontakte fehlen.
+
+## How it works
+
+- Baue **Radar-Array**: +2 Scan-Reichweite pro Stufe (plus Commander-Boni).
+- Kontakte in Reichweite: Angriff, Spionage, Stationierung — ab Stufe 1 mit Mission, Koordinaten und ETA im Fleet-HUD.
+- Höhere Intel: Besitzer und Schiffsrollen/Zusammensetzung.
+- **Incoming-HUD**: jede fremde Outbound-Flotte mit Ziel = deine Welt, auch ohne Radar.
+- Spionage-Sonden bleiben eigene Missionen; Threat Net zeigt fremde Aufklärer in der Bubble.
+
+## Related Systems
+
+- fleet
+- buildings
+- combat
+
+## Commander Tips
+
+- Radar auf Grenzkolonien zuerst — Threat Net ist bubble-basiert.
+- Incoming-Alarm und Threat Net ergänzen sich — beide im Fleet-Drawer prüfen.
+
+## FAQ
+
+**Sehe ich Spionage ohne Radar?**
+Ja, wenn die Spionage **dein** Planet als Ziel hat. Radar zeigt zusätzlich Kontakte in der Umgebung.
+
+**Was bedeutet die Intel-Stufe?**
+Höhere effektive Reichweite liefert mehr Details (Besitzer, ungefähre Schiffsrollen, volle Flotte). Mission, Route und ETA sind schon ab Stufe 1 sichtbar.
