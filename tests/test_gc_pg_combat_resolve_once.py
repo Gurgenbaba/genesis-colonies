@@ -134,7 +134,7 @@ def _colony(conn, player):
             INSERT INTO planets (player_id, name, galaxy, system, position, metal, crystal, fuel_cells, last_update)
             VALUES (?, 'Outpost', ?, ?, 14, 0, 0, 5000000, ?);
             """,
-            (player[0], int(home["galaxy"]), int(home["system"]) + 3, time.time()),
+            (player[0], int(home["galaxy"]), int(home["system"]) + (3 if int(home["system"]) < 250 else -3), time.time()),
         ).lastrowid
     )
     conn.execute("INSERT INTO planet_buildings (planet_id) VALUES (?) ON CONFLICT DO NOTHING;", (pid,))

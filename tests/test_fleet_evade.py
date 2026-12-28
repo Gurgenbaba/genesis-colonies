@@ -46,7 +46,7 @@ def _colony(conn, player, system_offset=3):
         INSERT INTO planets (player_id, name, galaxy, system, position, metal, crystal, last_update)
         VALUES (?, 'Haven', ?, ?, ?, 0, 0, ?);
         """,
-        (player[0], home["galaxy"], int(home["system"]) + system_offset, 14, time.time()),
+        (player[0], home["galaxy"], int(home["system"]) + (system_offset if int(home["system"]) < 250 else -system_offset), 14, time.time()),
     )
     pid = int(cur.lastrowid)
     conn.execute("INSERT INTO planet_buildings (planet_id) VALUES (?);", (pid,))
