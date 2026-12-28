@@ -15,13 +15,17 @@ from tests.test_liveops_retention import _player, liveops_db  # noqa: F401  (fix
 ROOT = Path(__file__).resolve().parents[1]
 LOCALES = ("de", "en", "es", "fr", "pl", "pt", "ru", "tr")
 START = 1_800_000_000.0
-END = START + bp.DEFAULT_SEASON_DAYS * 86400
+# UNI1 gave its first season 60 more days, once (bp._recover_expired_default_season_once): it really ends here.
+END = START + (bp.DEFAULT_SEASON_DAYS + bp.DEFAULT_S1_RECOVERY_GRACE_DAYS) * 86400
 
 
 def _season(now=START):
     conn = db()
     try:
         season = bp.get_active_season(conn, now=now)
+        if now == START:
+            season = bp.get_active_season(conn, now=START + bp.DEFAULT_SEASON_DAYS * 86400 + 1)
+            assert season["ends_at"] == END
         conn.commit()
         return season
     finally:
