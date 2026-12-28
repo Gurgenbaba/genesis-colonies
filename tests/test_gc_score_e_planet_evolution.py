@@ -43,7 +43,7 @@ def evo_db(tmp_path, monkeypatch):
     gdb._DB_PATH = None
 
 
-def test_cumulative_planet_research_totals_match_level_costs():
+def test_cumulative_planet_research_totals_match_level_costs(evo_db):
     metal = crystal = 0
     for level in range(1, 3):
         m, c = compute_planet_research_cost("industry_t1_automation", level)

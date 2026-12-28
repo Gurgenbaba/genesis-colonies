@@ -36,6 +36,7 @@ def gd_db(tmp_path, monkeypatch):
     monkeypatch.setattr(dbmod, "DB_PATH", db_file)
     monkeypatch.setattr(models, "DB_PATH", db_file)
     monkeypatch.setattr("game.galaxy._GALAXY_MAX_CACHE", (0.0, 1))  # 60 s cache must not leak between tests
+    monkeypatch.setattr("game.galactic_directives.definitions._CACHE", {"loaded": False})  # one test edits a definition
 
     env = os.environ.copy()
     env["GC_DB_PATH"] = str(db_file)
