@@ -820,7 +820,8 @@ def test_slim_state_only_leaves_out_what_the_3d_world_never_reads(client, monkey
     monkeypatch.setenv("GC_V2_WORLD", "on")
     left_out = {"codex", "battle_pass", "commander", "player_stats", "planet_teaser"}
     url = "/api/game-state?include_panel=1&panel_page=buildings"
-    slim, full = client.get(url + "&slim=1").get_json(), client.get(url).get_json()
+    full = client.get(url).get_json()  # the first visit of a player also creates the season pass row
+    slim = client.get(url + "&slim=1").get_json()
     assert left_out <= set(full) and set(full) - set(slim) == left_out
     assert set(slim) - set(full) == {"poll_version"}
     # the first poll after a panel answer is already the short one
