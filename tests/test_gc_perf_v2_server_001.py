@@ -195,7 +195,14 @@ def test_switch_off_and_scope(monkeypatch):
     for path, kwargs, wanted in (
         ("/api/x", {}, True),
         ("/v2", {}, True),
-        ("/overview", {}, False),
+        ("/overview", {}, True),
+        ("/research", {}, True),
+        ("/research", {"method": "POST"}, False),
+        ("/research_start/mining", {}, False),
+        ("/upgrade/metal_mine", {}, False),
+        ("/shop/return", {}, False),
+        ("/login", {}, False),
+        ("/admin", {}, False),
         ("/api/x", {"method": "POST"}, False),
         ("/api/admin/x", {}, False),
         ("/api/ws", {"headers": {"Upgrade": "websocket"}}, False),
@@ -208,6 +215,13 @@ def test_switch_off_and_scope(monkeypatch):
         g.gc_pg_request_connection = conn
         reads.enable_for_request(conn)
         assert not conn._gc_saves_round_trips
+
+
+def test_every_listed_page_exists_and_can_be_read():
+    import app as app_module
+
+    rules = {rule.rule: rule.methods for rule in app_module.app.url_map.iter_rules()}
+    assert not [page for page in reads.PAGES if "GET" not in rules.get(page, ())]
 
 
 def test_gzip_only_where_it_is_safe(monkeypatch):
