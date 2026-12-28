@@ -518,7 +518,11 @@ def list_news(
     audience: str | None = None,
     locale: str | None = None,
     conn: sqlite3.Connection | None = None,
+    live_events: bool = True,
 ) -> List[Dict[str, Any]]:
+    """Newest news first. ``live_events=False`` leaves boss and pirate messages out before the limit counts:
+    several are written every day, and they pushed every release off the news page.
+    """
     own = conn is None
     if own:
         conn = db()
@@ -532,6 +536,11 @@ def list_news(
         if audience in (AUDIENCE_PLAYER, AUDIENCE_DEV):
             clauses.append("audience = ?")
             params.append(audience)
+        if not live_events:
+            clauses.append("UPPER(TRIM(COALESCE(category, ''))) <> 'EVENT'")
+            clauses.append("LOWER(COALESCE(source_ref, '')) NOT LIKE ?")
+            clauses.append("LOWER(COALESCE(source_ref, '')) NOT LIKE ?")
+            params.extend(("world_boss:%", "pirate%"))
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         params.append(max(1, int(limit)))
         cur.execute(
@@ -1038,7 +1047,7 @@ def news_page_payload(*, locale: str | None = None, conn: sqlite3.Connection | N
     from game.i18n import current_locale, normalize_locale
 
     loc = normalize_locale(locale or current_locale())
-    all_entries = list_news(limit=800, locale=loc, conn=conn)
+    all_entries = list_news(limit=800, locale=loc, conn=conn, live_events=False)
     player_entries = [
         e
         for e in all_entries
@@ -1062,9 +1071,12 @@ def news_page_payload(*, locale: str | None = None, conn: sqlite3.Connection | N
 
 
 def devlog_page_payload(*, conn: sqlite3.Connection | None = None) -> Dict[str, Any]:
-    entries = list_news(limit=800, conn=conn)
+    entries = list_news(limit=800, conn=conn, live_events=False)
     timeline = build_dev_timeline(entries)
     return {"ok": True, "entries": entries, "timeline": timeline, "audience": AUDIENCE_DEV}
+
+
+WHATS_NEW_MAX_AGE_S = 30 * 86400
 
 
 def whats_new_payload(*, conn: sqlite3.Connection | None = None) -> Dict[str, Any]:
@@ -1089,6 +1101,9 @@ def whats_new_payload(*, conn: sqlite3.Connection | None = None) -> Dict[str, An
             break
     if not latest:
         return {"ok": True, "show": False}
+    newest = max((int(row.get("published_at") or 0) for row in latest.get("entries") or []), default=0)
+    if newest < _now_ts() - WHATS_NEW_MAX_AGE_S:
+        return {"ok": True, "show": False}  # a release from months ago is not news any more
 
     highlights = []
     for section in latest.get("sections") or []:

@@ -305,7 +305,7 @@ def test_v093_seed_idempotent_and_timeline_top(news_db):
     assert any("Secret Vault" in str(b) for b in bullets)
 
 
-def test_release_pack_localized_for_game_locale(news_db):
+def test_release_pack_localized_for_game_locale(news_db, monkeypatch):
     from game.i18n import set_request_locale
     from game.universe_news import news_page_payload
     from game.universe_news_packs import get_pack_locale
@@ -356,6 +356,7 @@ def test_release_pack_localized_for_game_locale(news_db):
     assert de_bullets != en_bullets
 
     set_request_locale("en")
+    monkeypatch.setattr("game.universe_news.WHATS_NEW_MAX_AGE_S", 10**9)  # the pack carries its old release date
     wn = whats_new_payload()
     assert wn.get("show") is True
     titles = [h.get("title") for h in wn.get("highlights") or []]

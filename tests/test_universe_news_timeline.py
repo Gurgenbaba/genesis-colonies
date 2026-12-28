@@ -498,3 +498,25 @@ def test_sidebar_template_has_release_fallback():
     assert "SIDEBAR_RELEASE is defined" in html
     assert "_release.href" in html
     assert "SIDEBAR_RELEASE.href" not in html
+
+
+def test_a_thousand_boss_messages_do_not_push_the_releases_off_the_page(timeline_db):
+    import time
+
+    now = int(time.time())
+    conn = dbmod.db()
+    conn.execute("DELETE FROM universe_news;")
+    conn.commit()
+    conn.close()
+    create_news(title="v0.9.3 — Release", body="Neu", version_tag="v0.9.3", is_major_release=True, published_at=now - 9_000_000)
+    conn = dbmod.db()
+    conn.executemany(
+        "INSERT INTO universe_news (title, body, published_at, created_at, category, source_ref, audience) "
+        "VALUES ('Boss', 'Boss', ?, ?, ?, ?, 'player');",
+        [(now - i, now - i, "EVENT" if i % 2 else "", f"world_boss:spawn:{i}") for i in range(1000)],
+    )
+    conn.commit()
+    conn.close()
+    assert [v["version_tag"] for year in news_page_payload(locale="de")["timeline"] for v in year["versions"]] == ["v0.9.3"]
+    assert whats_new_payload() == {"ok": True, "show": False}  # over three months old: on the page, not as a pop-up
+    assert all(str(e["source_ref"]).startswith("world_boss:") for e in list_news(limit=50))  # other lists keep them
