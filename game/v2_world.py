@@ -53,6 +53,7 @@ V2_PAGES = (
     ("economy", "pass", "premium_view", "nav_premium", "nanofactory", {}, {}),
     ("economy", "lottery", "space_lottery_view", "nav_space_lottery", "nanofactory", {}, {}),
     ("economy", "login_rewards", "login_rewards_view", "nav_login_rewards", "command_center", {}, {}),
+    ("economy", "comeback", "comeback_view", "comeback_title", "command_center", {}, {}),
     ("economy", "vote", "vote_center_view", "nav_vote_center", "command_center", {}, {}),
     ("community", "messages", "messages_view", "nav_messages", "radar_array", {}, {}),
     ("community", "chat", "chat_popout_view", "chat_short", "radar_array", {}, {}),
@@ -138,6 +139,10 @@ def world_target(endpoint: str) -> str | None:
         return None
     if key == "admin" and not _is_admin():
         return None
+    if key == "comeback":
+        from .comeback_event import is_running_for
+
+        return key if is_running_for(int(player_id)) else None
     return "" if key == "overview" else key
 
 
@@ -164,18 +169,20 @@ def build_v2_pages() -> Dict[str, Any]:
     from flask import url_for
 
     from .auth import get_current_user
+    from .comeback_event import is_running_for
     from .i18n import current_locale, get_locale_dict
     from .titan_missions import is_titan_missions_enabled_for
 
     text = get_locale_dict(current_locale())
     admin = _is_admin()
     titans = is_titan_missions_enabled_for((get_current_user() or {}).get("id"))
+    comeback = is_running_for((get_current_user() or {}).get("id"))
     return {
         "groups": [{"key": key, "name": text.get("nav_section_" + key) or key} for key in V2_GROUPS],
         "list": [
             {"group": group, "key": key, "name": _page_name(text, label, key), "home": home, "url": url_for(endpoint, **args), **options}
             for group, key, endpoint, label, home, args, options in V2_PAGES
-            if admin or not options.get("admin")
+            if (admin or not options.get("admin")) and (comeback or key != "comeback")
         ] + ([{"group": "military", "key": "hangar", "name": text.get("v2_titan_hangar") or "hangar", "home": "radar_array", "url": url_for("world_boss_view")}] if titans else []),
     }
 

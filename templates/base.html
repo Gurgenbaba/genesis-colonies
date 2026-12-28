@@ -35,6 +35,7 @@
   {# GC-FLIP-PJAX-003: progression cards are PJAX-reachable; flip geometry must live in the persistent shell. #}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/progression_disclosure.css') }}?v={{ GC_ASSET_VERSION }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/voidfall.css') }}?v={{ GC_ASSET_VERSION }}">
+  {% if comeback_entry() %}<link rel="stylesheet" href="{{ url_for('static', filename='css/comeback.css') }}?v={{ GC_ASSET_VERSION }}">{% endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/mando_exact_numbers.css') }}?v={{ GC_ASSET_VERSION }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/empire_resource_relay.css') }}?v={{ GC_ASSET_VERSION }}">
 
@@ -812,6 +813,7 @@
 
   <script src="{{ url_for('static', filename='main.js') }}?v={{ GC_ASSET_VERSION }}-wbattackui20261116"></script>
   <script src="{{ url_for('static', filename='js/voidfall_claim.js') }}?v={{ GC_ASSET_VERSION }}"></script>
+  {% if comeback_entry() %}<script src="{{ url_for('static', filename='js/comeback.js') }}?v={{ GC_ASSET_VERSION }}"></script>{% endif %}
   <script src="{{ url_for('static', filename='js/card_flip.js') }}?v={{ GC_ASSET_VERSION }}"></script>
   <script src="{{ url_for('static', filename='js/core/gc.js') }}?v={{ GC_ASSET_VERSION }}"></script>
   <script src="{{ url_for('static', filename='js/core/state.js') }}?v={{ GC_ASSET_VERSION }}"></script>

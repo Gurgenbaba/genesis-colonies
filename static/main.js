@@ -21747,14 +21747,17 @@
       const sku = el.getAttribute("data-sku") || "";
       const list = Number(el.getAttribute("data-list-cents") || 0);
       const row = bySku[sku];
-      if (!row) {
+      // A running shop event: its price and its honest reference price come from the server.
+      const sale = Number(el.getAttribute("data-sale-cents") || 0);
+      const was = sale ? Number(el.getAttribute("data-reference-cents") || 0) || sale : list;
+      if (!row && !sale) {
         el.textContent = _formatShopEuro(list);
         el.classList.remove("shop-card-price--promo");
         return;
       }
-      const paid = Number(row.paid_cents || list);
-      if (paid < list) {
-        el.innerHTML = `<span class="shop-price-list">${escapeHtml(_formatShopEuro(list))}</span> <span class="shop-price-paid">${escapeHtml(_formatShopEuro(paid))}</span>`;
+      const paid = Number((row && row.paid_cents) || sale || list);
+      if (paid < was) {
+        el.innerHTML = `<span class="shop-price-list">${escapeHtml(_formatShopEuro(was))}</span> <span class="shop-price-paid">${escapeHtml(_formatShopEuro(paid))}</span>`;
         el.classList.add("shop-card-price--promo");
       } else {
         el.textContent = _formatShopEuro(paid);

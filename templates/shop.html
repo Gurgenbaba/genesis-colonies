@@ -129,10 +129,11 @@
     </div>
     <div class="shop-card-footer">
       <div class="shop-card-price-row">
-        <p class="shop-card-price gc-mono"
+        <p class="shop-card-price gc-mono{% if p.reference_label %} shop-card-price--promo{% endif %}"
            data-shop-price
            data-sku="{{ p.sku }}"
-           data-list-cents="{{ p.price_cents }}">{{ p.price_label }}</p>
+           {% if p.sale_label %}data-sale-cents="{{ p.sale_cents }}" data-reference-cents="{{ p.reference_cents or '' }}"{% endif %}
+           data-list-cents="{{ p.price_cents }}">{% if p.reference_label %}<span class="shop-price-list" title="{{ T('comeback_sale_was') }}">{{ p.reference_label }}</span> <span class="shop-price-paid">{{ p.sale_label }}</span>{% else %}{{ p.sale_label or p.price_label }}{% endif %}</p>
         <span class="shop-card-cart-qty gc-mono"
               data-shop-card-cart-qty
               hidden
@@ -232,6 +233,10 @@
   <section class="gc-panel shop-banner shop-banner--cancel" data-shop-panel="premium">
     <p>{{ T("shop_cancelled", "Kauf abgebrochen. Es wurde nichts belastet.") }}</p>
   </section>
+  {% endif %}
+
+  {% if shop_state.sale %}
+  <p class="gc-panel comeback-shop-note">{{ T('comeback_sale_note').replace('{date}', shop_state.sale.until).replace('{n}', shop_state.sale.percent|string) }}</p>
   {% endif %}
 
   <section class="gc-panel shop-workspace" data-shop-workspace>

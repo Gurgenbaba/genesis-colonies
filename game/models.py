@@ -817,8 +817,10 @@ def create_user(username: str, password: str, is_admin: int = 0, email: str | No
         )
 
         from .ranking import ensure_player_score_row
+        from .referrals import set_user_registration_meta
 
         ensure_player_score_row(int(user_id), conn=conn)
+        set_user_registration_meta(int(user_id), registration_ip=None, conn=conn)
 
         commit(conn)
         return True, None, {"id": user_id, "username": uname, "is_admin": bool(is_admin)}
@@ -965,6 +967,12 @@ def touch_player_online(player_id: int) -> None:
                 conn.execute("SET LOCAL lock_timeout = '250ms'")
         except Exception:
             pass
+        try:
+            from .comeback_event import note_return
+
+            note_return(conn, pid, last_seen, on_roster=need_roster, now=now)
+        except Exception:
+            logger.warning("comeback note_return failed player=%s", pid, exc_info=True)
         cur = conn.cursor()
         cur.execute(
             "UPDATE players SET last_seen = ? WHERE id = ? AND (last_seen IS NULL OR last_seen < ?)",

@@ -1946,6 +1946,18 @@ def _home_url() -> str:
 
 
 @app.context_processor
+def inject_comeback_event():
+    """GC-COMEBACK-001: ``comeback_entry()`` is only evaluated where a full page draws the entry point."""
+
+    def comeback_entry():
+        from game.comeback_event import pending
+
+        return pending(session.get("user_id"))
+
+    return {"comeback_entry": comeback_entry}
+
+
+@app.context_processor
 def inject_discord_ask():
     """GC-DISCORD-ASK-001: after signing in, ask once per page load until linked or declined."""
     user_id = session.get("user_id")
@@ -2660,12 +2672,15 @@ def v2_world_view():
     if not is_v2_world_enabled_for(user_id):
         abort(404)
     session.pop("v2_classic", None)
+    from game.comeback_event import pending as comeback_pending
     from game.options import get_notify_sound_settings
+
+    comeback = comeback_pending(user_id)
 
     return render_template(
         "v2_world.html",
         three_js_url=THREE_JS_URL,
-        v2_boot={"csrf": generate_csrf_token(), "player_id": user_id, "text": build_v2_texts(), "pages": build_v2_pages(), "levels": build_v2_levels(user_id), "alarm": get_notify_sound_settings(user_id).get("notify_attack_sound", 0), "titans": is_titan_missions_enabled_for(user_id)},
+        v2_boot={"csrf": generate_csrf_token(), "player_id": user_id, "text": build_v2_texts(), "pages": build_v2_pages(), "levels": build_v2_levels(user_id), "alarm": get_notify_sound_settings(user_id).get("notify_attack_sound", 0), "titans": is_titan_missions_enabled_for(user_id), "comeback": comeback and {**comeback, "label": T("comeback_title")}},
     )
 
 
@@ -6606,6 +6621,75 @@ def api_login_rewards_claim():
         save_idempotent_action(user_id, request_id, resp)
     return jsonify(resp)
 
+
+
+@app.route("/comeback")
+@require_login
+def comeback_view():
+    """GC-COMEBACK-001: gifts of the comeback event. Off or over -> 404."""
+    from game.comeback_event import is_running_for
+
+    user_id = int(session["user_id"])
+    if not is_running_for(user_id):
+        abort(404)
+    ctx = _load_page_live_context(finish_source="login_rewards")
+    if ctx is None:
+        return redirect(url_for("login"))
+    state = _comeback_state(user_id)
+    if not state["on"]:
+        abort(404)
+    return render_template("comeback.html", player=ctx["player_view"], storage_caps=ctx["storage_caps"], comeback=state)
+
+
+def _comeback_state(user_id: int) -> dict:
+    """Read only: loaders may create missing rows, which a read must not keep."""
+    from game.comeback_event import build_state
+
+    conn = db()
+    try:
+        begin_write_transaction(conn)
+        return build_state(user_id, conn=conn)
+    finally:
+        rollback(conn)
+        conn.close()
+
+
+@app.route("/api/comeback/state")
+@require_login_api
+def api_comeback_state():
+    from game.comeback_event import is_running_for
+
+    user_id = int(session["user_id"])
+    if not is_running_for(user_id):
+        abort(404)
+    return jsonify({"ok": True, "comeback": _comeback_state(user_id)})
+
+
+@app.route("/api/comeback/claim", methods=["POST"])
+@require_login_api
+def api_comeback_claim():
+    from game.comeback_event import claim, comeback_mode, pending
+
+    user_id = int(session["user_id"])
+    if comeback_mode() == "off":
+        abort(404)
+    data = request.get_json(silent=True)
+    gift = str((data if isinstance(data, dict) else {}).get("gift") or "")[:32]
+    conn = db()
+    try:
+        begin_write_transaction(conn)
+        ok, reason, result = claim(user_id, gift, conn=conn)
+        (commit if ok else rollback)(conn)
+    except Exception:
+        rollback(conn)
+        logger.exception("comeback claim failed user_id=%s", user_id)
+        return jsonify({"ok": False, "reason": "comeback_failed", "message": T("comeback_failed")}), 500
+    finally:
+        conn.close()
+    if not ok:
+        return jsonify({"ok": False, "reason": reason, "message": T(reason)}), 409
+    left = pending(user_id)
+    return jsonify({"ok": True, **result, "count": left["count"] if left else 0, "state": _hud_only_game_state("api_login_rewards_claim")})
 
 
 @app.route("/voidfall/claim", methods=["POST"])
