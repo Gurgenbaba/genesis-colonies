@@ -493,6 +493,9 @@ def create_user_from_discord(profile: Dict[str, Any], conn=None) -> Tuple[bool, 
         from .ranking import ensure_player_score_row
 
         ensure_player_score_row(user_id, conn=c)
+        from .referrals import set_user_registration_meta
+
+        set_user_registration_meta(user_id, registration_ip=None, conn=c)
         if own:
             commit(c)
         return True, "", {"id": user_id, "username": username, "is_admin": False}

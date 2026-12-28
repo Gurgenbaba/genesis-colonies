@@ -21,6 +21,7 @@ const Halls = (() => {
   function model(k, size, dim) { const m = Gear.make(k), o = fit(m, size); if (dim) o.traverse(e => { if (e.isMesh) e.material = Halls.plan; }); return [o, (t, i) => { m.userData.tick?.(dim ? 0 : t + i); o.rotation.y = (o.userData.turn || 0) + Math.sin(t * .3 + i * 1.7) * (k[0] === '#' ? .9 : .4); }]; }
   function thing(it, c) { // Gegenstand auf seinem Sockel; Rueckgabe: Gruppe, Hoehe, Takt
     const g = new T.Group(); let top = 3.4, f = null; const k = it.kind === 'seat' || it.titan || it.globe || it.ship || it.house ? null : Gear.of(it.img);
+    if (it.build) return it.build(c); // die Halle bringt ihr eigenes Modell mit
     if (Gear.ready(k)) { const [o, tick] = model(k, H.dense, it.dim); o.position.y = 1.35; g.add(tint(mesh('plinth'), c), o); return [g, 5.6, tick]; }
     if (it.titan) { // Titan ueber dem Sockel; ungezaehmte Begleiter nur als Schattenbild
       const o = titan(it.titan, it.hero ? 3.7 : it.big ? 2.7 : 2.2), y = it.hero ? 4.6 : 4.1; if (it.mods) Fit.mount(o, it.mods); o.position.y = y; if (it.dim) o.traverse(e => { if (e.isMesh) e.material = Halls.ghost; }); g.add(o); if (!it.hero) g.add(tint(mesh('plinth'), c)); const a = Math.PI + TITAN_YAW[it.titan]; f = (t, i) => { o.userData.tick(t + i * 3); o.userData.wear?.(t); o.rotation.y = (it.back ? a + Math.PI * .8 : a) + Math.sin(t * .3 + i) * .5; }; top = 6.6;

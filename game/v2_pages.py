@@ -46,7 +46,7 @@ V2_PAGE_TEXTS: Dict[str, tuple] = {
     "politics": ("gd_", "gdp_"),
     "auction": ("auction_",),
     "inventory": ("inv_", "inventory_", "cb_", "timekeeper_", "vault_"),
-    "shop": ("shop_", "playercard_name_style", "legal_ack_", "legal_tab_", "legal_shop_"),
+    "shop": ("shop_", "comeback_sale", "playercard_name_style", "legal_ack_", "legal_tab_", "legal_shop_"),
     "lottery": ("sl_",),
     "vote": ("vote_",),
     "referrals": ("referral_",),
@@ -66,6 +66,7 @@ V2_PAGE_TEXTS: Dict[str, tuple] = {
     "empire": ("empire_",),
     "trader": ("trader_", "exchange_", "scrapyard_", "collector_", "fuel_"),
     "login_rewards": ("login_reward",),
+    "comeback": ("comeback_",),
     "pass": ("bp_",),
     "skilltree": ("commander_", "skilltree_", "nodebuster_", "mine_"),
     "evolution": ("pe_", "trait_", "spec_"),
@@ -117,6 +118,12 @@ def _login_rewards(uid: int, conn: Any) -> Dict[str, Any]:
     from .login_rewards import serialize_for_client
 
     return {"login": serialize_for_client(uid, conn=conn, include_calendar=True)}
+
+
+def _comeback(uid: int, conn: Any) -> Dict[str, Any]:
+    from .comeback_event import build_state
+
+    return build_state(uid, conn=conn)
 
 
 def _pass(uid: int, conn: Any) -> Dict[str, Any]:
@@ -256,6 +263,7 @@ V2_LOADERS: Dict[str, Callable[[int, Any], Dict[str, Any]]] = {
     "empire": _empire,
     "trader": _trader,
     "login_rewards": _login_rewards,
+    "comeback": _comeback,
     "pass": _pass,
     "skilltree": _skilltree,
     "codex": _codex,
