@@ -129,7 +129,7 @@ jobs:
           pip install -r requirements-prod.txt pytest
       - name: Targeted liveops regression tests
         run: |
-          python -m pytest -q --tb=line tests/test_asteroids.py tests/test_server_events.py tests/test_noob_protection.py tests/test_voidfall_ops.py tests/test_gc_discord_games_001.py tests/test_gc_titan_missions.py tests/test_gc_discord_ask_001.py
+          python -m pytest -q --tb=line tests/test_asteroids.py tests/test_server_events.py tests/test_noob_protection.py tests/test_voidfall_ops.py tests/test_gc_discord_games_001.py tests/test_gc_discord_logs_001.py tests/test_gc_titan_missions.py tests/test_gc_discord_ask_001.py
 
   big-score:
     name: big-score-ranking
