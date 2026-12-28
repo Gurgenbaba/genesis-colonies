@@ -30,7 +30,7 @@ const World = (() => {
     const dx = Math.abs(x) / 1.42, dz = z < 0 ? -z * 1.12 : z * .62, d = Math.sqrt(dx * dx + dz * dz), rim = smooth(48, 104, d + (fbm(x * .02 + 40, z * .02, 3) - .5) * 26);
     h += rim * (13 + ridge(x * .0125 + 3, z * .0125 + 8, 6) * 66) * (z > 10 ? 1 - smooth(10, 70, z) * .86 : 1);
     if (z > 52) h -= smooth(52, 120, z) * 15;
-    if (land?.water) { h = z > 30 ? h - smooth(38, 70, z) * 9 : h; if (z < -60) { const w = Math.abs(x - 12) + z * .3 + 18; if (w < 90) h = mix(h, -9, smooth(-60, -82, z) * (w < 14 ? 1 : 1 - smooth(34, 70, w + (fbm(x * .03 + 9, z * .03, 2) - .5) * 40))); } }
+    if (land?.water) { if (z > 58) h -= smooth(61, 69, z + (fbm(x * .05 + 21, z * .05, 2) - .5) * 3) * 9; /* das Ufer liegt vor der vordersten Strasse (z 59) */ if (z < -60) { const w = Math.abs(x - 12) + z * .3 + 18; if (w < 90) h = mix(h, -9, smooth(-60, -82, z) * (w < 14 ? 1 : 1 - smooth(34, 70, w + (fbm(x * .03 + 9, z * .03, 2) - .5) * 40))); } }
     for (const k in PLACE) { const [px, pz, pr, ph] = PLACE[k], q = Math.hypot(x - px, z - pz); if (q < pr * 1.9) h = mix(ph, h, smooth(pr * 1.02, pr * 1.9, q)); const e = PIT[k]; if (e && q < e[0] && Mesh.has(k)) h -= e[1] * smooth(e[0], e[0] - 1.6, q); }
     return h;
   };

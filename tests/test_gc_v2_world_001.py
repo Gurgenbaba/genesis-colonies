@@ -746,6 +746,14 @@ def test_roads_never_meet_and_stay_off_the_buildings():
             assert min(math.dist(p, (x, z)) for p in a) > r * 0.9
 
 
+def test_the_shore_of_a_sea_world_lies_in_front_of_every_road():
+    """The road by the barracks used to run into the water on worlds with a sea."""
+    js = (ROOT / "static/v2/world.js").read_text(encoding="utf-8")
+    start, _end, wobble = map(float, re.search(r"h -= smooth\((\d+), (\d+), z \+ \(fbm\([^)]*\) - \.5\) \* (\d+)\) \* 9;", js).groups())
+    front = max(float(p.split(",")[1]) for road in re.findall(r"\], p: '([^']+)'", js) for p in road.split())
+    assert front == 59 and start - wobble / 2 >= front
+
+
 def test_guns_of_the_battle_film_stand_beside_the_roads():
     war = (V2 / "war.js").read_text(encoding="utf-8")
     sites = [[float(v) for v in m.split(",")] for m in re.findall(r"\[([-\d., ]+)\]", re.search(r"const SITES = \[(.*?)\];", war).group(1))]
