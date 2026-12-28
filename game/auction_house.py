@@ -645,6 +645,23 @@ def get_rotation_meta(conn, *, now: Optional[float] = None) -> Dict[str, int]:
     }
 
 
+def _settle_auctions(conn) -> None:
+    """Close what has ended and refill the slots; just looking at a full, running house writes nothing."""
+    now_i = int(time.time())
+    row = conn.execute(
+        """
+        SELECT COALESCE(SUM(CASE WHEN ends_at <= ? THEN 1 ELSE 0 END), 0) AS due,
+               COALESCE(SUM(CASE WHEN ends_at > ? THEN 1 ELSE 0 END), 0) AS live
+        FROM auction_house_listings WHERE status = 'active';
+        """,
+        (now_i, now_i),
+    ).fetchone()
+    if int(row["due"] or 0):
+        finish_due_auctions(conn=conn)
+    if int(row["live"] or 0) < ACTIVE_AUCTION_TARGET:
+        generate_auction_rotation(conn=conn)
+
+
 def get_active_auctions(player_id: int, *, conn=None) -> List[Dict[str, Any]]:
     own = conn is None
     if own:
@@ -654,8 +671,7 @@ def get_active_auctions(player_id: int, *, conn=None) -> List[Dict[str, Any]]:
             conn.close()
         return []
     try:
-        finish_due_auctions(conn=conn)
-        generate_auction_rotation(conn=conn)
+        _settle_auctions(conn)
         now_i = int(time.time())
         cur = conn.cursor()
         cur.execute(

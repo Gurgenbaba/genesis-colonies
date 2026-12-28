@@ -314,6 +314,27 @@ def test_auction_finish_grants_lootbox(auction_db):
     conn.close()
 
 
+def test_looking_at_a_full_house_writes_nothing_but_due_lots_are_settled(auction_db):
+    uid = _player()
+    conn = db()
+    get_active_auctions(uid, conn=conn)
+    conn.commit()
+    sent = []
+    conn.set_trace_callback(sent.append)
+    lots = get_active_auctions(uid, conn=conn)
+    conn.set_trace_callback(None)
+    assert len(lots) == ACTIVE_AUCTION_TARGET
+    assert not [q for q in sent if q.lstrip().upper().startswith(("BEGIN", "INSERT", "UPDATE"))]
+    # an ended lot is closed and its slot refilled by the next look
+    ended = int(lots[0]["id"])
+    conn.execute("UPDATE auction_house_listings SET ends_at = ? WHERE id = ?;", (int(time.time()) - 5, ended))
+    conn.commit()
+    after = get_active_auctions(uid, conn=conn)
+    assert len(after) == ACTIVE_AUCTION_TARGET and ended not in [int(lot["id"]) for lot in after]
+    assert conn.execute("SELECT status FROM auction_house_listings WHERE id = ?;", (ended,)).fetchone()["status"] != "active"
+    conn.close()
+
+
 def test_idempotent_bid_api(auction_db, monkeypatch):
     import game.db as dbmod
     import game.models as models
