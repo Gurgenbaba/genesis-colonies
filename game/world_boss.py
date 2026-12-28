@@ -254,8 +254,13 @@ def build_player_reward_outlook(
     player_id: Optional[int],
     *,
     conn,
+    contribs: Optional[List[Dict[str, Any]]] = None,
+    alliance_board: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """What this player gets / has unlocked — concrete grants, not just the catalog."""
+    """What this player gets / has unlocked — concrete grants, not just the catalog.
+
+    ``contribs`` (everybody, ranked) and ``alliance_board`` spare the reads a caller already did.
+    """
     empty: Dict[str, Any] = {
         "mode": "none",
         "earned_tiers": [],
@@ -269,7 +274,8 @@ def build_player_reward_outlook(
 
     claim = _player_claim_row(int(event["id"]), int(player_id), conn=conn)
     ally_xp = 0
-    contribs = list_contributions(int(event["id"]), conn=conn, limit=10000)
+    if contribs is None:
+        contribs = list_contributions(int(event["id"]), conn=conn, limit=10000)
     mine = next((c for c in contribs if int(c["player_id"]) == int(player_id)), None)
     if mine:
         ally_xp = int(mine.get("alliance_xp") or 0)
@@ -291,7 +297,9 @@ def build_player_reward_outlook(
     if not mine or int(mine.get("damage") or 0) <= 0:
         return empty
 
-    tiers, meta = compute_claim_tiers(int(event["id"]), int(player_id), conn=conn)
+    tiers, meta = compute_claim_tiers(
+        int(event["id"]), int(player_id), conn=conn, contribs=contribs, alliance_board=alliance_board, event=event
+    )
     if not tiers:
         return empty
 
@@ -1539,15 +1547,30 @@ def _advance_world_boss_raid_after_hit(
     return get_world_boss_raid_state(event, pid, conn=conn, now=now)
 
 
-def build_world_boss_recognition(event_id: int, *, conn) -> Dict[str, Any]:
-    """Small MVP recognition board; prestige only, no extra economy payout."""
-    contribs = list_contributions(int(event_id), conn=conn, limit=10000)
+def build_world_boss_recognition(
+    event_id: int,
+    *,
+    conn,
+    contribs: Optional[List[Dict[str, Any]]] = None,
+    event: Optional[Mapping[str, Any]] = None,
+    raid: Optional[Mapping[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Small MVP recognition board; prestige only, no extra economy payout.
+
+    A caller that already holds everybody's contributions, the event and its raid state passes them in.
+    """
+    if contribs is None:
+        contribs = list_contributions(int(event_id), conn=conn, limit=10000)
     top_damage = next((row for row in contribs if int(row.get("damage") or 0) > 0), None)
     most_waves = max(contribs, key=lambda row: int(row.get("waves") or 0), default=None)
-    event = get_event_by_id(int(event_id), conn=conn) or {}
+    if event is None:
+        event = get_event_by_id(int(event_id), conn=conn) or {}
     initiator_id = None
     finisher_id = None
-    if _raid_event_columns_ready(conn):
+    if raid is not None:
+        initiator_id = raid["resonance"]["initiator_player_id"]
+        finisher_id = raid["finisher_player_id"]
+    elif _raid_event_columns_ready(conn):
         row = conn.execute(
             """
             SELECT resonance_initiator_player_id, finisher_player_id
@@ -3128,8 +3151,12 @@ def compute_claim_tiers(
     player_id: int,
     *,
     conn,
+    contribs: Optional[List[Dict[str, Any]]] = None,
+    alliance_board: Optional[List[Dict[str, Any]]] = None,
+    event: Optional[Mapping[str, Any]] = None,
 ) -> Tuple[List[str], Dict[str, Any]]:
-    contribs = list_contributions(event_id, conn=conn, limit=10000)
+    if contribs is None:
+        contribs = list_contributions(event_id, conn=conn, limit=10000)
     player_row = next((c for c in contribs if int(c["player_id"]) == int(player_id)), None)
     if not player_row or int(player_row["damage"]) <= 0:
         return [], {"error": "no_contribution"}
@@ -3143,13 +3170,15 @@ def compute_claim_tiers(
     if rank <= top10_cut:
         tiers.append("top10")
 
-    alliance_board = list_alliance_contributions(event_id, conn=conn, limit=1)
+    if alliance_board is None:
+        alliance_board = list_alliance_contributions(event_id, conn=conn, limit=1)
     if alliance_board:
         top_aid = int(alliance_board[0]["alliance_id"])
         if player_row.get("alliance_id") is not None and int(player_row["alliance_id"]) == top_aid:
             tiers.append("alliance_top")
 
-    event = get_event_by_id(int(event_id), conn=conn)
+    if event is None:
+        event = get_event_by_id(int(event_id), conn=conn)
     disc = event.get("discovered_by_player_id") if event else None
     if disc is not None and int(disc) == int(player_id):
         tiers.append("discoverer")
@@ -3380,10 +3409,14 @@ def _event_card_for_player(
     conn,
     now: float,
 ) -> Dict[str, Any]:
-    contribs = list_contributions(int(event["id"]), conn=conn, limit=100)
+    # Read once, hand on: the board shows 100, ranks and rewards need everybody.
+    everybody = list_contributions(int(event["id"]), conn=conn, limit=10000)
+    contribs = everybody[:100]
     alliance_board = list_alliance_contributions(int(event["id"]), conn=conn, limit=50)
     raid_state = get_world_boss_raid_state(event, player_id, conn=conn, now=now)
-    recognition = build_world_boss_recognition(int(event["id"]), conn=conn)
+    recognition = build_world_boss_recognition(
+        int(event["id"]), conn=conn, contribs=everybody, event=event, raid=raid_state
+    )
     discoverer_name = None
     disc_id = event.get("discovered_by_player_id")
     if disc_id:
@@ -3398,7 +3431,7 @@ def _event_card_for_player(
         "total_players": 0,
     }
     if player_id is not None:
-        mine = next((c for c in contribs if int(c["player_id"]) == int(player_id)), None)
+        mine = next((c for c in everybody if int(c["player_id"]) == int(player_id)), None)
         claim = _player_claim_row(int(event["id"]), int(player_id), conn=conn)
         can_claim = (
             event["status"] in CLAIMABLE_STATUSES
@@ -3411,7 +3444,9 @@ def _event_card_for_player(
             ok_atk, atk_reason, atk_meta = can_player_attack_boss(
                 int(player_id), int(event["id"]), conn=conn, now=now
             )
-        outlook = build_player_reward_outlook(event, int(player_id), conn=conn)
+        outlook = build_player_reward_outlook(
+            event, int(player_id), conn=conn, contribs=everybody, alliance_board=alliance_board
+        )
         formation: List[Dict[str, Any]] = []
         has_hangar_snapshot = False
         auto_enabled = False
@@ -3714,8 +3749,9 @@ def build_world_boss_payload(
         # A card costs a dozen reads: only build the ones that can stay in the answer.
         open_ids = _events_with_open_reward(ended_ids, int(player_id), conn=conn)
         ended_ids = [eid for eid in ended_ids if eid in open_ids or (event_id is not None and int(event_id) == eid)]
+    ended = get_events_by_ids(ended_ids, conn=conn)
     for eid in ended_ids:
-        ev = get_event_by_id(eid, conn=conn)
+        ev = ended.get(eid)
         if not ev:
             continue
         card = _event_card_for_player(ev, player_id, conn=conn, now=ts)
