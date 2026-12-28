@@ -616,6 +616,7 @@ def run_maintenance_worker_loop(
     Exiting on first failure left gunicorn with ``GC_EMBEDDED_CRON=0`` and
     **no** ranking/fleet bag until the next full redeploy.
     """
+    from game import memory_guard
     from game.config import get_embedded_cron_interval_sec, is_embedded_backup_enabled
 
     interval = get_embedded_cron_interval_sec()
@@ -644,6 +645,11 @@ def run_maintenance_worker_loop(
             logger.exception("maintenance worker tick failed")
         if once:
             break
+        size = memory_guard.tick("maintenance", lambda line: _recompute_log("maintenance-worker", line))
+        if size:
+            # The entrypoint starts a new one after five seconds; the leader lock ends with this process.
+            _recompute_log("maintenance-worker", f"replacing process rss_mb={size:.0f}")
+            return
         elapsed = time.monotonic() - started
         time.sleep(max(1.0, interval - elapsed))
 
