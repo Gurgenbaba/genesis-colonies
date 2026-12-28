@@ -276,21 +276,22 @@ def _lost_fleet(player_id: int, *, conn, now: float) -> Optional[Dict[str, Any]]
             continue
         side = "defender" if attacker else "attacker"
         return {
-            "ref": ref, "ships": lost, "enemy_id": int(meta.get(side + "_id") or 0), "enemy": str(meta.get(side + "_name") or ""),
+            "ref": ref, "report_id": int(row["id"]), "ships": lost, "enemy_id": int(meta.get(side + "_id") or 0), "enemy": str(meta.get(side + "_name") or ""),
             "coords": str(meta.get("target_coords") or ""), "until": int(row["created_at"]) + SALVAGE_WINDOW_SEC,
         }
     return None
 
 
-def _grant_intel(player_id: int, target_id: int, level: int, ref: str, *, conn) -> int:
+def _grant_intel(player_id: int, target_id: int, level: int, report_id: int, *, conn) -> int:
     """Weak point of the opponent, once weapon and shield types exist in this build."""
     if level <= 0 or target_id <= 0 or target_id == int(player_id):
         return 0
     try:
-        from .combat_types import grant_intel, is_combat_types_enabled
+        from .combat_types import grant_intel
     except ImportError:
         return 0
-    return level if is_combat_types_enabled() and grant_intel(int(player_id), target_id, level, conn=conn, source=ref) else 0
+    granted, _reason = grant_intel(int(player_id), target_id, level, conn=conn, source=report_id)
+    return level if granted else 0
 
 
 # ---------- actions ----------
@@ -409,7 +410,7 @@ def settle_run(player_id: int, run: Mapping[str, Any], verdict: Mapping[str, Any
                 add_planet_ships(int(get_context_planet(pid, conn=conn)["id"]), pid, ships, conn=conn)
                 loot["ships"] = ships
             if first:
-                intel = _grant_intel(pid, lost["enemy_id"], pay["intel"], str(run["ref"]), conn=conn)
+                intel = _grant_intel(pid, lost["enemy_id"], pay["intel"], lost["report_id"], conn=conn)
                 if intel:
                     loot["intel"] = {"level": intel, "enemy": lost["enemy"]}
         shards //= 2
@@ -518,7 +519,7 @@ def build_state(player_id: int, *, conn, now: Optional[float] = None) -> Dict[st
     return {
         "on": True, "shards": _shards(pid, conn=conn), "titans": titans,
         "missions": [{"key": key, "tier_open": int((best.get(key) or {}).get("tier_open") or 1), "points": int((best.get(key) or {}).get("points") or 0), "score": int((best.get(key) or {}).get("score") or 0), "sec": spec["len"] // TICKS_PER_SEC} for key, spec in MISSIONS.items() if key != "salvage"],
-        "salvage": {k: v for k, v in lost.items() if k != "enemy_id"} if lost else None,
+        "salvage": {k: v for k, v in lost.items() if k not in ("enemy_id", "report_id")} if lost else None,
         "mods": [{"key": key, **spec} for key, spec in MODS.items()],
         "loot": LOOT, "tier_pct": TIER_SHARDS_PCT, "full_left": max(0, FULL_RUNS_PER_DAY - _full_runs_today(pid, conn=conn, now=ts)), "full_max": FULL_RUNS_PER_DAY, "max_level": MAX_LEVEL,
     }

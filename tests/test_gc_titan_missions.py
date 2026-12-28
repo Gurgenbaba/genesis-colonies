@@ -224,6 +224,17 @@ def test_salvage_returns_part_of_a_lost_fleet_once(me):
     assert tx(lambda c: tm.start_run(me, "planet_eater", "salvage", 1, conn=c))["error"] == "nothing_lost"
 
 
+def test_salvage_reads_the_weak_point_once_combat_types_exist(me, monkeypatch):
+    calls = []
+    fake = type(sys)("game.combat_types")
+    fake.grant_intel = lambda player, target, level, *, conn, source: (calls.append((player, target, level, source)), (True, ""))[1]
+    monkeypatch.setitem(sys.modules, "game.combat_types", fake)
+    lose(me)
+    report = sql("SELECT MAX(id) AS id FROM player_messages WHERE category = 'combat'")[0]["id"]
+    assert fly(me, "salvage", grade="A")[1]["loot"]["intel"] == {"level": 2, "enemy": "Gegner"}
+    assert calls == [(me, me + 50, 2, report)]
+
+
 def test_salvage_needs_an_own_titan(me):
     lose(me)
     tx(lambda c: c.execute("DELETE FROM player_boss_companions WHERE player_id = ?", (me,)))
