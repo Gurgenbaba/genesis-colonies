@@ -972,7 +972,8 @@ def _grant_destroy_rewards(conn, base: Mapping[str, Any], *, now: float) -> None
     )
     rows = cur.fetchall()
     total_dmg = sum(int(r["damage"] or 0) for r in rows) or 1
-    for row in rows:
+    # GC-COMBAT-ONCE-001: several players in one transaction, always by ascending player id.
+    for row in sorted(rows, key=lambda r: int(r["player_id"])):
         pid = int(row["player_id"])
         contribution = max(0, int(row["damage"] or 0))
         share = contribution / total_dmg  # this player's fraction of all damage dealt
