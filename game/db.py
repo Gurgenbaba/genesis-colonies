@@ -330,6 +330,12 @@ def close_request_postgres_connections() -> int:
     if conn is None:
         return 0
     try:
+        from game import pg_request_reads
+
+        pg_request_reads.keep_habit()
+    except Exception:
+        pass
+    try:
         savepoints = getattr(conn, "_gc_request_savepoints", None)
         if isinstance(savepoints, list):
             savepoints.clear()

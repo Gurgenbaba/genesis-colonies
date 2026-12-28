@@ -12,15 +12,21 @@ Private helper of ``game.db_pg``. Two things, both only for the checkout that is
    A savepoint around reads that were all answered from the store is never sent. As long as only plain reads
    followed a savepoint, the next one marks exactly the same state: the old one is used again under its new
    name instead of being released and set anew.
+3. *Read ahead.* A page asks for the same rows every time. The process remembers which reads a player's last two
+   calls of this address had in common and sends them together as soon as the first of them is needed: one round
+   trip instead of dozens. The answers go into the store of point 1 and obey its rules. After a lock the store is
+   empty and the reads behind the lock are fetched behind the lock (a "wave"). ``GC_PG_READ_AHEAD=off`` stops it.
 
-``GC_PG_REQUEST_READS=off`` switches both off without a new build.
+``GC_PG_REQUEST_READS=off`` switches everything off without a new build.
 """
 
 from __future__ import annotations
 
 import os
 import re
+import threading
 import time
+from collections import OrderedDict
 from functools import lru_cache
 from typing import Any, Dict, List, Optional
 
@@ -100,6 +106,7 @@ def forget_reads() -> None:
     store = getattr(ctx, "gc_pg_reads", None) if ctx is not None else None
     if store:
         store.clear()
+        _next_wave(ctx)
 
 
 def forget_for(kind: str, sql: str) -> None:
@@ -114,8 +121,11 @@ def forget_for(kind: str, sql: str) -> None:
         gone = [key for key in store if table in _words(key[0])]
     elif kind == LOCK:
         gone = [key for key in store if not _is_reference(key[0])]
+        if gone:
+            _next_wave(_g())
     else:
         store.clear()
+        _next_wave(_g())
         return
     for key in gone:
         del store[key]
@@ -135,6 +145,7 @@ def enable_for_request(conn: Any) -> None:
         return
     if getattr(ctx, "gc_pg_reads", None) is None:
         ctx.gc_pg_reads = {}
+        ctx.gc_pg_habit = _habit_of_request()
     conn._gc_saves_round_trips = True
 
 
@@ -178,6 +189,99 @@ def prime(conn: Any, sql: str, ids: Any) -> None:
     now = time.perf_counter()
     for i, known in found.items():
         store[read_key(single, (i,))] = (now, None, len(known), known)
+
+
+# (player, address) -> one dict per wave: read -> number of calls in a row that needed it
+_HABITS: "OrderedDict[Any, List[Dict[Any, int]]]" = OrderedDict()
+_HABITS_LOCK = threading.Lock()
+MAX_HABITS = 64  # per process, about 20 KB each
+MAX_AHEAD = 120
+MIN_AHEAD = 4
+WARM_UP = 2  # an idle poll ends after its first read and must stay that cheap
+_CHANGING_ARGS = frozenset({"since", "_", "t", "ts"})
+
+
+class _Habit:
+    __slots__ = ("name", "known", "used", "fetched", "sent")
+
+    def __init__(self, name: Any, known: List[Dict[Any, int]]) -> None:
+        self.name, self.known = name, known
+        self.used: List[Dict[Any, int]] = [{}]
+        self.fetched: set = set()  # waves that were read ahead
+        self.sent = 0
+
+
+def _habit_of_request() -> Optional[_Habit]:
+    if os.environ.get("GC_PG_READ_AHEAD", "on").strip().lower() in ("0", "off", "false", "no"):
+        return None
+    try:
+        from flask import request, session
+
+        player = int(session.get("user_id") or 0)
+        args = tuple(sorted((k, v) for k, v in request.args.items() if k not in _CHANGING_ARGS))
+        name = (player, str(request.path), args)
+    except Exception:
+        return None
+    if not player or len(str(args)) > 200:
+        return None
+    with _HABITS_LOCK:
+        known = _HABITS.get(name) or []
+        if known:
+            _HABITS.move_to_end(name)
+    return _Habit(name, known)
+
+
+def _next_wave(ctx: Any) -> None:
+    habit = getattr(ctx, "gc_pg_habit", None) if ctx is not None else None
+    if habit is not None and habit.used[-1]:
+        habit.used.append({})
+
+
+def ahead_of(key: Any, store: Dict[Any, Any], missing: bool) -> List[Any]:
+    """Note that this request needs the read. When it is missing: everything worth sending together with it."""
+    habit = getattr(_g(), "gc_pg_habit", None)
+    if habit is None:
+        return []
+    wave = len(habit.used) - 1
+    known = habit.known[wave] if wave < len(habit.known) else {}
+    if len(habit.used[wave]) < 2 * MAX_AHEAD and (key[1] or "%" not in key[0]):  # % means something else without values
+        habit.used[wave][key] = known.get(key, 0) + 1
+    if not missing:
+        return []
+    habit.sent += 1
+    if wave in habit.fetched or known.get(key, 0) < 2 or habit.sent <= WARM_UP:
+        return []
+    keys = [k for k, calls in known.items() if calls >= 2 and remembered(store, k) is None][:MAX_AHEAD]
+    if len(keys) < MIN_AHEAD or key not in keys:
+        return []
+    habit.fetched.add(wave)
+    return keys
+
+
+def forget_habit() -> None:
+    """A read of the bundle failed: this address starts learning from zero."""
+    ctx = _g()
+    habit = getattr(ctx, "gc_pg_habit", None) if ctx is not None else None
+    if habit is not None:
+        ctx.gc_pg_habit = None
+        with _HABITS_LOCK:
+            _HABITS.pop(habit.name, None)
+
+
+def keep_habit() -> None:
+    """End of the request: what it needed is what the next call will probably need."""
+    ctx = _g()
+    habit = getattr(ctx, "gc_pg_habit", None) if ctx is not None else None
+    if habit is None:
+        return
+    ctx.gc_pg_habit = None
+    if sum(len(wave) for wave in habit.used) < MIN_AHEAD:
+        return  # an idle poll: keep what the full answer taught us
+    with _HABITS_LOCK:
+        _HABITS[habit.name] = habit.used
+        _HABITS.move_to_end(habit.name)
+        while len(_HABITS) > MAX_HABITS:
+            _HABITS.popitem(last=False)
 
 
 def read_key(sql: str, params: Any) -> Any:

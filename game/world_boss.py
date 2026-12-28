@@ -3627,6 +3627,21 @@ def build_world_boss_live_payload(
     }
 
 
+def _events_with_open_reward(event_ids: List[int], player_id: int, *, conn) -> set:
+    """Events of this list the player hit without having claimed yet (one read)."""
+    marks = ",".join("?" for _ in event_ids)
+    rows = conn.execute(
+        f"""
+        SELECT c.event_id
+        FROM world_boss_contributions c
+        LEFT JOIN world_boss_claims k ON k.event_id = c.event_id AND k.player_id = c.player_id
+        WHERE c.player_id = ? AND c.event_id IN ({marks}) AND c.damage > 0 AND k.id IS NULL;
+        """,
+        (int(player_id), *event_ids),
+    ).fetchall()
+    return {int(row["event_id"]) for row in rows}
+
+
 def build_world_boss_payload(
     player_id: Optional[int] = None,
     *,
@@ -3683,10 +3698,12 @@ def build_world_boss_payload(
         (STATUS_DEFEATED, STATUS_EXPIRED, STATUS_TAMED),
     ).fetchall()
     active_ids = {int(c["event"]["id"]) for c in cards}
-    for row in ended_rows:
-        eid = int(row["id"])
-        if eid in active_ids:
-            continue
+    ended_ids = [int(row["id"]) for row in ended_rows if int(row["id"]) not in active_ids]
+    if player_id is not None and ended_ids:
+        # A card costs a dozen reads: only build the ones that can stay in the answer.
+        open_ids = _events_with_open_reward(ended_ids, int(player_id), conn=conn)
+        ended_ids = [eid for eid in ended_ids if eid in open_ids or (event_id is not None and int(event_id) == eid)]
+    for eid in ended_ids:
         ev = get_event_by_id(eid, conn=conn)
         if not ev:
             continue

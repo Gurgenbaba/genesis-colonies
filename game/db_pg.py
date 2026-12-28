@@ -9,6 +9,7 @@ Owner remains game.db — this module is a private dialect adapter:
 
 from __future__ import annotations
 
+import logging
 import os
 import threading
 import time
@@ -17,6 +18,8 @@ from functools import lru_cache
 from typing import Any, Iterable, Iterator, Optional, Sequence
 
 from game import pg_request_reads
+
+_LOG = logging.getLogger(__name__)
 
 
 # Both only look at the text of the statement. The game has a few hundred texts and sends them again and again.
@@ -255,6 +258,10 @@ class PgCursor:
                 store = pg_request_reads.read_store()
                 key = pg_request_reads.read_key(rewritten, params) if store is not None else None
                 hit = pg_request_reads.remembered(store, key) if key is not None else None
+                if key is not None:
+                    ahead = pg_request_reads.ahead_of(key, store, hit is None)
+                    if ahead and self.connection.read_ahead(ahead, store):
+                        hit = pg_request_reads.remembered(store, key)
                 if hit is not None:
                     self.description, self.rowcount = hit[1], hit[2]
                     self._replay = list(hit[3])
@@ -416,6 +423,53 @@ class PgConnection:
             raw_cursor.execute(waiting[0])
         elif waiting:  # one message; several commands can not be a prepared statement
             raw_cursor.execute("; ".join(waiting), prepare=False)
+
+    def read_ahead(self, keys: Sequence[Any], store: dict) -> bool:
+        """Send known reads in one message and put the answers into the request store.
+
+        A failing read must not hurt the request: inside a transaction a savepoint of its own surrounds the bundle.
+        """
+        import psycopg
+        from psycopg.rows import dict_row
+
+        status = self._status()
+        if status not in (0, 2) or not psycopg.Pipeline.is_supported():
+            return False
+        guarded = status == 2 or getattr(self._conn, "autocommit", None) is not True
+        started = time.perf_counter()
+        cursors = []
+        try:
+            with self._conn.pipeline():
+                if guarded:
+                    self._conn.execute("SAVEPOINT gc_read_ahead")
+                for key in keys:
+                    cur = self._conn.cursor(row_factory=dict_row)
+                    cur.execute(key[0], key[1] or None)
+                    cursors.append(cur)
+                if guarded:
+                    self._conn.execute("RELEASE SAVEPOINT gc_read_ahead")
+            answers = [(cur.description, int(cur.rowcount or -1), cur.fetchall() or []) for cur in cursors]
+        except psycopg.Error as exc:
+            _LOG.warning("read ahead of %d reads failed: %s", len(keys), type(exc).__name__)
+            pg_request_reads.forget_habit()
+            if guarded and self._status() == 3:
+                if status == 0:  # nothing but the bundle happened in this transaction
+                    self._conn.rollback()
+                else:
+                    self._conn.execute("ROLLBACK TO SAVEPOINT gc_read_ahead")
+                    self._conn.execute("RELEASE SAVEPOINT gc_read_ahead")
+            return False
+        now = time.perf_counter()
+        for key, answer in zip(keys, answers):
+            store[key] = (now, *answer)
+        if getattr(self, "_gc_perf_cursor_timing", False):
+            try:
+                from game.live_state import record_request_perf_sql_timing
+
+                record_request_perf_sql_timing("SELECT read_ahead", (now - started) * 1000.0)
+            except Exception:
+                pass
+        return True
 
     def begin(self) -> bool:
         """Open a transaction without a message of its own. False: the caller has to send BEGIN.
