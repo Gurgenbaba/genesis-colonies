@@ -7561,10 +7561,10 @@
   "shop_impulse_role_max": "Max Push",
   "shop_impulse_title": "Commander Favorites",
   "shop_invalid_return_url": "Checkout-Rückkehr-URL ist ungültig. Bitte Support kontaktieren.",
-  "shop_kind_identity": "IDENTITY",
-  "shop_kind_pass": "PASS",
-  "shop_kind_supply": "SUPPLY",
-  "shop_kind_timekeeper": "TIMEKEEPER",
+  "shop_kind_identity": "Aussehen",
+  "shop_kind_pass": "Season Pass",
+  "shop_kind_supply": "Vorräte",
+  "shop_kind_timekeeper": "Timekeeper",
   "shop_new_tag": "NEU",
   "shop_no_providers": "Zahlungsanbieter sind noch nicht konfiguriert.",
   "shop_owned": "Bereits freigeschaltet",
@@ -9819,5 +9819,11 @@
   "v2_duel_flee": "Wenn ein Angriff kommt",
   "v2_duel_save": "Speichern",
   "v2_duel_saved": "Verteidigung gespeichert.",
-  "combat_types_report_intel": "Der Gegner kannte deine Waffen- und Schildtypen (Schwachstelle Stufe %(level)s). Stell sie am besten um."
+  "combat_types_report_intel": "Der Gegner kannte deine Waffen- und Schildtypen (Schwachstelle Stufe %(level)s). Stell sie am besten um.",
+  "codex_topic_start": "Einstieg",
+  "codex_topic_economy": "Wirtschaft",
+  "codex_topic_fleet": "Flotte und Kampf",
+  "codex_topic_worlds": "Welten",
+  "codex_topic_events": "Events und Belohnungen",
+  "codex_topic_alliance": "Allianz und Politik"
 }

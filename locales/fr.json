@@ -7561,10 +7561,10 @@
   "shop_impulse_role_max": "Max Push",
   "shop_impulse_title": "Favoris Commandant",
   "shop_invalid_return_url": "URL de retour du paiement invalide. Veuillez contacter le support.",
-  "shop_kind_identity": "IDENTITY",
-  "shop_kind_pass": "PASS",
-  "shop_kind_supply": "SUPPLY",
-  "shop_kind_timekeeper": "TIMEKEEPER",
+  "shop_kind_identity": "Apparence",
+  "shop_kind_pass": "Season Pass",
+  "shop_kind_supply": "Provisions",
+  "shop_kind_timekeeper": "Timekeeper",
   "shop_new_tag": "NOUVEAU",
   "shop_no_providers": "Les moyens de paiement ne sont pas encore configures.",
   "shop_owned": "Deja debloque",
@@ -9819,5 +9819,11 @@
   "v2_duel_flee": "Quand une attaque arrive",
   "v2_duel_save": "Enregistrer",
   "v2_duel_saved": "Défense enregistrée.",
-  "combat_types_report_intel": "Ton adversaire connaissait tes types d’arme et de bouclier (point faible niveau %(level)s). Mieux vaut les changer."
+  "combat_types_report_intel": "Ton adversaire connaissait tes types d’arme et de bouclier (point faible niveau %(level)s). Mieux vaut les changer.",
+  "codex_topic_start": "Débuter",
+  "codex_topic_economy": "Économie",
+  "codex_topic_fleet": "Flotte et combat",
+  "codex_topic_worlds": "Mondes",
+  "codex_topic_events": "Événements et récompenses",
+  "codex_topic_alliance": "Alliance et politique"
 }
