@@ -95,6 +95,7 @@ Bei Klick auf Strategic World:
 ```yaml
 ---
 codex_id: strategic_worlds
+title: "Strategische Welten"
 band: IV
 difficulty: advanced
 estimated_read: 4 min
@@ -124,23 +125,22 @@ teaser_key: codex_unlock_strategic_worlds_teaser
 
 ## Quick Help
 
-**Strategic Worlds** sind benannte Orte auf der Weltkarte mit Typ, Risiko und Versprechen — und zugleich das Reifestadium einer Kolonie nach abgeschlossener Planet Evolution und Spezialisierung.
+Besondere Welten auf der Karte kannst du besiedeln, erkunden oder bergen.
 
 ## Summary
 
-Auf der Command Map werden freie Felder zu **Strategic Worlds**: Mining, Research, Industrial, Fortress, Expedition Zone, Ruins, Anomaly, Wreckage — jeweils mit Namen, Risiko und Flavor. Manche Typen kolonisiert du (Expansion), andere **expeditionierst** du. Im Expansion Protocol ist **Strategic World** außerdem die Phase nach voller Kolonie + Evolution/Spezialisierung.
+**Strategische Welten** sind besondere Orte auf der Weltkarte. Einige kannst du besiedeln, andere erkundest oder plünderst du.
 
 ## Why
 
-Die Karte soll antworten „**wo will ich hin**“, nicht nur „wo ist ein Slot frei“. Typ und Versprechen steuern Erwartung: Ferronit-Potenzial, Forschung, Werft, Festung oder Expedition — Identität vor reiner Slot-Belegung.
+Je nach Art bekommst du eine Kolonie mit eigenen Stärken oder Beute aus einer Expedition.
 
 ## How it works
 
-- Auf der **Weltkarte** Strategic-World-Knoten anklicken → Inspector: Typ, Status, Risiko, Versprechen, geplante Aktion.
-- **Kolonisierbare** Typen: über Expansion/Fleet mit Seed Ark beanspruchen (siehe Expansion).
-- **Expeditions-Typen** (`expedition_zone`, `anomaly_zone`, `ruins_world`): Mission Expedition, kein Claim als Kolonie.
-- Eigene Kolonie kann zur **Strategic World** reifen, wenn Planet Evolution und Spezialisierung abgeschlossen sind — Charakterwelt, keine zweite Genesis Ark.
-- Codex-Eintrag öffnet sich mit Ark-Entwicklungsstufe **15** (höhere Expansion-/Welt-Gates).
+- Öffne die **Weltkarte** und klick eine Welt an. Du siehst Art, Risiko und was sie bietet.
+- Bergbau-, Industrie-, Forschungs-, Festungs- und Handelswelten kannst du besiedeln.
+- Expeditionszonen, Anomaliezonen und Ruinenwelten erkundest du mit **Expedition**.
+- Wrackfelder birgst du ebenfalls mit **Expedition**.
 
 ## Related Systems
 
@@ -153,17 +153,17 @@ Die Karte soll antworten „**wo will ich hin**“, nicht nur „wo ist ein Slot
 
 ## Commander Tips
 
-- Inspector lesen, bevor du Flotte bindest — Typ entscheidet Kolonie vs. Expedition.
-- Spezialisierung auf eigenen Welten ist dauerhaft; vor der Wahl nachdenken.
-- Strategic World ≠ Ersatz-Hauptstadt — die Genesis Ark bleibt Zentrum.
+- Schau auf die Art, bevor du eine Flotte schickst.
+- Auch deine Kolonien gelten als strategische Welten, sobald sie eine Spezialisierung haben.
+- Deine Heimatwelt bleibt immer deine Hauptstadt.
 
 ## FAQ
 
-**Ist jede Strategic World eine Kolonie?**
-Nein. Manche sind unbeanspruchte Orte; Expeditions-Typen bleiben Erkundungsziele. Kolonien können später den Status Strategic World erreichen.
+**Kann ich jede besondere Welt besiedeln?**
+Nein. Expeditionszonen, Anomalien, Ruinen und Wrackfelder kannst du nur anfliegen.
 
 ## Discord Summary
 
-**Strategic Worlds — Orte mit Charakter**
+**Strategische Welten**
 
-Weltkarte: benannte Typen (Mining, Research, Expedition, Ruinen …). Kolonisieren oder expeditionieren je nach Typ. Reife Kolonien nach Evolution. Codex ab Ark-Stufe 15.
+**Strategische Welten** sind besondere Orte auf der Weltkarte. Einige kannst du besiedeln, andere erkundest oder plünderst du.

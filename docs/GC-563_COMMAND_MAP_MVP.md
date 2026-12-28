@@ -317,6 +317,7 @@ Wenn das sitzt, ist es der **erste echte sichtbare Schritt** zur neuen Galaxy.
 ```yaml
 ---
 codex_id: command_map
+title: "Command Map"
 band: II
 difficulty: beginner
 estimated_read: 4 min
@@ -345,25 +346,22 @@ teaser_key: codex_unlock_command_map_teaser
 
 ## Quick Help
 
-Die **Command Map** (Weltkarte) zeigt dein Imperium räumlich: Genesis Ark als Hub, Kolonien, Expansion Sites und strategische Orte — unter `/galaxy` als Weltkarte-Tab (`view=command_map`).
+Öffne in der **Galaxie** die **Weltkarte** und sieh dein Imperium als Karte.
 
 ## Summary
 
-Die **Command Map** ist die visuelle Imperiumskarte von Genesis Colonies. Statt einer reinen Kolonie-Liste siehst du Hub-and-Spoke: die **Genesis Ark** im Zentrum, verbundene Welten, Handelsrouten und Orte mit Typ und Versprechen. Sie lebt unter **`/galaxy`** (Weltkarte) — **`/empire` ist keine Karte**, sondern Wirtschafts-/Produktionsmatrix.
+Die **Command Map** zeigt dein Imperium als Karte: deine Heimatwelt in der Mitte, drumherum Kolonien und besondere Orte.
 
 ## Why
 
-Ein Sternenreich soll man **sehen**, nicht nur scrollen. Die Command Map macht Expansion, Rollen und Ziele räumlich lesbar und verbindet Planet Evolution, Expansion Sites und Flottenziele zu einer gemeinsamen Weltansicht.
+Du siehst auf einen Blick, wohin du wachsen kannst und was es zu entdecken gibt.
 
 ## How it works
 
-- Öffne **`/galaxy`** und den Tab **Weltkarte** (`view=command_map` / Alias `imperium`).
-- **Hub:** Genesis Ark (Homeworld) zentral; Kolonien als Satelliten mit Rollen-Icons.
-- **Kanten:** aktive Handelsrouten und Hub-Links verbinden Welten.
-- Klick auf eigene Welten wechselt den **aktiven Planeten** (wie Header-Switcher).
-- Expansion Sites, Strategic Worlds, Landmarken und Chokepoints erscheinen mit Entwicklungsfortschritt der Ark — Aktionen hängen an Gates und Missionen.
-- Klassische **Systemansicht** (`view=system`) bleibt parallel für Slots und Flotten-Prefill.
-- **`/empire`** nicht mit der Command Map verwechseln.
+- Bring deine Heimatwelt auf Entwicklungsstufe 5.
+- Öffne **Galaxie** und wähle **Weltkarte**.
+- Klick einen Ort an. Du siehst, was dort ist und was du tun kannst.
+- Mit höheren Entwicklungsstufen der Heimatwelt öffnen sich weitere Orte.
 
 ## Related Systems
 
@@ -376,23 +374,23 @@ Ein Sternenreich soll man **sehen**, nicht nur scrollen. Die Command Map macht E
 
 ## Commander Tips
 
-- Expansion und Orte zuerst auf der **Weltkarte** planen, nicht nur in der Slot-Liste.
-- Genesis Ark bleibt der Hub — Kolonien drumherum lesen.
-- `/empire` = Produktion/Matrix; Weltkarte = `/galaxy` Weltkarte-Tab.
+- Schau auf die Karte, bevor du siedelst.
+- Neue Orte erscheinen, wenn deine Heimatwelt Stufe 5, 10, 15, 20 und 25 erreicht.
+- Linien zeigen die Verbindungen zwischen deinen Welten.
 
 ## FAQ
 
-**Wo finde ich die Command Map?**
-Unter `/galaxy` → Tab **Weltkarte** (`view=command_map`). Nicht unter `/empire`.
+**Wo finde ich die Karte?**
+Unter **Galaxie** in der Ansicht **Weltkarte**.
 
-**Unterschied zu `/empire`?**
-Command Map = räumliche Imperiums-/Weltansicht. `/empire` = Wirtschafts- und Produktionsmatrix.
+**Was sehe ich unter Imperium?**
+Eine Tabelle mit Produktion und Stufen aller Planeten, keine Karte.
 
-**Brauche ich die Systemansicht noch?**
-Ja — klassische Slots, Expeditions-Slot und viele Flotten-Prefills laufen weiter über die Systemansicht.
+**Brauche ich die Ansicht System noch?**
+Ja, für einzelne Planetenplätze und für Expeditionen zu Platz 16.
 
 ## Discord Summary
 
-**Command Map — Imperium auf der Weltkarte**
+**Command Map**
 
-`/galaxy` Weltkarte: Genesis Ark als Hub, Kolonien, Expansion Sites, Strategic Worlds. `/empire` ist Wirtschaft, keine Karte. Freischaltung mit Ark-Entwicklungsstufe 5.
+Die **Command Map** zeigt dein Imperium als Karte: deine Heimatwelt in der Mitte, drumherum Kolonien und besondere Orte.

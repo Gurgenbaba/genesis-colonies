@@ -72,6 +72,7 @@ GC-569   Presence
 ```yaml
 ---
 codex_id: influence
+title: "Einfluss"
 band: II
 difficulty: beginner
 estimated_read: 3 min
@@ -99,24 +100,21 @@ teaser_key: codex_unlock_influence_teaser
 
 ## Quick Help
 
-**Einfluss** ist das sichtbare teal Territorium um deine Genesis Ark und Kolonien auf der Command Map — Fußabdruck deines Imperiums, kein Kampf-Buff.
+Die farbigen Flächen auf der Weltkarte zeigen, wer wo siedelt.
 
 ## Summary
 
-Einfluss malt dein eigenes Reich auf der Weltkarte: eine weiche teal Fläche um den Ark-Hub und verbundene Kolonien. Gesperrte Expansion Sites bleiben außen. Abgeleitet aus Kolonie-Positionen — keine separate DB-Ökonomie und im MVP keine Feind-Gebiete.
+**Einfluss** ist die farbige Fläche um deine Planeten auf der Weltkarte. Sie zeigt, wo dein Imperium liegt. Andere Reiche haben eigene Farben.
 
 ## Why
 
-Du sollst auf einen Blick sehen „das gehört mir“. Einfluss macht Hub-and-Spoke-Besitz lesbar, bevor fremde Commander-Präsenz dazukommt.
+Du erkennst sofort, was dir gehört und wer deine Nachbarn sind.
 
 ## How it works
 
-- Öffne die **Command Map** (`/galaxy` Weltkarte-Tab).
-- Teal-Einfluss umgibt die Genesis Ark und deine Kolonien.
-- Expansion Sites erhalten keinen Einfluss, solange sie locked / unbeansprucht sind.
-- Pan/Zoom hält den Layer unter Nebel und über dem Hintergrund.
-- Keine Produktions- oder Kampf-Modifikatoren in dieser Schicht — zuerst Darstellung.
-- Codex-Freischaltung ab Ark-Entwicklungsstufe **10**.
+- Öffne **Galaxie** und wähle **Weltkarte**.
+- Achte auf die farbigen Flächen um die Planeten.
+- Besiedle neue Welten, dann wächst deine Fläche.
 
 ## Related Systems
 
@@ -127,20 +125,20 @@ Du sollst auf einen Blick sehen „das gehört mir“. Einfluss macht Hub-and-Sp
 
 ## Commander Tips
 
-- Einfluss als Fußabdruck lesen, während du Expansion planst.
-- Lücken zwischen Kolonien sind normal, bis du mehr Welten gründest.
-- Erwarte keine PvP-Buffs vom teal Glow — das ist Territoriums-Visualisierung.
+- Schau vor dem Besiedeln, wer in der Nähe ist.
+- Lücken zwischen deinen Planeten sind normal.
+- Die Farben geben weder Schutz noch Stärke.
 
 ## FAQ
 
-**Gibt Einfluss Boni?**
-Nicht in der Basis-Einflussschicht — sie visualisiert dein Imperiums-Territorium.
+**Bringt Einfluss Boni?**
+Nein, er dient nur der Übersicht.
 
-**Sehe ich Einfluss anderer Spieler?**
-MVP fokussiert dein eigenes Reich; fremde Präsenz ist eine spätere Schicht.
+**Sehe ich andere Spieler?**
+Ja, andere Reiche erscheinen in eigenen Farben.
 
 ## Discord Summary
 
-**Einfluss — Imperiums-Glow auf der Karte**
+**Einfluss**
 
-Command Map: teal Fußabdruck um Ark + Kolonien. Display-Layer, keine Kampf-Math. Codex ab Ark-Stufe 10.
+**Einfluss** ist die farbige Fläche um deine Planeten auf der Weltkarte. Sie zeigt, wo dein Imperium liegt. Andere Reiche haben eigene Farben.

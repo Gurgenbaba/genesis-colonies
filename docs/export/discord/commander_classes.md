@@ -1,3 +1,3 @@
-**Commander-Klassen — Skilltree**
+**Commander-Klassen**
 
-`/skilltree`: eine Klasse, linearer Trunk, SP aus Score, Capstones teuer, Swap nur mit Timekeeper. EffectResolver-Boni — kein zweites Research.
+Deine **Commander-Klasse** legt deinen Schwerpunkt fest. Sie gibt dir Boni auf allen Planeten, die du mit Skillpunkten ausbaust.

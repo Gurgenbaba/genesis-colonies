@@ -1,3 +1,3 @@
-**Einfluss — Imperiums-Glow auf der Karte**
+**Einfluss**
 
-Command Map: teal Fußabdruck um Ark + Kolonien. Display-Layer, keine Kampf-Math. Codex ab Ark-Stufe 10.
+**Einfluss** ist die farbige Fläche um deine Planeten auf der Weltkarte. Sie zeigt, wo dein Imperium liegt. Andere Reiche haben eigene Farben.

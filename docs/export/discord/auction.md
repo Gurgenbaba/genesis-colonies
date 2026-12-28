@@ -1,3 +1,3 @@
-**Auktionshaus — zeitlich begrenzte Container-Gebote**
+**Auktionshaus**
 
-`/auction-house`: Rotation, Gebote mit Aktiv-Planeten-Ressourcen, Gewinn → Inventar. Keine Event-Boxen. Freischaltung nach erstem Besuch.
+Im **Auktionshaus** bietest du Rohstoffe für Container. Wenn die Zeit abläuft, gewinnt das höchste Gebot.

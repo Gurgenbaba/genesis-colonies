@@ -303,6 +303,7 @@ python -m pytest tests/test_planet_evolution.py tests/test_planet_evolution_dash
 ```yaml
 ---
 codex_id: planet_evolution
+title: "Planeten-Evolution"
 band: II
 difficulty: beginner
 estimated_read: 5 min
@@ -326,26 +327,24 @@ unlock:
 
 ## Quick Help
 
-Planet Evolution ist das Herz deines Imperiums. Entwickle Welten durch DNA, Entwicklungsstufe und Spezialisierung — und schalte damit neue Regionen frei.
+Erhöhe die Entwicklungsstufe deines Planeten und schalte Boni frei.
 
 ## Summary
 
-**Planet Evolution** ist die **pro-Welt-Progression**: DNA und Traits, Entwicklungsstufe/XP, Planet-Klasse, Planet-Tech (≠ Account-Forschung), Spezialisierung, Policies, Events, Discoveries und Trade Routes. Auf der **Genesis Ark** ist Evolution der zentrale Langzeit-Fortschritt; auf Kolonien formt sie den **Charakter** jeder Welt.
+Durch die **Planeten-Evolution** bekommt jeder Planet seinen eigenen Charakter. Bauen, Forschen und Fliegen erhöhen seine Entwicklungsstufe.
 
 ## Why
 
-Genesis Colonies unterscheidet sich durch **Identität pro Welt** — nicht nur Gebäudelevel. Evolution entscheidet, welche Regionen erreichbar sind, welche Spezialisierungen möglich werden und wie Welten ins Imperium passen. Gebäude und Account-Forschung sind der Motor **unterhalb** dieser Schicht.
+Höhere Stufen bringen Boni, eine Spezialisierung und neue Orte.
 
 ## How it works
 
-- Öffne **Planet Evolution** für die **aktive Welt** (Header-Switcher).
-- **DNA & Traits** prägen Forschung, Events und Spezialisierungsoptionen.
-- **Entwicklungsstufe** der Genesis Ark schaltet Expansion Sites frei (siehe Expansion).
-- Ab höherer Entwicklung: **Spezialisierung** (dauerhafte planetare Ausrichtung), **Policies**, narrative **Events** mit Entscheidungen.
-- **Planet-Tech** — Forschung nur für diese Welt, eigene Queue.
-- **Trade Routes** verbinden Kolonien sichtbar mit dem Imperium.
-- **Ascension** — separater Langzeit-Pfad (siehe Ascension-Artikel).
-- Queues für Planet-Tech und Ascension erscheinen in den jeweiligen Cards.
+- Wähle einen Planeten und öffne **Planeten-Evolution**.
+- Ab Stufe 3 erfährst du mehr über die DNA des Planeten.
+- Ab Stufe 5 kannst du eine Politik festlegen.
+- Ab Stufe 8 wählst du eine Spezialisierung. Die Wahl ist endgültig.
+- Planetenforschung wirkt nur auf diesem Planeten.
+- Die höchste Stufe ist 30.
 
 ## Related Systems
 
@@ -357,31 +356,31 @@ Genesis Colonies unterscheidet sich durch **Identität pro Welt** — nicht nur 
 
 ## Commander Tips
 
-- Entwicklungsstufe der Ark vor blindem Minen-Push — sie öffnet die Command Map.
-- Spezialisierung ist dauerhaft; vor der Wahl im Codex und in der UI nachlesen.
-- Planet-Tech und Account-Forschung nicht verwechseln.
+- Bring zuerst deine Heimatwelt auf Stufe 5, dann kannst du siedeln.
+- Wähle eine Spezialisierung, die zur DNA passt.
+- Jedes fertige Gebäude gibt dem Planeten Erfahrung.
 
 ## FAQ
 
-**Warum unterscheidet sich meine Welt von der Ark?**
-Jede Welt hat eigene DNA, Traits und optional eigene Spezialisierung.
+**Warum sind meine Planeten verschieden?**
+Jeder hat seine eigene DNA mit Stärken und Schwächen.
 
-**Was ist Planet-Tech?**
-Weltgebundene Forschung in Planet Evolution — nicht der Account-Tech-Tree.
+**Was ist Planetenforschung?**
+Forschung für einen einzigen Planeten. Die normale **Forschung** gilt für dein ganzes Imperium.
 
 ## Discord Summary
 
-**Planet Evolution — Identität und Fortschritt pro Welt**
+**Planeten-Evolution**
 
-DNA, Entwicklungsstufe, Spezialisierung, Events, Planet-Tech. Zentrum auf der Genesis Ark; Kolonien werden Charakter-Welten. Schaltet Regionen und Expansion frei. ≠ Account-Forschung.
+Durch die **Planeten-Evolution** bekommt jeder Planet seinen eigenen Charakter. Bauen, Forschen und Fliegen erhöhen seine Entwicklungsstufe.
 
----
 
 ## Player Article
 
 ```yaml
 ---
 codex_id: ascension
+title: "Ascension"
 band: IV
 difficulty: advanced
 estimated_read: 3 min
@@ -404,25 +403,22 @@ teaser_key: codex_unlock_ascension_teaser
 
 ## Quick Help
 
-**Ascension** ist Langzeit-Fortschritt auf der Genesis Ark — eine Queue, die über Planet Evolution das Endgame des Imperiums vorbereitet.
+Ab Entwicklungsstufe 15 kann ein Planet eine dauerhafte Ascension machen.
 
 ## Summary
 
-Ascension ist ein **Langzeit-Queue-System** auf der Genesis Ark: Schritte in Planet Evolution, Fortschritt über die Ascension-Queue — nicht ein schneller Button-Fortschritt.
+Die **Ascension** ist ein großer letzter Schritt für einen weit entwickelten Planeten. Sie kostet viel und bringt dauerhafte Boni.
 
 ## Why
 
-Ascension bündelt Endgame-Entscheidungen am **Imperiums-Hauptsitz** — konsistent mit der Regel, dass die Ark nicht durch Kolonien ersetzt wird. Es ergänzt Spezialisierung und Strategic Worlds um einen imperiumsweiten Horizont.
+Du machst einen deiner besten Planeten für immer stärker.
 
 ## How it works
 
-- Erreichbar über **Planet Evolution** auf der Genesis Ark, wenn Freischaltung (Entwicklungsstufe 15) aktiv ist.
-- Ascension-Jobs laufen in der **Ascension-Queue** — eigene Card neben Planet-Tech, sequenziell wie andere Queues.
-- Schritte sind **Langzeit-Investitionen**: Kosten und Dauer in der UI; Zahlen nur serverseitig, nicht im Codex.
-- Erfordert vorbereitete Planet Evolution (Spezialisierung, Policies, stabile Ark) — kein Early-Game-System.
-- Ascension ergänzt **Strategic Worlds** und Imperiums-Directives — kein Ersatz für Kolonie-Ausbau.
-- Queue-Zeit mit Planet-Tech und Baujobs der Ark koordinieren; nur eine Ascension-Queue parallel zum Planet-Tech-Pfad.
-- Details pro Stufe: Planet Evolution UI und Queue-Cards — nicht in diesem Codex-Artikel.
+- Bring den Planeten auf Entwicklungsstufe 15.
+- Öffne **Planeten-Evolution** und schau dir die Ascensions an.
+- Erfülle die genannten Bedingungen und spare die Rohstoffe.
+- Starte die Ascension und warte, bis sie fertig ist.
 
 ## Related Systems
 
@@ -432,16 +428,16 @@ Ascension bündelt Endgame-Entscheidungen am **Imperiums-Hauptsitz** — konsist
 
 ## Commander Tips
 
-- Ascension erst planen, wenn Kern-Evolution und Imperium stabil stehen.
-- Queue-Zeit mit anderen Planet-Jobs koordinieren.
+- Lies zuerst alle Boni, du kannst nur eine Ascension wählen.
+- Spare rechtzeitig, die Kosten sind hoch.
 
 ## FAQ
 
-**Kann jede Kolonie Ascension starten?**
-Fokus und Design: Genesis Ark als Hauptsitz — prüfe Freischaltung in der UI der aktiven Welt.
+**Kann jeder Planet aufsteigen?**
+Ja, jeder, der die Bedingungen erfüllt. Das geht pro Planet nur einmal.
 
 ## Discord Summary
 
-**Ascension — Langzeit auf der Genesis Ark**
+**Ascension**
 
-Queue-basierter Endgame-Pfad in Planet Evolution. Imperiums-Horizont am Hauptsitz, nicht auf Outposts.
+Die **Ascension** ist ein großer letzter Schritt für einen weit entwickelten Planeten. Sie kostet viel und bringt dauerhafte Boni.

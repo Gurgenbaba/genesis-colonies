@@ -15,6 +15,7 @@ Unique referral codes and activity-gated tier rewards (meta containers into Inve
 ```yaml
 ---
 codex_id: referrals
+title: "Empfehlungen"
 band: III
 difficulty: beginner
 estimated_read: 3 min
@@ -40,23 +41,22 @@ teaser_key: codex_unlock_referrals_teaser
 
 ## Quick Help
 
-**Referrals** unter `/referrals`: teile deinen Code, verlinke neue Commander und claime Tier-Belohnungen, wenn geworbene Spieler aktiv werden.
+Lade Freunde mit deinem Link ein und sammle Container.
 
 ## Summary
 
-Jeder Commander hat einen einzigartigen Referral-Code und Link. Neue Spieler können einen Code einmal anwenden (bei Registrierung oder im Spiel). Wenn geworbene Accounts Aktivitäts-Meilensteine erreichen, schaltet der Werber Tier-Belohnungen frei — Meta-Container ins **Inventar**. Same-IP-Referrals werden erfasst, zählen aber nicht für Tiers.
+Mit **Empfehlungen** lädst du Freunde ein. Wenn sie wirklich spielen, bekommt ihr beide Belohnungen.
 
 ## Why
 
-Community fair wachsen: Belohnungen für echte Aktivität, nicht für leere Alts. Rewards bleiben in der Inventar-Meta-Schleife — kein Rohstoff-Dump.
+Du bekommst Container, und deine Freunde starten mit einem Geschenk.
 
 ## How it works
 
-- Öffne **`/referrals`** für Code, Link, Fortschritt und claimbare Tiers.
-- Link/Code teilen; der Geworbene wendet ihn einmal an.
-- Aktivitäts-Gates (Account-Alter / Planetenfortschritt) entscheiden, wann eine Referral zählt.
-- Tier-Boxen ins Inventar claimen, wenn die erforderlichen Counts erreicht sind.
-- Server lehnt Missbrauchsmuster (z. B. gleiche IP) für Tier-Credit ab.
+- Öffne **Empfehlungen** und kopiere deinen Link oder Code.
+- Schick ihn deinen Freunden.
+- Eine Einladung zählt, wenn das Konto mindestens 24 Stunden alt ist und einen Planeten auf Entwicklungsstufe 3 hat.
+- Hol deine Belohnungen bei 1, 3, 5, 10, 25 und 50 Freunden ab.
 
 ## Related Systems
 
@@ -66,20 +66,20 @@ Community fair wachsen: Belohnungen für echte Aktivität, nicht für leere Alts
 
 ## Commander Tips
 
-- Link früh teilen — Codes gelten nur einmal pro Account.
-- Tiers claimen, wenn der Zähler voll ist; Boxen warten im Inventar.
-- Keine Same-IP-Alts farmen — sie zählen nicht.
+- Gib deinen Link gleich weiter, wenn sich Freunde anmelden.
+- Hilf deinen Freunden bis Entwicklungsstufe 3.
+- Zweitkonten am selben Anschluss zählen nicht.
 
 ## FAQ
 
-**Kann ich meinen Werber später ändern?**
-Nein — ein Code verknüpft einmal pro Account.
+**Kann ich ändern, wer mich eingeladen hat?**
+Nein, ein Code gilt pro Konto nur einmal.
 
 **Was bekomme ich?**
-Gestaffelte Meta-Container im Inventar, nachdem geworbene Spieler qualifizieren.
+Container für dein **Inventar**. Je mehr Freunde, desto besser der Container.
 
 ## Discord Summary
 
-**Referrals — Einladungs-Code und Tiers**
+**Empfehlungen**
 
-`/referrals`: einzigartiger Code, aktivitätsgegate Tiers, Inventar-Belohnungen. Freischaltung nach erstem Besuch.
+Mit **Empfehlungen** lädst du Freunde ein. Wenn sie wirklich spielen, bekommt ihr beide Belohnungen.
