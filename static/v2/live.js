@@ -33,7 +33,7 @@ const why = r => { const q = String(r.reason || r.message_key || r.message || r.
 const ERR = ['alliance_err_', 'inv_err_', 'inv_error_', 'exchange_err_', 'exchange_error_', 'auction_err_', 'auction_error_', 'commander_err_', 'commander_error_', 'chat_err_', 'chat_error_', 'options_error_', 'options_err_', 'timekeeper_err_', 'collector_err_', 'referral_err_', 'gd_politics_err_', 'gd_politics_error_', 'bp_err_', 'scrapyard_err_', 'fuel_exchange_err_', 'nodebuster_err_', 'sl_', 'cb_', 'shop_', 'msg_', 'v2_'];
 function take(gs) { // Antwort des Servers uebernehmen
   if (!gs || gs.unchanged) return; G.gs = { ...G.gs, ...gs }; if (gs.server_now) G.skew = Number(gs.server_time || gs.server_now) - Date.now() / 1000;
-  if (gs.state_version) since = Math.floor(gs.state_version); if (gs.buildings_panel) for (const k in gs.buildings_panel) for (const r of gs.buildings_panel[k] || []) G.rows[r.key] = r;
+  since = Math.floor(gs.poll_version || gs.version || 0) || since; /* nicht state_version: das ist eine Uhrzeit, damit gaebe es nie ein "nichts Neues" */ if (gs.buildings_panel) for (const k in gs.buildings_panel) for (const r of gs.buildings_panel[k] || []) G.rows[r.key] = r;
   if (gs.buildings_panel_delta?.rows) for (const r of [].concat(gs.buildings_panel_delta.rows)) if (r?.key) G.rows[r.key] = r;
   if (gs.resources) { stock = { t: now() }; for (const [k] of RES) stock[k] = Number(gs.resources[k]) || 0; }
 }
@@ -118,6 +118,8 @@ async function refresh(all) {
   try { if (all) { await full(); if (G.view === 'orbit' || G.q.orbital_shipyard?.jobs.length) await fleetState(); await queues(); if (room) await loadYard(room.key, true); } else { const r = await api('/api/game-state?since=' + since); if (r.ok) take(r); if (boss && !boss.wait) { const e = await loadBoss(); if (boss && e) boss.e = e; else if (boss && e === null && !boss.wait) bossGone(boss); } } } finally { G.busy = false; }
   if (!G.gs) return; draw(); if (room && !$('.amt input:focus')) drawRoom();
 }
+// Nach einem Auftrag: was die Antwort schon enthaelt, steht sofort da; der grosse Abgleich folgt einmal, auch wenn man schnell hintereinander baut
+let tidyT; async function after(r) { G.busy = false; if (!r.state) return refresh(true); take(r.state); draw(); if (room) drawRoom(); clearTimeout(tidyT); tidyT = setTimeout(() => refresh(true), 900); }
 // Kampf um die Kolonie: der Film laeuft erst, wenn der Bericht des Servers da ist
 const defended = m => m?.attacking_ships && Number(m.defender_id) === Number(BOOT.player_id) && G.planets.find(p => bare(p.coordinates_formatted) === bare(m.target_coords));
 async function report(id) { const r = await api('/api/messages/' + id); return r.data?.message?.metadata; }
@@ -196,14 +198,14 @@ function special(key, r, lock) {
   return h;
 }
 async function roomDo(b) {
-  if ('sure' in b.dataset && !b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = t('v2_sure'); return; } b.disabled = true; const r = await api(b.dataset.roomDo, { ...JSON.parse(b.dataset.body), request_id: rid() }); toast(r.ok ? t('v2_done') : why(r), !r.ok); if (r.state) take(r.state); G.busy = false; await refresh(true); if (room) drawRoom();
+  if ('sure' in b.dataset && !b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = t('v2_sure'); return; } b.disabled = true; const r = await api(b.dataset.roomDo, { ...JSON.parse(b.dataset.body), request_id: rid() }); toast(r.ok ? t('v2_done') : why(r), !r.ok); await after(r); if (room) drawRoom();
 }
 // Datenblatt zu dem, was im Raum gerade gewaehlt ist
 function sheet() { if (!room) return; const i = room.item && G.yard[room.key]?.items.find(x => x.key === room.item); Sheet.open(!i ? 'build' : room.key === 'research_lab' ? 'tech' : room.key, i ? i.key : room.key, i ? i.name : bName(room.key)); }
 async function act() {
   const { key, item, amt } = room, y = YARD[key], me = room; if (me.wait) return; me.wait = true; drawRoom();
   const r = await api(item ? y.post : '/api/buildings/upgrade', item ? { [y.id]: item, amount: amt, request_id: rid() } : { building_type: key, request_id: rid() }); me.wait = false;
-  toast(r.ok ? t('v2_started') : why(r), !r.ok); if (r.state) take(r.state); G.busy = false; await refresh(true);
+  toast(r.ok ? t('v2_started') : why(r), !r.ok); await after(r);
 }
 
 // ---------- Ziel im System: jede Flottenmission ----------
@@ -258,7 +260,7 @@ async function recall(id) { const r = await api('/api/fleet/recall', { movement_
 const STOP = { build: '/api/buildings/cancel', tech: '/api/research/cancel', orbital_shipyard: '/api/shipyard/queue/cancel', defense_factory: '/api/defense/cancel', barracks: '/api/troops/cancel' };
 async function cancel(b) { // zweiter Druck bestaetigt
   if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = t('v2_cancel_sure'); return; } b.disabled = true; const r = await api(STOP[b.dataset.kind], { job_id: Number(b.dataset.cancel), planet_id: G.gs.active_planet_id, request_id: rid() });
-  toast(r.ok ? t('v2_cancelled') : why(r), !r.ok); if (r.state) take(r.state); G.busy = false; await refresh(true);
+  toast(r.ok ? t('v2_cancelled') : why(r), !r.ok); await after(r);
 }
 
 // ---------- Titan ----------

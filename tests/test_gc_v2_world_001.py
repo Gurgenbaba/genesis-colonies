@@ -840,3 +840,13 @@ def test_orders_wait_for_a_running_planet_switch():
     live = (V2 / "live.js").read_text(encoding="utf-8")
     assert "if (moving && url !== HOP) await moving;" in live
     assert "run !== era && url !== HOP" in live
+
+
+def test_idle_question_gets_the_short_answer(client, monkeypatch):
+    """The page must send back poll_version. state_version is a clock, with it every poll built the whole state."""
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    live = (V2 / "live.js").read_text(encoding="utf-8")
+    assert "since = Math.floor(gs.poll_version || gs.version || 0) || since" in live
+    first = client.get("/api/game-state?since=0").get_json()
+    second = client.get(f"/api/game-state?since={first['poll_version']}")
+    assert second.get_json()["unchanged"] is True and len(second.data) < 1000
