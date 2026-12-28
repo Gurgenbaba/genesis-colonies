@@ -29,3 +29,11 @@ def test_every_topic_is_named_in_every_language():
     for path in sorted((ROOT / "locales").glob("*.json")):
         texts = json.loads(path.read_text(encoding="utf-8"))
         assert all(texts.get(f"codex_topic_{key}") for key in _topics()), path.name
+
+
+def test_huge_numbers_have_short_units_in_every_language():
+    """Browsers stop at trillions, so a rich empire's stock used to overflow the bar on phones."""
+    live = (ROOT / "static" / "v2" / "live.js").read_text(encoding="utf-8")
+    units = dict(re.findall(r"(\w\w): \[([^\]]*)\]", live.split("const HUGE = {", 1)[1].split("};", 1)[0]))
+    assert set(units) == {path.stem for path in (ROOT / "locales").glob("??.json")}
+    assert all(row.count(",") == 3 for row in units.values())
