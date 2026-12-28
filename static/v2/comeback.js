@@ -2,7 +2,7 @@
 const Comeback = (() => {
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, GOT = 'claimed', FREE = s => s === 'open' || s === 'late';
   const paint = { day: std('#16305e', .36, .5), big: std('#701226', .34, .45), off: std('#2c333b', .7, .3) };
-  let bits = null, beam = null, chip = null, timer = 0;
+  let bits = null, beam = null, inner = null, chip = null, timer = 0;
 
   // ---------- Geschenkkiste ----------
   // Einmal gebaut, danach nur noch kopiert: alle Kisten teilen sich ihre Formen
@@ -16,17 +16,18 @@ const Comeback = (() => {
     bow.add('gold', G.sph(.25, TAU, 14), 0, .3, 0);
     bits = [box, lid, bow].map(k => { const o = k.build(false); o.children.forEach(e => { e.geometry.userData.keep = 1; }); return o; });
     const c = new T.CylinderGeometry(1.7, 1.05, 5.4, 24, 1, true).translate(0, 2.7, 0); c.userData.keep = 1; const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { t: U.time }, vertexShader: 'varying float h,a;void main(){h=position.y/5.4;a=atan(position.x,position.z);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float h,a;uniform float t;void main(){float s=.6+.4*sin(a*9.+t*.8)*sin(a*5.-t*.5);gl_FragColor=vec4(vec3(1.,.74,.32)*s,pow(max(0.,1.-h),1.7)*.3);}' });
-    beam = [c, m]; return bits;
+    beam = [c, m]; inner = G.box(2.8, .06, 2.8).translate(0, -.14, 0); inner.userData.keep = 1; return bits;
   }
   function crate(q, size) {
     return c => {
-      const g = new T.Group(), [box, lid, bow] = parts().map(o => o.clone()), top = new T.Group(), got = q.status === GOT, free = FREE(q.status), skin = got || q.status === 'gone' ? paint.off : q.big ? paint.big : paint.day, all = new T.Group();
-      for (const o of [box, lid]) o.traverse(e => { if (e.material === MAT.tan) e.material = skin; else if (e.material === MAT.cy) e.material = free ? MAT.amb : got ? MAT.blk : MAT.cy; else if (got && e.material === MAT.gold) e.material = MAT.gun; });
+      const g = new T.Group(), [box, lid, bow] = parts().map(o => o.clone()), top = new T.Group(), got = q.status === GOT, free = FREE(q.status), skin = q.status === 'gone' ? paint.off : q.big ? paint.big : paint.day, all = new T.Group();
+      for (const o of [box, lid]) o.traverse(e => { if (e.material === MAT.tan) e.material = skin; else if (e.material === MAT.cy) e.material = free ? MAT.amb : got ? MAT.blk : MAT.cy; });
       bow.position.y = .62; top.add(lid); if (!got) top.add(bow); all.add(box, top);
-      if (got) { top.position.set(1.9, .1, 1.25); top.rotation.set(-.2, .5, -1.08); } else top.position.y = 2.16;
+      // abgeholt: der Deckel steht an der Rueckkante aufgeklappt und bleibt so ueber der eigenen Kiste
+      if (got) { const a = -.85; top.position.set(0, 2.16 - 1.65 * Math.sin(a), -1.5 + 1.65 * Math.cos(a)); top.rotation.x = a; lid.traverse(e => { if (e.material === MAT.blk) e.visible = false; }); top.add(new T.Mesh(inner, MAT.blk)); } else top.position.y = 2.16;
       if (free && Q.l) all.add(Object.assign(new T.Mesh(...beam), { renderOrder: 3 }));
       all.scale.setScalar(size); all.position.y = 1.35; const p = Mesh.make('plinth', 2, false); p.traverse(e => { if (e.material === MAT.cy) e.material = MAT[c] || MAT.cy; }); g.add(all, p);
-      return [g, 5.2 * Math.max(.9, size), (t, i) => { if (calm) return; all.rotation.y = Math.sin(t * .35 + i * 1.3) * .22; if (free) { const u = .5 + .5 * Math.sin(t * 1.6 + i); top.position.y = 2.42 + u * .3; top.rotation.z = Math.sin(t * 1.1 + i) * .07; } }];
+      return [g, (got ? 6.6 : 5.2) * Math.max(.9, size), (t, i) => { if (calm) return; all.rotation.y = Math.sin(t * .35 + i * 1.3) * .22; if (free) { const u = .5 + .5 * Math.sin(t * 1.6 + i); top.position.y = 2.42 + u * .3; top.rotation.z = Math.sin(t * 1.1 + i) * .07; } }];
     };
   }
   // Funken beim Abholen: ein Zeichenaufruf, verschwindet von selbst
@@ -43,7 +44,7 @@ const Comeback = (() => {
     const item = (q, name, more = {}) => ({
       id: q.id, name, build: crate(q, q.today ? 1.06 : q.big ? .96 : .8), tint: FREE(q.status) ? 'amb' : q.status === GOT ? 'blk' : q.big ? 'mag' : 'cy', dim: q.status === GOT || q.status === 'gone', ready: FREE(q.status),
       sub: q.status === 'wait' ? t('comeback_st_wait').replace('{date}', q.label) : FREE(q.status) ? '' : t('comeback_st_' + q.status), loot: loot(q.loot), note: q.status === 'locked' ? rule : '', timer: q.status === 'wait' ? q.opens_at : 0,
-      acts: q.status === GOT || q.status === 'gone' ? [] : [act(t(q.status === 'late' ? 'comeback_catch' : 'comeback_claim'), '/api/comeback/claim', { gift: q.id }, { off: !FREE(q.status), done() {}, after: r => { prize(r); burst(q.id); } })], ...more,
+      acts: q.status === GOT || q.status === 'gone' ? [] : [act(t(q.status === 'late' ? 'comeback_catch' : 'comeback_claim'), '/api/comeback/claim', { gift: q.id }, { off: !FREE(q.status), window: true, done() {}, after: r => { prize(r); burst(q.id); } })], ...more,
     });
     const days = d.days.map(q => item(q, t('comeback_day_n').replace('{n}', q.day), q.today ? { big: true, value: t('comeback_today') } : { value: q.label }));
     // vorn in der Mitte steht heute, links davon die letzten Tage, rechts die naechsten

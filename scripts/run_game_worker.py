@@ -116,6 +116,7 @@ def main() -> int:
 
     os.environ.setdefault("GC_SKIP_MIGRATION_CHECK", "1")
 
+    from game import memory_guard
     from game.bootstrap import bootstrap_application
 
     bootstrap_application(skip_migration_check=True)
@@ -220,6 +221,10 @@ def main() -> int:
         )
         if args.once:
             return 0 if result.get("ok") else 1
+        size = memory_guard.tick("queue", lambda line: print(line, flush=True))
+        if size:
+            print(f"[{log_prefix}] replacing process rss_mb={size:.0f}", flush=True)
+            return 0  # the entrypoint starts a new one after three seconds
         time.sleep(interval)
 
 
