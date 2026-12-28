@@ -806,10 +806,22 @@ def serialize_cart_for_client(
 
 
 def ensure_catalog_seeded(conn, *, now: Optional[float] = None) -> int:
-    """Upsert default SKUs from code (server truth). Returns rows touched."""
+    """Upsert default SKUs from code (server truth). Returns the number of SKUs in the code.
+
+    Every look into the shop comes here: a product that is already right is not written again.
+    """
     if not schema_ready(conn):
         return 0
     ensure_shop_products_kind_schema(conn)
+    stored = {
+        str(row["sku"]): row
+        for row in conn.execute(
+            """
+            SELECT sku, kind, title_key, hint_key, price_cents, currency, active, payload_json, sort_order
+            FROM shop_products;
+            """
+        ).fetchall()
+    }
     ts = float(now if now is not None else time.time())
     touched = 0
     for entry in DEFAULT_CATALOG:
@@ -821,11 +833,13 @@ def ensure_catalog_seeded(conn, *, now: Optional[float] = None) -> int:
         currency = str(entry.get("currency") or "eur")
         payload_json = _json_dumps(entry.get("payload") or {})
         sort_order = int(entry.get("sort_order") or 0)
-        existing = conn.execute(
-            "SELECT sku FROM shop_products WHERE sku = ? LIMIT 1;",
-            (sku,),
-        ).fetchone()
-        if existing:
+        existing = stored.get(sku)
+        wanted = (kind, title_key, hint_key, price_cents, currency, 1, payload_json, sort_order)
+        columns = ("kind", "title_key", "hint_key", "price_cents", "currency", "active", "payload_json", "sort_order")
+        if existing is not None and tuple(existing[column] for column in columns) == wanted:
+            touched += 1
+            continue
+        if existing is not None:
             conn.execute(
                 """
                 UPDATE shop_products

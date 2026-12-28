@@ -1385,3 +1385,27 @@ def test_titan_slot_plus_fulfill_and_cap(shop_db):
         commit(conn)
     finally:
         conn.close()
+
+
+def test_looking_at_the_shop_writes_only_what_changed(shop_db):
+    """Every visit wrote all products again. A wrong price in the table still has to be put right at once."""
+    from game.shop import DEFAULT_CATALOG, ensure_catalog_seeded, list_catalog
+
+    skus = [str(entry["sku"]) for entry in DEFAULT_CATALOG]
+    assert len(set(skus)) == len(skus)
+    conn = db()
+    assert ensure_catalog_seeded(conn) == len(skus)
+    conn.commit()
+    before = list_catalog(conn=conn)
+    writes = []
+    conn.set_trace_callback(lambda sql: writes.append(sql) if sql.lstrip().upper().startswith(("UPDATE", "INSERT")) else None)
+    assert list_catalog(conn=conn) == before
+    assert writes == []
+    conn.execute("UPDATE shop_products SET price_cents = 1, active = 0 WHERE sku = ?;", (skus[0],))
+    conn.execute("DELETE FROM shop_products WHERE sku = ?;", (skus[1],))
+    writes.clear()
+    assert list_catalog(conn=conn) == before
+    assert len(writes) == 2
+    conn.set_trace_callback(None)
+    conn.rollback()
+    conn.close()
