@@ -15,8 +15,9 @@ _TEXT_PREFIXES = (
     "building_", "fleet_ship_", "fleet_mission_", "fleet_err", "fleet_recall", "mission_blocked_",
     "defense_", "troop_", "fleet_role_", "wb_attack", "wb_boss_", "wb_catch", "wb_claim", "asteroid_type_", "v2_", "reserve_", "stellar_forge_",
     "timekeeper_", "initiation_step_", "technical_", "techcard_", "research_effect_", "ship_detail_stat_", "troop_detail_stat_", "unit_technical_", "desc_",
+    "combat_type", "combat_honor_", "fleet_evade_",
 )
-_TEXT_KEYS = ("initiation_go_btn", "metal", "crystal", "fuel_cells", "galaxy_pirate_base_field", "fleet_expedition_hours_label", "research_network_ascend", "wb_status_defeated")
+_TEXT_KEYS = ("initiation_go_btn", "metal", "crystal", "fuel_cells", "galaxy_pirate_base_field", "fleet_expedition_hours_label", "research_network_ascend", "wb_status_defeated", "fleet_preset_save")
 
 # Every classic page and where it lives in the 3D world. The page itself stays the classic one (same
 # functions, same rules); static/v2/pages.js shows it as a window. Columns: group, key, endpoint, label
@@ -184,6 +185,17 @@ def build_v2_pages() -> Dict[str, Any]:
             for group, key, endpoint, label, home, args, options in V2_PAGES
             if (admin or not options.get("admin")) and (comeback or key != "comeback")
         ] + ([{"group": "military", "key": "hangar", "name": text.get("v2_titan_hangar") or "hangar", "home": "radar_array", "url": url_for("world_boss_view")}] if titans else []),
+    }
+
+
+def build_v2_duel(player_id: int) -> Dict[str, bool]:
+    """Which parts of the fairness package this player sees."""
+    from . import config
+
+    return {
+        "types": config.combat_types_enabled(),
+        "honor": config.is_combat_honor_enabled_for(int(player_id)),
+        "evade": config.is_fleet_evade_enabled_for(int(player_id)),
     }
 
 

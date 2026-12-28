@@ -867,3 +867,20 @@ def test_idle_question_gets_the_short_answer(client, monkeypatch):
     first = client.get("/api/game-state?since=0").get_json()
     second = client.get(f"/api/game-state?since={first['poll_version']}")
     assert second.get_json()["unchanged"] is True and len(second.data) < 1000
+
+
+def test_fairness_choices_stay_hidden_until_switched_on(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    for flag in ("GC_COMBAT_TYPES", "GC_COMBAT_HONOR", "GC_FLEET_EVADE"):
+        monkeypatch.delenv(flag, raising=False)
+    from game.v2_world import build_v2_duel, build_v2_texts
+
+    assert build_v2_duel(client.uid) == {"types": False, "honor": False, "evade": False}
+    monkeypatch.setenv("GC_COMBAT_TYPES", "on")
+    monkeypatch.setenv("GC_FLEET_EVADE", "test")
+    monkeypatch.setenv("GC_FLEET_EVADE_USER_IDS", str(client.uid))
+    assert build_v2_duel(client.uid) == {"types": True, "honor": False, "evade": True}
+    texts = build_v2_texts()
+    source = (ROOT / "static" / "v2" / "duel.js").read_text(encoding="utf8")
+    used = set(re.findall(r"say\('([a-z_0-9]+)'", source))
+    assert used and not [key for key in used if not any(k == key or (key.endswith("_") and k.startswith(key)) for k in texts)]

@@ -673,14 +673,24 @@ def dispatch_combat_reports(
 ) -> dict[str, Any]:
     """Persist combat inbox messages for attacker and defender (``player_messages``)."""
     raw_meta = dict(metadata or {})
+    honor = raw_meta.pop("honor", None)
+    evade = raw_meta.pop("evade", None)
+    evade_failed = raw_meta.pop("evade_failed", None)
     if conn is not None:
         try:
             from .alliance_war import record_war_combat_report
 
+            # GC-COMBAT-HONOR-001: ships shot by a titan are nobody's war score.
+            war_attacker_losses = raw_meta.get("attacker_losses") or {}
+            if honor:
+                from .combat_honor import credited_attacker_losses
+
+                war_attacker_losses = credited_attacker_losses(war_attacker_losses, honor)
+
             war_meta = record_war_combat_report(
                 attacker_player_id=int(attacker_id),
                 defender_player_id=int(defender_id),
-                attacker_losses=raw_meta.get("attacker_losses") or {},
+                attacker_losses=war_attacker_losses,
                 defender_losses=raw_meta.get("defender_losses") or {},
                 result=str(raw_meta.get("result") or raw_meta.get("winner") or "undecided"),
                 fleet_id=raw_meta.get("fleet_id"),
@@ -700,11 +710,29 @@ def dispatch_combat_reports(
     # ``coords`` kept for call-site compatibility; subjects use names only.
     _ = coords
     atk_subject = _combat_report_subject(locale=attacker_locale, metadata=meta)
+    intel_revealed = meta.pop("intel_revealed", None)
     atk_meta = {**meta, "perspective": "attacker"}
+    if intel_revealed and meta.get("winner") == "defender":
+        atk_meta["intel_revealed"] = intel_revealed
+    if honor:
+        atk_meta["honor"] = dict(honor)
+    types_info = meta.get("combat_types")
+    if types_info:
+        # GC-COMBAT-TYPES-001: a tiny scout attack must not read the defender's setting.
+        from .combat_types import report_block
+
+        winner = str(meta.get("winner") or "")
+        atk_meta["combat_types"] = report_block(types_info, winner=winner, perspective="attacker")
+    atk_body = body
+    if evade:
+        from .fleet_evade import report_block as evade_block, report_line
+
+        atk_meta["evade"] = evade_block(evade, perspective="attacker")
+        atk_body = f"{body}\n\n{report_line(evade, perspective='attacker', locale=attacker_locale)}"
     out["attacker"] = notify_combat(
         int(attacker_id),
         atk_subject,
-        body,
+        atk_body,
         metadata=atk_meta,
         locale=attacker_locale,
         conn=conn,
@@ -717,10 +745,29 @@ def dispatch_combat_reports(
             defender_perspective=True,
         )
         def_meta = {**meta, "perspective": "defender"}
+        if honor:
+            from .combat_honor import report_block as honor_block
+
+            seen = honor_block(honor, perspective="defender")
+            if seen:
+                def_meta["honor"] = seen
+        if intel_revealed and meta.get("winner") == "attacker":
+            def_meta["intel_revealed"] = intel_revealed
+        if types_info:
+            def_meta["combat_types"] = report_block(types_info, winner=winner, perspective="defender")
+        def_body = body
+        if evade:
+            def_meta["evade"] = evade_block(evade, perspective="defender")
+            def_body = f"{body}\n\n{report_line(evade, perspective='defender', locale=defender_locale)}"
+        elif evade_failed:
+            from .fleet_evade import failed_line
+
+            def_meta["evade_failed"] = dict(evade_failed)
+            def_body = f"{body}\n\n{failed_line(evade_failed, locale=defender_locale)}"
         out["defender"] = notify_combat(
             def_id,
             def_subject,
-            body,
+            def_body,
             metadata=def_meta,
             locale=defender_locale,
             conn=conn,

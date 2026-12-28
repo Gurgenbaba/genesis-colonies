@@ -46,6 +46,8 @@ def cleanup_planet_delete_references(
         "planet_shipyard_ascension",
         "activity_xp_log",
         "world_claims",
+        "planet_combat_types",
+        "planet_fleet_evade",
     ):
         if table_exists(conn, table):
             conn.execute(f"DELETE FROM {table} WHERE planet_id IN ({ph});", ids)
@@ -107,6 +109,10 @@ def destroy_colony_planet(
     if not homeworld:
         return {"ok": False, "error": "no_homeworld"}
     hw_id = int(homeworld["id"])
+
+    from ..fleet_evade import rehome_escaped_fleets
+
+    rehome_escaped_fleets(conn, planet_id=pid, homeworld_id=hw_id)
 
     # Bounce inbound fleets targeting this planet (mark returning / failed safely).
     try:

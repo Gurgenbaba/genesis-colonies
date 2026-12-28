@@ -1597,6 +1597,14 @@ def _wipe_player_game_progress(player_id: int, *, conn) -> None:
     if table_exists(conn, "player_messages"):
         cur.execute("DELETE FROM player_messages WHERE recipient_player_id = ?;", (pid,))
 
+    from .combat_honor import forget_player as forget_honor
+    from .combat_types import forget_player as forget_combat_types
+    from .fleet_evade import forget_player as forget_evade
+
+    forget_combat_types(conn, pid)
+    forget_honor(conn, pid)
+    forget_evade(conn, pid)
+
     if table_exists(conn, "planets"):
         cur.execute("DELETE FROM planets WHERE player_id = ?;", (pid,))
 
@@ -1676,6 +1684,13 @@ def hard_delete_player_account(player_id: int, *, conn) -> Dict[str, Any]:
     from .discord_games import forget_player
 
     forget_player(conn, pid)
+    from .combat_honor import forget_player as forget_honor
+    from .combat_types import forget_player as forget_combat_types
+    from .fleet_evade import forget_player as forget_evade
+
+    forget_combat_types(conn, pid)
+    forget_honor(conn, pid)
+    forget_evade(conn, pid)
     cur.execute("DELETE FROM users WHERE id = ?;", (pid,))
 
     return {

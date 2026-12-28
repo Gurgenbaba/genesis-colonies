@@ -2666,7 +2666,7 @@ def research_view():
 def v2_world_view():
     """GC-V2-WORLD-001: 3D world on the live game APIs. Flag off -> 404."""
     from game.titan_missions import is_titan_missions_enabled_for
-    from game.v2_world import THREE_JS_URL, build_v2_levels, build_v2_pages, build_v2_texts, is_v2_world_enabled_for
+    from game.v2_world import THREE_JS_URL, build_v2_duel, build_v2_levels, build_v2_pages, build_v2_texts, is_v2_world_enabled_for
 
     user_id = int(session["user_id"])
     if not is_v2_world_enabled_for(user_id):
@@ -2680,7 +2680,7 @@ def v2_world_view():
     return render_template(
         "v2_world.html",
         three_js_url=THREE_JS_URL,
-        v2_boot={"csrf": generate_csrf_token(), "player_id": user_id, "text": build_v2_texts(), "pages": build_v2_pages(), "levels": build_v2_levels(user_id), "alarm": get_notify_sound_settings(user_id).get("notify_attack_sound", 0), "titans": is_titan_missions_enabled_for(user_id), "comeback": comeback and {**comeback, "label": T("comeback_title")}},
+        v2_boot={"csrf": generate_csrf_token(), "player_id": user_id, "text": build_v2_texts(), "pages": build_v2_pages(), "levels": build_v2_levels(user_id), "duel": build_v2_duel(user_id), "alarm": get_notify_sound_settings(user_id).get("notify_attack_sound", 0), "titans": is_titan_missions_enabled_for(user_id), "comeback": comeback and {**comeback, "label": T("comeback_title")}},
     )
 
 
@@ -13418,6 +13418,8 @@ def api_fleet_send():
             expedition_hours=int(data["expedition_hours"]) if data.get("expedition_hours") not in (None, "") else None,
             troops=send_troops,
             conn=conn,
+            combat_weapon=data.get("combat_weapon"),
+            combat_shield=data.get("combat_shield"),
         )
         if ok and result and quick_spy_meta:
             merged = dict(result)
@@ -14301,6 +14303,189 @@ def api_combat_simulator_import_spy_report():
         return jsonify({"ok": True, "import": imported})
     finally:
         conn.close()
+
+
+def _combat_types_request(planet_raw):
+    """Shared entry of the combat type routes: ``(user_id, planet_id, error_response)``."""
+    from game.config import combat_types_enabled
+    from game.fleet_api import fleet_err
+
+    user_id = int(session.get("user_id") or 0)
+    if not user_id:
+        return 0, 0, (jsonify(fleet_err("not_logged_in")), 401)
+    if not combat_types_enabled():
+        return user_id, 0, (jsonify(fleet_err("combat_types_disabled", message_key="combat_types_disabled")), 404)
+    try:
+        planet_id = int(planet_raw or 0)
+    except (TypeError, ValueError):
+        planet_id = 0
+    if planet_id <= 0:
+        return user_id, 0, (jsonify(fleet_err("planet_not_found", message_key="combat_types_planet_not_found")), 400)
+    return user_id, planet_id, None
+
+
+_COMBAT_TYPES_ERROR_KEYS = {
+    "planet_not_found": "combat_types_planet_not_found",
+    "invalid_combat_type": "fleet_error_invalid_combat_type",
+}
+
+
+@app.route("/api/combat-types", methods=["GET"])
+@require_login_api
+def api_combat_types():
+    """GC-COMBAT-TYPES-001: the counter circle and the setting of one own planet."""
+    from game import combat_types as ct
+    from game.fleet_api import fleet_err, fleet_ok
+
+    user_id, planet_id, error = _combat_types_request(request.args.get("planet_id"))
+    if error:
+        return error
+    conn = db()
+    try:
+        if not ct.schema_ready(conn):
+            return jsonify(fleet_err("combat_types_unavailable", message_key="combat_types_unavailable")), 503
+        owned = conn.execute(
+            "SELECT id FROM planets WHERE id = ? AND player_id = ? LIMIT 1;", (planet_id, user_id)
+        ).fetchone()
+        if not owned:
+            return jsonify(fleet_err("planet_not_found", message_key="combat_types_planet_not_found")), 404
+        planet = ct.get_planet_types(planet_id, user_id, conn=conn)
+    finally:
+        conn.close()
+    return jsonify(fleet_ok({**ct.types_catalog(), "planet": planet}, message_key="combat_types_ok"))
+
+
+@app.route("/api/combat-types/planet", methods=["POST"])
+@require_login_api
+def api_combat_types_planet():
+    """GC-COMBAT-TYPES-001: set weapon and shield type of an own planet (both fields required)."""
+    from game.combat_types import set_planet_types
+    from game.fleet_api import fleet_err, fleet_ok
+
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    user_id, planet_id, error = _combat_types_request(data.get("planet_id"))
+    if error:
+        return error
+    if "weapon" not in data or "shield" not in data:
+        return jsonify(fleet_err("invalid_combat_type")), 400
+    ok, reason, planet = _fleet_write_transaction(
+        lambda conn: set_planet_types(user_id, planet_id, data["weapon"], data["shield"], conn=conn)
+    )
+    if ok:
+        return jsonify(fleet_ok({"planet": planet}, message_key="combat_types_saved"))
+    status = {"lock_busy": 409, "combat_types_cooldown": 409, "planet_not_found": 404}.get(reason, 400)
+    body = fleet_err(
+        reason,
+        message_key=_COMBAT_TYPES_ERROR_KEYS.get(reason, reason if reason != "lock_busy" else None),
+        data={"planet": planet} if reason == "combat_types_cooldown" else None,
+    )
+    return jsonify(body), status
+
+
+@app.route("/api/combat-types/target", methods=["GET"])
+@require_login_api
+def api_combat_types_target():
+    """GC-COMBAT-TYPES-001: an opponent's types while planning, only with weak-point intel."""
+    from game import combat_types as ct
+    from game.fleet_api import fleet_err, fleet_ok
+
+    user_id, planet_id, error = _combat_types_request(request.args.get("planet_id"))
+    if error:
+        return error
+    conn = db()
+    try:
+        if not ct.schema_ready(conn):
+            return jsonify(fleet_err("combat_types_unavailable", message_key="combat_types_unavailable")), 503
+        view = ct.target_view(user_id, planet_id, conn=conn)
+    finally:
+        conn.close()
+    return jsonify(fleet_ok(view, message_key="combat_types_ok"))
+
+
+@app.route("/api/combat-honor", methods=["GET"])
+@require_login_api
+def api_combat_honor():
+    """GC-COMBAT-HONOR-001: own honour points and the rules (never those of others)."""
+    from game.combat_honor import own_status
+    from game.fleet_api import fleet_err, fleet_ok
+
+    user_id = int(session.get("user_id") or 0)
+    if not user_id:
+        return jsonify(fleet_err("not_logged_in")), 401
+    conn = db()
+    try:
+        status = own_status(user_id, conn=conn)
+    finally:
+        conn.close()
+    if status is None:
+        return jsonify(fleet_err("combat_honor_disabled", message_key="combat_honor_disabled")), 404
+    return jsonify(fleet_ok(status, message_key="combat_honor_ok"))
+
+
+def _fleet_evade_request(planet_raw):
+    """Shared entry of the fleet evade routes: ``(user_id, planet_id, error_response)``."""
+    from game.config import is_fleet_evade_enabled_for
+    from game.fleet_api import fleet_err
+
+    user_id = int(session.get("user_id") or 0)
+    if not user_id:
+        return 0, 0, (jsonify(fleet_err("not_logged_in")), 401)
+    if not is_fleet_evade_enabled_for(user_id):
+        return user_id, 0, (jsonify(fleet_err("fleet_evade_disabled", message_key="fleet_evade_disabled")), 404)
+    try:
+        planet_id = int(planet_raw or 0)
+    except (TypeError, ValueError):
+        planet_id = 0
+    if planet_id <= 0:
+        return user_id, 0, (jsonify(fleet_err("planet_not_found", message_key="fleet_evade_planet_not_found")), 400)
+    return user_id, planet_id, None
+
+
+@app.route("/api/fleet-evade", methods=["GET"])
+@require_login_api
+def api_fleet_evade():
+    """GC-FLEET-EVADE-001: mode of one own planet and what an emergency start would cost right now."""
+    from game import fleet_evade as fe
+    from game.fleet_api import fleet_err, fleet_ok
+
+    user_id, planet_id, error = _fleet_evade_request(request.args.get("planet_id"))
+    if error:
+        return error
+    conn = db()
+    try:
+        if not fe.schema_ready(conn):
+            return jsonify(fleet_err("fleet_evade_disabled", message_key="fleet_evade_disabled")), 404
+        planet = fe.planet_view(user_id, planet_id, conn=conn)
+    finally:
+        conn.close()
+    if planet is None:
+        return jsonify(fleet_err("planet_not_found", message_key="fleet_evade_planet_not_found")), 404
+    return jsonify(fleet_ok({**fe.catalog(), "planet": planet}, message_key="fleet_evade_ok"))
+
+
+@app.route("/api/fleet-evade/planet", methods=["POST"])
+@require_login_api
+def api_fleet_evade_planet():
+    """GC-FLEET-EVADE-001: set the mode of an own planet."""
+    from game.fleet_api import fleet_err, fleet_ok
+    from game.fleet_evade import set_mode
+
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    user_id, planet_id, error = _fleet_evade_request(data.get("planet_id"))
+    if error:
+        return error
+    ok, reason, planet = _fleet_write_transaction(
+        lambda conn: set_mode(user_id, planet_id, data.get("mode"), conn=conn)
+    )
+    if ok:
+        return jsonify(fleet_ok({"planet": planet}, message_key="fleet_evade_saved"))
+    status = {"lock_busy": 409, "planet_not_found": 404, "fleet_evade_disabled": 404}.get(reason, 400)
+    key = {"planet_not_found": "fleet_evade_planet_not_found", "lock_busy": None}.get(reason, reason)
+    if reason == "invalid_evade_mode":
+        key = "fleet_evade_invalid_mode"
+    return jsonify(fleet_err(reason, message_key=key)), status
 
 
 @app.route("/api/vault/state", methods=["GET"])

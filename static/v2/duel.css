@@ -1,0 +1,15 @@
+/* Waffe, Schild und Flucht */
+#duel{position:fixed;z-index:41;left:26px;top:70px;width:min(560px,calc(100vw - 470px));max-height:calc(100vh - 230px);overflow:auto;overscroll-behavior:contain;padding:20px;background:#050c18f7;border-top:3px solid var(--cy);display:flex;flex-direction:column;gap:12px;animation:sheet .22s ease-out}
+#duel .x{position:absolute;right:4px;top:4px;width:44px;height:44px;font-size:26px}#duel h2{font-size:21px;padding-right:40px}#duel p{margin:0;font-size:14px;color:#cfe3ee}#duel .lock{color:var(--gold)}#duel .shut{opacity:.5;pointer-events:none}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.cards h3,.flee h3{grid-column:1/-1;margin:0;font-size:14px;color:var(--dim)}
+.cards button,.flee button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:9px;min-height:44px;min-width:0;background:#ffffff0f;border-bottom:2px solid transparent;transition:background .12s,transform .12s}
+.cards button:active,.flee button:active{transform:scale(.98)}.cards button:hover,.flee button:hover{background:#ffffff1c}
+.cards svg{width:30px;height:30px;fill:none;stroke:var(--cy);stroke-width:1.7;stroke-linejoin:miter;stroke-linecap:square}
+.cards b,.flee b{font-size:14px;line-height:1.2;max-width:100%;overflow-wrap:break-word;hyphens:auto}.cards small,.flee small{max-width:100%;overflow-wrap:break-word;font-size:12.5px;line-height:1.35;color:var(--dim)}
+.cards .on,.flee .on{background:#2a2008;border-color:var(--gold)}.cards .on svg{stroke:var(--gold)}.cards .best:not(.on){border-color:var(--ok)}.cards .best svg{stroke:var(--ok)}
+.flee{display:grid;gap:6px}
+.duel .spot{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 10px;background:#00e68a14;border-left:3px solid var(--ok);font-size:13px}.duel .spot b{width:100%;color:var(--ok)}
+#pop:has(.duel){width:min(460px,calc(100vw - 24px))}#pop .duel .cards button{padding:7px 6px}#pop .duel .cards small{font-size:12px}#pop .duel .cards svg{width:22px;height:22px}#pop .duel .cards b{font-size:13px}
+.honor{display:grid;gap:2px;padding:8px 10px;margin:6px 0;font-size:13px;background:#ffffff0f;border-left:3px solid var(--dim)}.honor.loss{border-color:var(--gold)}.honor.titan{border-color:var(--bad);background:#ff5a731f}.honor.gain{border-color:var(--ok)}
+@media(max-width:820px){#duel{left:0;right:0;top:112px;bottom:0;width:auto;max-height:none;padding:18px 14px 90px;background:#050c18}.cards{grid-template-columns:1fr}.cards button,#pop .duel .cards button{display:grid;grid-template-columns:34px 1fr;gap:0 12px;padding:8px 10px}.cards svg{grid-row:1/3;align-self:center}}
+@media(prefers-reduced-motion:reduce){#duel{animation:none}}
