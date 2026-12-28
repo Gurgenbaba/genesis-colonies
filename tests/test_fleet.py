@@ -15,6 +15,10 @@ from game.messages import get_message, list_messages
 from game.models import DEFAULT_GAME_SETTINGS, create_user, ensure_player_and_homeworld, get_planets_by_player, get_research_levels, init_db
 from game.planet_evolution.service import colonize_planet
 
+# Hull capacity is balance data; the cargo rules below are checked against whatever it is.
+MULE_CARGO = int(SHIPS['mule_courier']['cargo'])
+ATLAS_CARGO = int(SHIPS['atlas_hauler']['cargo'])
+
 _username_seq = 0
 
 
@@ -242,7 +246,7 @@ def test_calculate_fleet_speed_slowest():
 
 def test_calculate_fuel_and_cargo():
     ships = {'mule_courier': 2}
-    assert calculate_total_cargo(ships) == 10000
+    assert calculate_total_cargo(ships) == 2 * MULE_CARGO
     assert calculate_fuel_cost(ships, 1000, 100) >= 0
 
 def test_speed_percent_validation_range():
@@ -539,7 +543,7 @@ def test_not_enough_cargo_fails(fleet_db):
     cur.execute('UPDATE planets SET metal = 999999 WHERE id = ?;', (pid,))
     _seed_ships(pid, uid, {'mule_courier': 1}, conn=conn)
     conn.commit()
-    ok, reason, _ = send_fleet(player_id=uid, origin_planet_id=pid, target_galaxy=g, target_system=s, target_position=p, mission_type='transport', ships={'mule_courier': 1}, resources={'metal': 99999}, conn=conn)
+    ok, reason, _ = send_fleet(player_id=uid, origin_planet_id=pid, target_galaxy=g, target_system=s, target_position=p, mission_type='transport', ships={'mule_courier': 1}, resources={'metal': MULE_CARGO + 1}, conn=conn)
     assert not ok
     assert reason == 'not_enough_cargo'
     conn.close()
@@ -666,7 +670,7 @@ def test_collect_arrival_debits_target_and_returns(fleet_db):
     g, s, p = _planet_coords(colony2, conn=conn)
     cur = conn.cursor()
     cur.execute('UPDATE planets SET metal = 50000, crystal = 5000 WHERE id = ?;', (pid,))
-    cur.execute('UPDATE planets SET metal = 12000, crystal = 3000, fuel_cells = 500 WHERE id = ?;', (colony2,))
+    cur.execute('UPDATE planets SET metal = ?, crystal = 3000, fuel_cells = 500 WHERE id = ?;', (MULE_CARGO + 7000, colony2))
     cur.execute('SELECT metal, crystal, fuel_cells FROM planets WHERE id = ?;', (colony2,))
     before = dict(cur.fetchone())
     _seed_ships(pid, uid, {'mule_courier': 2}, conn=conn)
@@ -682,12 +686,12 @@ def test_collect_arrival_debits_target_and_returns(fleet_db):
     mv = cur.fetchone()
     assert mv['status'] == 'returning'
     resources = json.loads(mv['resources_json'])
-    assert resources['metal'] == 5000
+    assert resources['metal'] == MULE_CARGO
     assert resources['crystal'] == 0
     assert resources['fuel_cells'] == 0
     cur.execute('SELECT metal, crystal, fuel_cells FROM planets WHERE id = ?;', (colony2,))
     after = dict(cur.fetchone())
-    assert int(after['metal']) == int(before['metal']) - 5000
+    assert int(after['metal']) == int(before['metal']) - MULE_CARGO
     assert int(after['crystal']) == int(before['crystal'])
     conn.close()
 
@@ -728,7 +732,7 @@ def test_collect_with_departure_cargo(fleet_db):
     g, s, p = _planet_coords(colony2, conn=conn)
     cur = conn.cursor()
     cur.execute('UPDATE planets SET metal = 50000, crystal = 5000 WHERE id = ?;', (pid,))
-    cur.execute('UPDATE planets SET metal = 20000, crystal = 0 WHERE id = ?;', (colony2,))
+    cur.execute('UPDATE planets SET metal = ?, crystal = 0 WHERE id = ?;', (MULE_CARGO + 15000, colony2))
     _seed_ships(pid, uid, {'mule_courier': 2}, conn=conn)
     conn.commit()
     ok, reason, result = send_fleet(player_id=uid, origin_planet_id=pid, target_galaxy=g, target_system=s, target_position=p, mission_type='collect', ships={'mule_courier': 1}, resources={'metal': 1000, 'crystal': 0, 'fuel_cells': 0}, conn=conn)
@@ -740,7 +744,7 @@ def test_collect_with_departure_cargo(fleet_db):
     conn.commit()
     cur.execute('SELECT resources_json FROM fleet_movements WHERE id = ?;', (fleet_id,))
     resources = json.loads(cur.fetchone()['resources_json'])
-    assert resources['metal'] == 5000
+    assert resources['metal'] == MULE_CARGO
     conn.close()
 
 def test_collect_fills_max_cargo_capacity(fleet_db):
@@ -752,7 +756,7 @@ def test_collect_fills_max_cargo_capacity(fleet_db):
     g, s, p = _planet_coords(colony2, conn=conn)
     cur = conn.cursor()
     cur.execute('UPDATE planets SET metal = 50000, crystal = 5000 WHERE id = ?;', (pid,))
-    cur.execute('UPDATE planets SET metal = 8000, crystal = 10000, fuel_cells = 5000 WHERE id = ?;', (colony2,))
+    cur.execute('UPDATE planets SET metal = ?, crystal = 10000, fuel_cells = 5000 WHERE id = ?;', (2 * MULE_CARGO - 2000, colony2))
     _seed_ships(pid, uid, {'mule_courier': 2}, conn=conn)
     conn.commit()
     ok, reason, result = send_fleet(player_id=uid, origin_planet_id=pid, target_galaxy=g, target_system=s, target_position=p, mission_type='collect', ships={'mule_courier': 2}, conn=conn)
@@ -764,8 +768,8 @@ def test_collect_fills_max_cargo_capacity(fleet_db):
     conn.commit()
     cur.execute('SELECT resources_json FROM fleet_movements WHERE id = ?;', (fleet_id,))
     resources = json.loads(cur.fetchone()['resources_json'])
-    assert loaded_resource_total(resources) == 10000
-    assert resources['metal'] == 8000
+    assert loaded_resource_total(resources) == 2 * MULE_CARGO
+    assert resources['metal'] == 2 * MULE_CARGO - 2000
     assert resources['crystal'] == 2000
     assert resources['fuel_cells'] == 0
     conn.close()
@@ -1053,6 +1057,30 @@ def test_transport_arrival_double_tick_idempotent_resources(fleet_db):
     assert int(after_twice['crystal']) == 1200
     conn.close()
 
+@pytest.mark.parametrize('own_transaction', (True, False))
+def test_colonize_arrival_refused_sends_the_fleet_home_once(fleet_db, monkeypatch, own_transaction):
+    """A refused founding (cap reached while flying) must not undo the arrival itself."""
+    conn = db()
+    uid = _player(conn=conn)
+    pid = int(get_planets_by_player(uid, conn=conn)[0]['id'])
+    _fund_planet(conn.cursor(), pid, fuel_cells=50000)
+    conn.commit()
+    ok, _, result = _send_world_colonize(conn, uid, pid, _colonizable_world_field())
+    assert ok
+    fleet_id = result['fleet']['id']
+    _force_outbound_arrival(conn, fleet_id)
+    monkeypatch.setattr('game.logic.check_planet_cap_available', lambda *a, **k: (False, 'max_colonies'))
+    for processed in (1, 0):
+        tick = process_fleet_tick(player_id=uid, conn=conn, manage_transaction=own_transaction)
+        conn.commit()
+        assert tick['errors'] == []
+        assert tick['processed_arrivals'] == processed
+        row = conn.execute('SELECT status, ships_json FROM fleet_movements WHERE id = ?;', (fleet_id,)).fetchone()
+        assert row['status'] == 'returning'
+        assert json.loads(row['ships_json']) == {'seed_ark': 1}
+    assert conn.execute('SELECT COUNT(*) AS n FROM planets WHERE player_id = ?;', (uid,)).fetchone()['n'] == 1
+    conn.close()
+
 def test_colonize_arrival_double_tick_single_colony(fleet_db):
     conn = db()
     uid = _player(conn=conn)
@@ -1278,8 +1306,13 @@ def _complete_return_via_live_refresh(conn, uid: int, *, mode: str) -> None:
         from game.logic import read_player_live_state_for_poll
         read_player_live_state_for_poll(uid, conn=conn)
     elif mode == 'refresh':
+        # GC-FLEET-PG-ABORT-002: the page refresh never moves fleets; their own tick does.
         from game.logic import refresh_player_live_state
+        due = "SELECT COUNT(*) AS n FROM fleet_movements WHERE player_id = ? AND status = 'returning';"
+        returning = conn.execute(due, (uid,)).fetchone()['n']
         refresh_player_live_state(uid, conn=conn, finish_source='test_gc620k_contract')
+        assert conn.execute(due, (uid,)).fetchone()['n'] == returning
+        process_fleet_tick(player_id=uid, conn=conn)
     else:
         raise ValueError(f'unknown live refresh mode: {mode}')
     conn.commit()
@@ -1840,7 +1873,7 @@ def test_expedition_loot_cap_uses_expedition_and_hauler_cargo_only():
     cap = calculate_expedition_loot_cap({'solar_skiff': 1, 'falcon_interceptor': 5})
     assert cap == 2000
     assert calculate_expedition_loot_cap({'solar_skiff': 2}) == 4000
-    assert calculate_expedition_loot_cap({'solar_skiff': 1, 'atlas_hauler': 1}) == 2000 + 25000
+    assert calculate_expedition_loot_cap({'solar_skiff': 1, 'atlas_hauler': 1}) == 2000 + ATLAS_CARGO
 
 def test_expedition_outcome_deterministic_and_cargo_cap():
     first = resolve_expedition_outcome(42, cargo_total=500, expedition_ship_count=1, flight_seconds=120)
@@ -2713,10 +2746,10 @@ def test_logistics_distribute_rejects_over_cargo(fleet_db):
     hub = int(get_planets_by_player(uid, conn=conn)[0]['id'])
     target = _second_colony(uid, conn=conn)
     cur = conn.cursor()
-    _fund_planet(cur, hub, metal=500000, crystal=500000, fuel_cells=500000)
+    _fund_planet(cur, hub, metal=2 * MULE_CARGO, crystal=500000, fuel_cells=500000)
     _seed_ships(hub, uid, {'mule_courier': 1}, conn=conn)
     conn.commit()
-    ok, reason, payload = distribute_resources(player_id=uid, origin_planet_id=hub, target_planet_ids=[target], ships={'mule_courier': 1}, resources_mode='equal', resources={'metal': 50000, 'crystal': 0, 'fuel_cells': 0}, conn=conn)
+    ok, reason, payload = distribute_resources(player_id=uid, origin_planet_id=hub, target_planet_ids=[target], ships={'mule_courier': 1}, resources_mode='equal', resources={'metal': MULE_CARGO + 1, 'crystal': 0, 'fuel_cells': 0}, conn=conn)
     assert not ok
     assert reason == 'not_enough_cargo'
     assert payload is None
