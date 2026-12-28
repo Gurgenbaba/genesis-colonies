@@ -749,21 +749,8 @@
   {% endif %}
 
   <!-- Locale JSON für Frontend-JS -->
-  <script id="gc-locale" type="application/json">
-    {{ T_DATA | tojson | safe }}
-  </script>
-
-  <script>
-    (function () {
-      try {
-        const el = document.getElementById('gc-locale');
-        window.GC_LOCALE = el ? JSON.parse(el.textContent) : {};
-      } catch (e) {
-        console.error('GC_LOCALE parse error', e);
-        window.GC_LOCALE = {};
-      }
-    })();
-  </script>
+  <script id="gc-locale" src="{{ texts_url(GC_LOCALE) }}"></script>
+  <script>window.GC_LOCALE = window.GC_LOCALE || {};</script>
 
   <script id="gc-client-config" type="application/json">{{ GC_CLIENT_CONFIG | tojson }}</script>
   <script id="gc-sidebar-nav-config" type="application/json">{{ SIDEBAR_NAV_CLIENT | default({}) | tojson }}</script>

@@ -169,4 +169,5 @@ def test_galaxy_template_renders_strategic_world_inspector(strategic_worlds_db, 
     assert "data-strategic-colonizable" in body
     assert "data-strategic-promise" in body
     assert "data-strategic-risk" in body
-    assert "strategic_world_name_helios_prime" in body or "Helios Prime" in body
+    assert "/texts/de.js?v=" in body
+    assert "strategic_world_name_helios_prime" in client.get("/texts/de.js").get_data(as_text=True)
