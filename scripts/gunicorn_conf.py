@@ -9,8 +9,4 @@ from game import memory_guard  # noqa: E402
 
 
 def post_request(worker, req, environ, resp):
-    size = memory_guard.tick("web")
-    if size and worker.alive:
-        # Same way out as gunicorn's own max_requests: open requests finish, the master starts a new worker.
-        worker.log.info("Worker %s uses %.0f MB, replacing it", worker.pid, size)
-        worker.alive = False
+    memory_guard.tick("web", worker.log.info)

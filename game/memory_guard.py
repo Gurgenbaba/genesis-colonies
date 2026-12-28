@@ -2,7 +2,8 @@
 
 Memory is billed by the minute. A fresh process needs about 80 MB, but glibc keeps what Python freed, so the same
 process holds several times that after a few days. ``tick`` hands free memory back to the system every few minutes and
-reports a process that is still too big, so that its owner can replace it. Linux only, does nothing elsewhere.
+reports a sidecar that is still too big, so that it can end and be started again. Web workers are never replaced: a
+gunicorn thread worker drops connections it has accepted but not read yet. Linux only, does nothing elsewhere.
 """
 
 from __future__ import annotations
@@ -10,11 +11,11 @@ from __future__ import annotations
 import ctypes
 import os
 import time
-from typing import Optional
+from typing import Callable, Optional
 
 TRIM_EVERY_SEC = 300.0
 MIN_AGE_SEC = 1800.0  # a process that is big right after its start is never restarted in a loop
-DEFAULT_MAX_MB = {"web": 220, "worker": 160}
+DEFAULT_MAX_MB = 160
 
 _started = time.monotonic()
 _trimmed = _started
@@ -36,22 +37,23 @@ def trim() -> None:
         pass  # not glibc
 
 
-def max_mb(role: str) -> int:
-    """``GC_WEB_MAX_RSS_MB`` / ``GC_WORKER_MAX_RSS_MB``, 0 = never replace the process."""
+def max_mb() -> int:
+    """``GC_WORKER_MAX_RSS_MB`` for the sidecars, 0 = never replace one."""
     try:
-        return max(0, int(os.environ.get(f"GC_{role.upper()}_MAX_RSS_MB", "") or DEFAULT_MAX_MB[role]))
+        return max(0, int(os.environ.get("GC_WORKER_MAX_RSS_MB", "") or DEFAULT_MAX_MB))
     except ValueError:
-        return DEFAULT_MAX_MB[role]
+        return DEFAULT_MAX_MB
 
 
-def tick(role: str, *, now: Optional[float] = None) -> float:
-    """Call between two pieces of work. Returns the size in MB when the process should be replaced, else 0."""
+def tick(role: str, say: Callable[[str], object], *, now: Optional[float] = None) -> float:
+    """Call between two pieces of work. Returns the size in MB when a sidecar should be replaced, else 0."""
     global _trimmed
     at = time.monotonic() if now is None else now
     if at - _trimmed < TRIM_EVERY_SEC:
         return 0.0
     _trimmed = at
+    before = rss_mb()
     trim()
-    size, limit = rss_mb(), max_mb(role)
-    print(f"[memory] {role} pid={os.getpid()} rss_mb={size:.0f} limit_mb={limit}", flush=True)
+    size, limit = rss_mb(), max_mb()
+    say(f"[memory] {role} pid={os.getpid()} rss_mb={size:.0f} freed_mb={before - size:.0f}")
     return size if limit and size > limit and at - _started >= MIN_AGE_SEC else 0.0

@@ -221,7 +221,7 @@ def main() -> int:
         )
         if args.once:
             return 0 if result.get("ok") else 1
-        size = memory_guard.tick("worker")
+        size = memory_guard.tick("queue", lambda line: print(line, flush=True))
         if size:
             print(f"[{log_prefix}] replacing process rss_mb={size:.0f}", flush=True)
             return 0  # the entrypoint starts a new one after three seconds
