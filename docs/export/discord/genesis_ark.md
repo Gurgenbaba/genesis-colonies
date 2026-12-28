@@ -1,3 +1,3 @@
-**Genesis Ark — Hauptsitz deines Imperiums**
+**Genesis Ark**
 
-Die Genesis Ark ist der feste Mittelpunkt jedes Sternenreichs: Regierung, Account-Forschung, Werft und Planet Evolution. Expansion erweitert das Reich um neue Welten — nicht um austauschbare Slots. Entwicklungsstufe der Ark schaltet Regionen frei. Keine Kolonie ersetzt die Ark.
+Die **Genesis Ark** ist deine Heimatwelt und die Hauptstadt deines Imperiums. Hier beginnt alles.

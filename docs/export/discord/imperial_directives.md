@@ -1,3 +1,3 @@
-**Imperial Directives — High-Command-Befehle**
+**Imperiale Direktiven**
 
-3 Daily + 1 Weekly, Fortschritt aus Gameplay, manuell claimen. `/imperial-directives`. ≠ Galactic Diplomacy. Freischaltung nach erstem Besuch.
+**Imperiale Direktiven** sind deine persönlichen Aufgaben. Du bekommst jeden Tag drei und jede Woche eine.

@@ -1,5 +1,3 @@
-**Ressourcen — Ferronit, Crytite, Brennzellen, Energie**
+**Rohstoffe**
 
-Planetengebunden, mit Lager-Caps. Energie skaliert Minen-Output. Ferronit/Crytite für Bau und Forschung; Brennzellen für Flotten. Trader kann über Cap gutschreiben.
-
----
+Du brauchst drei Rohstoffe: **Ferronit**, **Crytite** und **Brennzellen**. Dazu kommt **Energie**, die deine Minen antreibt.

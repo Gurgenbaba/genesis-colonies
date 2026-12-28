@@ -1,3 +1,3 @@
-**Ranking — Imperiums-Score-Boards**
+**Ranking**
 
-`/ranking`: Wealth-Score + Komponenten-Tabs, World-Boss-Schaden, Allianzen. Server-Snapshots. Freischaltung nach erstem Besuch.
+Das **Ranking** vergleicht alle Spieler nach Punkten. Punkte bekommst du für das, was du gebaut hast.

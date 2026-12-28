@@ -13,6 +13,7 @@ Server-authored inbox for combat reports, expedition/logistics outcomes, and sys
 ```yaml
 ---
 codex_id: messages
+title: "Nachrichten"
 band: I
 difficulty: beginner
 estimated_read: 3 min
@@ -37,22 +38,22 @@ unlock:
 
 ## Quick Help
 
-**Nachrichten** (`/messages`) ist dein Posteingang: Kampfberichte, Expeditions-Ergebnisse, Logistik, Systemhinweise und mehr — neben dem Chat offen halten.
+Hier landen alle Berichte über Kämpfe, Flüge und Expeditionen.
 
 ## Summary
 
-Der Posteingang sammelt serverautorisierte Berichte und Notices für deinen Commander. Kampf öffnet das volle Report-Modal; Expeditionen und Logistik landen als Event-Karten; System-Mail deckt Allianz, Direktiven und Ops ab. Archivieren und als gelesen markieren sind Client-Aktionen auf Serverzustand.
+In den **Nachrichten** findest du alle Berichte: Kämpfe, Spionage, Expeditionen, Transporte und Post von anderen Spielern.
 
 ## Why
 
-Flotten und Events lösen sich auf, während du woanders bist. Nachrichten sind das dauerhafte Log, damit du keinen Kampfausgang, Expo-Fund oder Logistik-Ankunft verpasst.
+Du siehst, was passiert ist, während du weg warst.
 
 ## How it works
 
-- Öffne **`/messages`** aus der Navigation (immer verfügbar).
-- Nach Kategorie filtern; Zeile öffnen für Detail oder Combat Theater.
-- Gelesen / alle gelesen / archivieren — ohne lokale Report-Kopien zu erfinden.
-- Chat ist separates Live-Social — Messages ist das Report-Archiv.
+- Öffne **Nachrichten** und wähle eine Kategorie.
+- Klick eine Nachricht an, um Details zu sehen.
+- Archiviere, was du im Posteingang nicht mehr brauchst.
+- Berichte verschwinden nach 7 Tagen. Post von Spielern bleibt.
 
 ## Related Systems
 
@@ -63,20 +64,20 @@ Flotten und Events lösen sich auf, während du woanders bist. Nachrichten sind 
 
 ## Commander Tips
 
-- Nach Flottenankünften prüfen — Kampf- und Expo-Berichte landen hier zuerst.
-- Ungelesen-Badge in der Nav bedeutet: etwas wartet.
-- Unwichtiges archivieren; wichtige Kampfberichte behalten, bis Verluste geprüft sind.
+- Schau hier zuerst rein, wenn du zurückkommst.
+- Die Zahl im Menü zeigt, was ungelesen ist.
+- Lies wichtige Kampfberichte, bevor sie verschwinden.
 
 ## FAQ
 
-**Messages vs. Chat?**
-Chat ist Live-Unterhaltung. Messages ist der Posteingang für Berichte und System-Mail.
+**Was ist der Unterschied zum Chat?**
+Der Chat ist für direkte Gespräche. In den Nachrichten sammeln sich Berichte und Post.
 
-**Wo sind Kampfdetails?**
-Kampf-Nachricht öffnen — voller Report / Theater aus dem Inbox-Eintrag.
+**Wo sehe ich, wie ein Kampf lief?**
+Öffne den Kampfbericht. Er zeigt Runden, Verluste und Beute.
 
 ## Discord Summary
 
-**Nachrichten — Posteingang für Berichte**
+**Nachrichten**
 
-`/messages`: Kampf, Expo, Logistik, System. Immer freigeschaltet. Chat bleibt getrennt.
+In den **Nachrichten** findest du alle Berichte: Kämpfe, Spionage, Expeditionen, Transporte und Post von anderen Spielern.

@@ -110,7 +110,7 @@ Defense → **Bodentruppen** shows `partials/secret_vault_panel.html` (owner: `b
 ```yaml
 ---
 codex_id: vault_raid
-title: Secret Vault Raid
+title: "Vault-Überfall"
 band: III
 difficulty: intermediate
 estimated_read: 3 min
@@ -136,23 +136,23 @@ teaser_key: codex_unlock_vault_raid_teaser
 
 ## Quick Help
 
-Bodentruppen + Angriff = optionaler Vault-Raid nach Orbital-Sieg. Kaserne trainiert, Fleet lädt.
+Nimm bei einem **Angriff** Bodentruppen mit, um den gegnerischen Vault zu plündern.
 
 ## Summary
 
-Nach einem **orbitalen Angriffssieg** können mitgeführte **Bodentruppen** den planetaren Secret Vault angreifen. Sieg stiehlt begrenzte Meta-Ressourcen (Timekeeper, Container); Niederlage vernichtet die meisten angreifenden Truppen.
+Ein **Vault-Überfall** ist ein Angriff auf den **Secret Vault** eines anderen Spielers. Nach deinem Sieg im Orbit landen deine Bodentruppen.
 
 ## Why
 
-Ohne Bodentruppen endet ein Orbital-Sieg beim Hangar — der Bunker bleibt unangetastet. Vault-Raids belohnen vorbereitete Angriffe und belohnen Verteidiger mit Kasernen-Truppen.
+Du kannst **Timekeeper**-Zeit und Container erbeuten. Dafür musst du auch deinen eigenen Vault schützen.
 
 ## How it works
 
-- Baue die **Orbital-Kaserne** und trainiere Truppen unter Defense → Bodentruppen.
-- Lade Truppen nur bei Mission **Angriff** in der Fleet-Ansicht.
-- Bei Orbital-Sieg mit Truppen an Bord startet die **Bodenphase** automatisch.
-- Bodensieg: bis **6h Timekeeper** und bis **5 Meta-Container** vom Konto des Verteidigers.
-- Bodenfail: die meisten Angreifer-Truppen fallen; kein Steal.
+- Baue die **Orbital-Kaserne**.
+- Bilde unter **Verteidigung** im Bereich **Bodentruppen** Truppen aus.
+- Lade Truppen ein, wenn du einen **Angriff** startest. Größere Schiffe haben mehr Platz für sie.
+- Gewinnst du im Orbit, kämpfen die Truppen von selbst am Boden.
+- Siegen sie, bekommst du bis zu 6 Stunden Timekeeper-Zeit und bis zu 5 Container.
 
 ## Related Systems
 
@@ -163,13 +163,13 @@ Ohne Bodentruppen endet ein Orbital-Sieg beim Hangar — der Bunker bleibt unang
 
 ## Commander Tips
 
-- Breach-Teams für Angriff, Vault-Wachen für Verteidigung priorisieren.
-- Ohne Truppen an Bord gibt es keinen Vault-Steal — auch nach Orbital-Sieg.
+- **Breach-Teams** sind gut für den Angriff, **Vault-Wachen** für die Verteidigung.
+- Geht der Überfall schief, verlierst du fast alle mitgeschickten Truppen.
 
 ## FAQ
 
-**Wann startet der Vault-Raid?**
-Nur nach orbitalem Angriffssieg und wenn die Flotte Truppen an Bord hatte.
+**Wann beginnt der Überfall?**
+Direkt nach deinem Sieg im Orbit, wenn Truppen an Bord sind.
 
 **Was kann gestohlen werden?**
-Begrenzt Timekeeper-Zeit (max. 6h) und bis zu 5 Meta-Container vom Account-Inventar — keine Planeten-Ressourcen.
+Höchstens 6 Stunden Timekeeper-Zeit und 5 Container. Rohstoffe gehören zur normalen Beute.

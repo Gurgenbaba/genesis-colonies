@@ -1,3 +1,3 @@
-**Relikt-Arena — Case Battles**
+**Relikt-Arena**
 
-Inventar-Tab: Container-Escrow, simultane Opens, Server-Winner, Seed-Verify. Modi inkl. Share/Team. Meta-only.
+In der **Relikt-Arena** setzen zwei bis vier Spieler die gleichen Container ein. Alle werden gleichzeitig geöffnet, und der Modus entscheidet, wer den Inhalt bekommt.

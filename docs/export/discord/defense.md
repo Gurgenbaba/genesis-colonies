@@ -1,3 +1,3 @@
-**Verteidigung — stationär pro Welt**
+**Verteidigung**
 
-Verteidigungsfabrik + Queue + Bestand pro Kolonie. Kämpft bei Angriff mit Hangar. Defense Score im Ranking. Planet Scope beachten.
+Zur **Verteidigung** gehören Geschütze und Schilde, die fest auf einem Planeten stehen. Sie kämpfen zusammen mit den Schiffen, die dort parken.

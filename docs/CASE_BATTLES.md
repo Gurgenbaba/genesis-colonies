@@ -98,6 +98,7 @@ Migration `130_case_battles.sql`: `case_battles`, `case_battle_players`, `case_b
 ```yaml
 ---
 codex_id: case_battles
+title: "Relikt-Arena"
 band: III
 difficulty: intermediate
 estimated_read: 4 min
@@ -123,24 +124,23 @@ teaser_key: codex_unlock_case_battles_teaser
 
 ## Quick Help
 
-Die **Relikt-Arena** (Case Battles) im Inventar lässt Commander versiegelte Container gegeneinander setzen — simultanes Öffnen, wertvollster Fund beansprucht den Pool.
+Setze in der **Relikt-Arena** Container gegen andere Spieler ein und gewinne ihren Inhalt.
 
 ## Summary
 
-Du erstellst oder joinest eine Battle (öffentlich/privat), hinterlegst Container im Escrow und wählst einen Modus (Standard, Crazy, Terminal, Share, Team). Alle Siegel brechen parallel im Arena-Theater. Gewinner-Logik und Reward-Werte berechnet nur der Server; danach Seed-Reveal und Verify. Meta-only Drops — dieselbe Loot-Engine wie normale Container.
+In der **Relikt-Arena** setzen zwei bis vier Spieler die gleichen Container ein. Alle werden gleichzeitig geöffnet, und der Modus entscheidet, wer den Inhalt bekommt.
 
 ## Why
 
-Sozialer Spike um Inventar-Overflow: faire, nachprüfbare Container-Wetten ohne Cashout und ohne zweite Loot-Mathe im Client.
+Du kannst die Funde deiner Gegner gewinnen, aber auch deinen Einsatz verlieren.
 
 ## How it works
 
-- Inventar → Tab **Relikt-Arena**.
-- Create/Join konsumiert Container atomar; Cancel (solange offen) refundet.
-- Start → running → finished (oder cancelled); Auto-Settle greift bei hängenden Runs.
-- Modi ändern Verteilung (z. B. Share proportional, Team teilt Gegner-Loot, Terminal pro Runde).
-- Nach Finish: Seed prüfen über Verify-API.
-- Nav-Badge am Inventar, wenn du in offenen/laufenden Battles steckst.
+- Öffne das **Inventar** und geh zur **Relikt-Arena**.
+- Erstelle ein Battle oder tritt einem bei. Du kannst 1 bis 10 Container einsetzen.
+- **Standard**: Der höchste Wert gewinnt alles. **Crazy**: Der niedrigste Wert gewinnt alles.
+- **Terminal**: Jede Runde zählt einzeln. **Share**: Die Beute wird nach Wert geteilt. **Team 2v2**: Zwei gegen zwei.
+- Brichst du ein Battle vor dem Start ab, bekommst du deine Container zurück.
 
 ## Related Systems
 
@@ -150,23 +150,23 @@ Sozialer Spike um Inventar-Overflow: faire, nachprüfbare Container-Wetten ohne 
 
 ## Commander Tips
 
-- Nur Container einsetzen, deren Verlust du verkraftest — Escrow ist echt weg bis Cancel/Finish.
-- Modus lesen, bevor du joinest (Share ≠ Winner-takes-all).
-- Private Lobby mit Freunden, wenn du Randoms meiden willst.
+- Setze nur Container ein, auf die du verzichten kannst.
+- Lies den Modus, bevor du beitrittst.
+- Erstelle ein privates Battle, wenn du nur mit Freunden spielen willst.
 
 ## FAQ
 
-**Kann ich Echtgeld auszahlen?**
-Nein. Nur Inventar-Meta-Items; kein Cashout.
+**Kann ich echtes Geld gewinnen?**
+Nein, nur Gegenstände für das Spiel.
 
-**Sind die Rolls manipulierbar?**
-Commit-Reveal: Hash vor dem Battle, Seed nach Finish — Verify prüft die Kette.
+**Ist die Ziehung fair?**
+Ja. Sie steht schon vor dem Battle fest und lässt sich danach überprüfen.
 
-**Zählt das als Pay-to-Win?**
-Eingesetzt werden vorhandene Container; Gewinne bleiben meta-only.
+**Kann ich meine Container verlieren?**
+Ja. Sobald das Battle startet, ist dein Einsatz weg.
 
 ## Discord Summary
 
-**Relikt-Arena — Case Battles**
+**Relikt-Arena**
 
-Inventar-Tab: Container-Escrow, simultane Opens, Server-Winner, Seed-Verify. Modi inkl. Share/Team. Meta-only.
+In der **Relikt-Arena** setzen zwei bis vier Spieler die gleichen Container ein. Alle werden gleichzeitig geöffnet, und der Modus entscheidet, wer den Inhalt bekommt.

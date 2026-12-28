@@ -12,6 +12,7 @@ Thin master doc for the always-on `faq_general` Player Article. System depth liv
 ```yaml
 ---
 codex_id: faq_general
+title: "Erste Schritte"
 band: I
 difficulty: beginner
 estimated_read: 3 min
@@ -36,22 +37,22 @@ unlock:
 
 ## Quick Help
 
-**Allgemeine FAQ** — kurze Antworten für neue Commander: wo starten, wie der Codex funktioniert, und welche Surfaces in der ersten Stunde zählen.
+Fang mit Minen und Energie an, dann kommt Forschung, dann Schiffe.
 
 ## Summary
 
-Eine Querschnitts-FAQ für Genesis Colonies: zuerst Genesis Ark, aktive Welt vs. Imperium, Queues, Codex-Freischaltungen und wo Hilfe zu finden ist. Sie ersetzt keine System-Artikel — sie zeigt darauf.
+Kurze Antworten für deine ersten Stunden: womit du anfängst und wo du Hilfe findest.
 
 ## Why
 
-Neue Commander stellen dieselben Fragen, bevor spezialisierte Codex-Einträge freischalten. Eine immer offene FAQ reduziert Verwirrung, ohne spätere Systeme zu spoilern.
+Du verlierst keine Zeit und vermeidest typische Anfängerfehler.
 
 ## How it works
 
-- Im Codex immer freigeschaltet (Band I).
-- Nutzen, wenn unklar ist, welche Seite oder welchen Artikel als Nächstes öffnen.
-- Tiefere Mechanik liegt in Gebäuden, Forschung, Planet Evolution, Flotte und verwandten Artikeln.
-- Spielregeln / Optionen können Community-Policies separat verlinken.
+- Baue **Ferronit-Mine**, **Crytite-Extraktor** und **Solarkollektor-Feld**.
+- Baue das **Forschungslabor** und starte deine erste Forschung.
+- Baue **Kommandozentrale** und **Orbitalwerft**, danach deine ersten Schiffe.
+- Schau jeden Tag in die **Imperialen Direktiven** und hol deine Belohnungen ab.
 
 ## Related Systems
 
@@ -62,23 +63,23 @@ Neue Commander stellen dieselben Fragen, bevor spezialisierte Codex-Einträge fr
 
 ## Commander Tips
 
-- Auf Overview starten und Ark-Produktion stabilisieren, bevor expandiert wird.
-- Vor Ressourcen-Ausgaben den Header-Planeten-Switcher prüfen.
-- Gesperrte Codex-Einträge zeigen einen Teaser — zugehörige Seite besuchen oder Ark entwickeln.
+- Lass deine Bau-Warteschlange nicht leerlaufen.
+- Prüfe, welcher Planet ausgewählt ist, bevor du Rohstoffe ausgibst.
+- Tritt früh einer Allianz bei.
 
 ## FAQ
 
 **Was soll ich zuerst tun?**
-Produktion auf der Genesis Ark aufbauen, Bau-/Forschungsqueues laufen lassen und Planet Evolution als langfristigen Fortschritt verstehen.
+Baue Minen und Energie aus und lass immer einen Bau und eine Forschung laufen.
 
-**Warum ist ein Codex-Thema gesperrt?**
-Viele Einträge schalten nach Ark-Stufe, Gebäude oder Besuch der zugehörigen Seite frei — Teaser lesen.
+**Warum ist ein Thema gesperrt?**
+Es öffnet sich, wenn du eine bestimmte Stufe erreichst, ein Gebäude hast oder die passende Seite besuchst.
 
-**Wo finde ich Hilfe im Spiel?**
-Codex-Panel, Quick Help auf Seiten und diese FAQ. Kampf-/Expo-Details landen auch in Nachrichten.
+**Wo finde ich Hilfe?**
+Hier im Codex. Was mit deinen Flotten passiert ist, steht in den **Nachrichten**.
 
 ## Discord Summary
 
-**Allgemeine FAQ — Antworten für die erste Stunde**
+**Erste Schritte**
 
-Immer offener Codex-Eintrag: Start auf der Ark, Planet Scope, Unlock-Teaser, wohin vertiefen.
+Kurze Antworten für deine ersten Stunden: womit du anfängst und wo du Hilfe findest.

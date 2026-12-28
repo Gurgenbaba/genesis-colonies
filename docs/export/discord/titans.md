@@ -1,3 +1,3 @@
-**Titans — Companions, Overview, Ark-Token**
+**Titanen**
 
-World-Boss-Catch → eigener Titan. Overview-Hotspots/SFX nur für owned. Missionen → Ark-Token für Free Shop. Keine Combat-Buffs.
+**Titanen** sind World Bosse, die du gezähmt hast. Sie leben bei dir und du schickst sie auf Einsätze.
