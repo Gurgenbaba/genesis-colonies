@@ -17,6 +17,7 @@ const World = (() => {
     orbit: { home: [0, 0, 0, 74, 0, 1.3], min: 44, max: 185, pol: [1, 1.45], az: .6, pan: [22, 8] },
     system: { home: [0, 0, 13, 188, .15, .7], min: 96, max: 400, pol: [.45, 1.3], az: 9, pan: [40, 40] },
     hall: { home: [0, 4, -5, 31, 0, 1.3], min: 9, max: 82, pol: [.95, 1.5], az: .62, pan: [6, 6] },
+    ride: { home: [0, 0, 0, 20, 0, 1.3], min: 9, max: 82, pol: [.95, 1.5], az: .6, pan: [0, 0] },
     gate: { home: [0, 0, 0, 60, 0, 1.3], min: 9, max: 82, pol: [.95, 1.5], az: .6, pan: [0, 0] },
   };
   for (const k in CAM) { const h = CAM[k].home; CAM[k].cur = h.slice(); CAM[k].to = h.slice(); }
@@ -234,14 +235,14 @@ const World = (() => {
   }
 
   // ---------- Kamera ----------
-  let fight = false, paused = false, film = null, lum = 0, hush = false; // film = Regie der Kampfszene, hush = Himmel frei fuer sie
+  let arena = null, from = 'hall', fight = false, paused = false, film = null, lum = 0, hush = false; // film = Regie der Kampfszene, hush = Himmel frei fuer sie
   // Bildrate: 60 beim Spielen, 30 im Stillstand, 15 hinter einem anderen Fenster. Sonst rechnet ein 144-Hz-Schirm jedes Bild voll.
   let drawn = 0, touched = 0, shade = 0, res = 1; const SLACK = 4;
   const travels = () => { const c = CAM[view]; return view !== 'gate' && c.cur.some((v, i) => Math.abs(v - c.to[i]) > (i < 4 ? .05 : .002)); };
   const rate = ms => !document.hasFocus() ? Q.by(5, 10, 15) : trans || fight || film || ms - touched < 3000 || travels() || view === 'gate' && Gate.warp > .01 ? Q.by(30, 60, 60) : Q.by(20, 30, 30);
   function guard(cv) { cv.addEventListener('webglcontextlost', e => { e.preventDefault(); paused = true; Q.drop(); let n = 0; try { n = Number(sessionStorage.getItem('gc_v2_lost')) || 0; sessionStorage.setItem('gc_v2_lost', n + 1); } catch { } if (n < 2) setTimeout(() => location.reload(), 900); else cb.lost?.(); }); }
   function place(dt) {
-    if (view === 'gate') return Gate.view(cam, dt, calm);
+    if (view === 'gate') return Gate.view(cam, dt, calm); if (view === 'ride') return arena?.view(cam, dt);
     if (film && view === 'colony') { const v = SC.colony.fog; v.near = 170; v.far = 560; lum = film(cam) || 0; return; } lum = 0;
     const c = CAM[view], f = calm ? 1 : 1 - Math.pow(.0016, dt); for (let i = 0; i < 6; i++) c.cur[i] += (c.to[i] - c.cur[i]) * f;
     const narrow = clamp(1.45 / cam.aspect, 1, 1.75), [x, y, z, d, a] = c.cur, wide = view === 'colony' ? smooth(125, 250, d) : 0, p = c.cur[5] - wide * .4, D = d * (focus || fight ? Math.min(narrow, 1.35) : mix(1, narrow, view === 'colony' ? .55 : .95)); cam.position.set(x + Math.sin(a) * Math.sin(p) * D, y + Math.cos(p) * D, z + Math.cos(a) * Math.sin(p) * D);
@@ -318,7 +319,7 @@ const World = (() => {
   }
   function tickHall(t, dt) { U.top.value = 0; Halls.tick(t, dt); const e = Halls.now.at[focus || (hov?.[0] === 'h' ? hov.slice(1) : '')]; if (e && !focus) e.g.scale.multiplyScalar(1.05); post.fin.uniforms.ex.value = 1.05; ENVM.forEach(k => { MAT[k].envMapIntensity = .75; }); MAT.win.emissiveIntensity = 1.4; }
   function tickGate(t, dt) { Gate.tick(t, dt); U.top.value = 0; post.fin.uniforms.ex.value = 1.05 + Gate.warp * .5; ENVM.forEach(k => { MAT[k].envMapIntensity = .8; }); MAT.win.emissiveIntensity = 1.8; }
-  const TICK = { gate: tickGate, hall: tickHall, colony: tickColony, orbit: tickOrbit, system: tickSystem };
+  const TICK = { gate: tickGate, hall: tickHall, colony: tickColony, orbit: tickOrbit, system: tickSystem, ride: (t, dt) => arena?.tick(t, dt) };
   function frame(ms) {
     requestAnimationFrame(frame); const gap = (ms - last) / 1000; last = ms; if (paused) { drawn = ms; return; }
     if (ms - drawn < 1000 / rate(ms) - SLACK) return; const raw = (ms - drawn) / 1000; drawn = ms; const dt = Math.min(.1, raw), rt = Math.min(.3, raw); if (!SC[view]) return; T0 += dt; U.time.value = T0; frameN++;
@@ -364,6 +365,8 @@ const World = (() => {
     },
     get key() { return col.key; }, focus(k) { if (view === 'hall') { const e = Halls.now?.at[k]; if (!e) return; const c = CAM.hall, p = e.g.position, st = Halls.now.spec.scene === 'star'; if (!focus) c.back = c.to.slice(); focus = k; c.to = [p.x, p.y + (st || Halls.now.spec.scene === 'bridge' ? 0 : e.top * .5), p.z, Halls.now.tree ? 11 : 9 + e.top * 1.1, clamp(e.ry * (Halls.now.spec.scene === 'council' ? 0 : 1), -1, 1), st ? X90 : Halls.now.spec.scene === 'table' ? 1.1 : 1.36]; } else if (view === 'colony' && PLACE[k]) { const [x, z, R, h] = PLACE[k], b = col.b[k], c = CAM.colony, t = Math.min(b.top, 26); if (!focus) c.back = c.to.slice(); focus = k; const D = Math.max(R * 2.5, t * 2.1), pol = cam.aspect < 1 ? 1.02 : 1.15; let best = 0, bs = 1e9; for (let a = -1.1; a <= 1.1; a += .1) { let sc = Math.abs(a - clamp(-x * .006, -.4, .4)) * 3; for (const o in col.b) if (o !== k) { const [ox, oz, oR, oh] = PLACE[o], ot = oh + Math.min(col.b[o].top, 30); for (let u = .3; u <= 1.25; u += .12) { const px = x + Math.sin(a) * Math.sin(pol) * D * u, pz = z + Math.cos(a) * Math.sin(pol) * D * u, py = h + t * .3 + Math.cos(pol) * D * u; const q = Math.hypot(px - ox, pz - oz); if (q < oR * .95 && py < ot + 1) sc += 4 * (1.2 - q / oR); } } if (sc < bs) { bs = sc; best = a; } } c.to = [x, h + t * .42, z, D, best, pol]; } else if (view === 'orbit') { const c = CAM.orbit; if (!focus) c.back = c.to.slice(); focus = k; const p = orb.ships[k]?.g.position || orb.st.position; c.to = [p.x, p.y, p.z, orb.ships[k] ? 22 * SLOT[k][3] : 40, .5, 1.25]; } },
     film(f) { film = f; }, stage: () => ({ s: col.s, cam, hgt, col, lv: k => col.lv[k] || 0, quiet(v) { hush = v; col.lamps.visible = !v; } }),
+    // Buehne fuer den Titanenflug: eigene Szene, eigene Kamera; danach steht wieder der Raum davor
+    arena(a) { if (a) { trans = null; const s = spaceScene(); a.build(s); from = view === 'ride' ? from : view; SC.ride = s; focus = null; hov = null; arena = a; fight = true; view = 'ride'; fadeV = 1; r.domElement.style.cursor = 'none'; } else if (arena) { arena = null; fight = false; view = from; SC.ride = null; fadeV = 1; r.domElement.style.cursor = 'grab'; } },
     strike() { if (view === 'colony' && col.s && typeof Show !== 'undefined') Show.strike(col.s); },
     pause(v) { paused = v; },
     // Szene vor dem Spiel; prep baut die Kolonie im Voraus, damit der Sturzflug nicht stockt

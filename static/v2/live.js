@@ -276,7 +276,8 @@ async function openPage(key, url) { // Raum vor Fenster; aus einem Gebaeude hera
   const inside = !!room; Pages.menu(false); if (!url && NATIVE[key] && !inside) return NATIVE[key](); if (url || !Decks.has(key)) return Pages.open(key, url); await Decks.open(key);
 }
 let was = 'colony';
-Decks.init({ war: d => defended(d) && !matchMedia('(prefers-reduced-motion:reduce)').matches ? () => watch(d) : null, api, t, esc, fmt, dur, now, toast, why, rid, have: k => Math.floor(have(k)), cost: (c, k) => costHtml(c, k), planet: () => G.gs.active_planet_id, me: () => Number(BOOT.player_id), view: () => G.view, name: k => BOOT.pages.list.find(p => p.key === k)?.name || '',
+Ride.init({ api, t, esc, fmt, toast, why, volume: BOOT.alarm, busy: v => { $('#load').classList.toggle('soft', v); document.body.classList.toggle('wait', v); }, took: r => refresh(true) });
+Decks.init({ titans: !!BOOT.titans, war: d => defended(d) && !matchMedia('(prefers-reduced-motion:reduce)').matches ? () => watch(d) : null, api, t, esc, fmt, dur, now, toast, why, rid, have: k => Math.floor(have(k)), cost: (c, k) => costHtml(c, k), planet: () => G.gs.active_planet_id, me: () => Number(BOOT.player_id), view: () => G.view, name: k => BOOT.pages.list.find(p => p.key === k)?.name || '',
   csrf: BOOT.csrf, gs: () => G.gs || {}, rows: () => G.rows, at: () => G.at || coords(home()), land: () => landOf(home()), building: k => jobs().find(j => j.kind === 'build' && j.key === k && j.active)?.end || 0,
   room: openRoom, visit: toPlanet, go, boss: openBoss, async load(p) { // Vorlage mit Ziel fuehrt direkt dorthin, sonst waehlt man das Ziel selbst
     G.preset = { ships: p.ships || p.ships_json || {}, mis: p.mission_type, speed: p.speed_percent, res: p.resources || p.resources_json || {} }; if (!(p.target_galaxy && p.target_system && p.target_position)) { await go('system'); return toast(t('v2_pick_target')); }

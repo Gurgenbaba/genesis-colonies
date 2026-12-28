@@ -2629,6 +2629,7 @@ def research_view():
 @require_login
 def v2_world_view():
     """GC-V2-WORLD-001: 3D world on the live game APIs. Flag off -> 404."""
+    from game.titan_missions import is_titan_missions_enabled_for
     from game.v2_world import THREE_JS_URL, build_v2_pages, build_v2_texts, is_v2_world_enabled_for
 
     user_id = int(session["user_id"])
@@ -2640,7 +2641,7 @@ def v2_world_view():
     return render_template(
         "v2_world.html",
         three_js_url=THREE_JS_URL,
-        v2_boot={"csrf": generate_csrf_token(), "player_id": user_id, "text": build_v2_texts(), "pages": build_v2_pages(), "alarm": get_notify_sound_settings(user_id).get("notify_attack_sound", 0)},
+        v2_boot={"csrf": generate_csrf_token(), "player_id": user_id, "text": build_v2_texts(), "pages": build_v2_pages(), "alarm": get_notify_sound_settings(user_id).get("notify_attack_sound", 0), "titans": is_titan_missions_enabled_for(user_id)},
     )
 
 
@@ -8967,6 +8968,67 @@ def api_world_boss_companion_mission():
         if snapshot is not None:
             body["companions"] = snapshot
     return jsonify(body), status
+
+
+def _titan_write(work) -> Dict[str, Any]:
+    """Run one titan step in its own write transaction; anything but ``ok`` is rolled back."""
+    from game.db import begin_write_transaction, commit, rollback
+
+    conn = db()
+    try:
+        begin_write_transaction(conn)
+        try:
+            result = work(conn)
+            (commit if result.get("ok") else rollback)(conn)
+            return result
+        except Exception:
+            rollback(conn)
+            raise
+    finally:
+        conn.close()
+
+
+@app.route("/api/titan/<action>", methods=["POST"])
+@require_login_api
+def api_titan(action: str):
+    """GC-TITAN-001: start a steerable mission, finish it, or work on the titan."""
+    from game import titan_missions as titan
+
+    player_id = int(session["user_id"])
+    if action not in ("start", "finish", "workshop") or not titan.is_titan_missions_enabled_for(player_id):
+        abort(404)
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    boss_key = str(data.get("boss_key") or "")
+    try:
+        if action == "start":
+            tier = data.get("tier", 1)
+            if type(tier) is not int:
+                return jsonify({"ok": False, "error": "titan_invalid_mission"}), 400
+            result = _titan_write(lambda conn: titan.start_run(player_id, boss_key, str(data.get("mission") or ""), tier, conn=conn))
+        elif action == "workshop":
+            result = _titan_write(lambda conn: titan.change_titan(player_id, boss_key, str(data.get("do") or ""), str(data.get("key") or ""), conn=conn))
+        else:
+            log = titan.clean_log(data.get("log"))
+            if log is None:
+                return jsonify({"ok": False, "error": "titan_invalid_log"}), 400
+            result = _titan_write(lambda conn: titan.take_run(player_id, str(data.get("run_id") or ""), conn=conn))
+            if result.get("done"):
+                result = result["done"]
+            elif result.get("ok"):
+                run = result["run"]
+                verdict = titan.judge(run, log)  # no database connection is held while the flight is calculated
+                if verdict["ok"]:
+                    result = _titan_write(lambda conn: titan.settle_run(player_id, run, verdict, conn=conn))
+                else:
+                    _titan_write(lambda conn: titan.drop_run(run["id"], conn=conn) or {"ok": True})
+                    result = verdict
+    except Exception:
+        app.logger.exception("titan %s failed player_id=%s", action, player_id)
+        return jsonify({"ok": False, "error": "titan_failed"}), 500
+    if not result.get("ok"):
+        return jsonify({**result, "error": f"titan_{result.get('error')}"}), 400
+    return jsonify(result)
 
 
 @app.route("/api/admin/world-boss", methods=["GET"])
