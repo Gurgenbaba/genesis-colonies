@@ -8890,7 +8890,7 @@
   "buildings_mine_evo_modal_cancel": "İptal",
   "buildings_mine_evo_modal_benefit": "Bu madende +{gain}% {resource} üretimi",
   "buildings_mine_evo_err_resources": "Yükseliş haracı için yeterli kaynak yok.",
-  "buildings_mine_evo_modal_tribute": "{amount_metal} Ferronit + {amount_crystal} Crytite",
+  "buildings_mine_evo_modal_tribute": "{amount_metal} Ferronite + {amount_crystal} Crytite",
   "buildings_mine_evo_modal_level_kept": "Madeniniz mevcut seviyesinde kalır.",
   "buildings_mine_evo_modal_lead_first": "{name} için ilk Yükselişi başlatıyorsunuz.",
   "buildings_mine_evo_modal_lead_next": "{name} için sonraki Yükselişi başlatıyorsunuz.",

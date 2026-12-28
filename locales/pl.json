@@ -8890,7 +8890,7 @@
   "buildings_mine_evo_modal_cancel": "Anuluj",
   "buildings_mine_evo_modal_benefit": "+{gain}% produkcji {resource} tej kopalni",
   "buildings_mine_evo_err_resources": "Za mało zasobów na daninę Ascensji.",
-  "buildings_mine_evo_modal_tribute": "{amount_metal} Ferronit + {amount_crystal} Crytite",
+  "buildings_mine_evo_modal_tribute": "{amount_metal} Ferronite + {amount_crystal} Crytite",
   "buildings_mine_evo_modal_level_kept": "Twoja kopalnia pozostaje na obecnym poziomie.",
   "buildings_mine_evo_modal_lead_first": "Rozpoczynasz pierwszą Ascensję swojej {name}.",
   "buildings_mine_evo_modal_lead_next": "Rozpoczynasz kolejną Ascensję swojej {name}.",
