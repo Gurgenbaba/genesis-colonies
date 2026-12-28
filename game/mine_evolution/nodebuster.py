@@ -175,6 +175,15 @@ def _invalidate_request_cache(planet_id: int) -> None:
         cache.pop(int(planet_id), None)
 
 
+PLANET_MINE_STATE_SQL = (
+    "SELECT building_type, ascension_count, points_earned, points_unspent, best_depth, last_depth "
+    "FROM planet_mine_ascension_state WHERE planet_id = ?;"
+)
+PLANET_MINE_SKILLS_SQL = (
+    "SELECT building_type, skill_key, skill_rank FROM planet_mine_ascension_skills WHERE planet_id = ?;"
+)
+
+
 def get_profiles_for_planet(planet_id: int, *, conn=None) -> Dict[str, Dict[str, Any]]:
     pid = int(planet_id)
     cache = _request_cache()
@@ -199,15 +208,7 @@ def get_profiles_for_planet(planet_id: int, *, conn=None) -> Dict[str, Dict[str,
             return out
 
         cur = conn.cursor()
-        cur.execute(
-            """
-            SELECT building_type, ascension_count, points_earned, points_unspent,
-                   best_depth, last_depth
-            FROM planet_mine_ascension_state
-            WHERE planet_id = ?;
-            """,
-            (pid,),
-        )
+        cur.execute(PLANET_MINE_STATE_SQL, (pid,))
         for row in cur.fetchall():
             data = dict(row)
             bt = str(data.get("building_type") or "")
@@ -221,14 +222,7 @@ def get_profiles_for_planet(planet_id: int, *, conn=None) -> Dict[str, Dict[str,
                 "last_depth": max(0, int(data.get("last_depth") or 0)),
             }
 
-        cur.execute(
-            """
-            SELECT building_type, skill_key, skill_rank
-            FROM planet_mine_ascension_skills
-            WHERE planet_id = ?;
-            """,
-            (pid,),
-        )
+        cur.execute(PLANET_MINE_SKILLS_SQL, (pid,))
         for row in cur.fetchall():
             data = dict(row)
             bt = str(data.get("building_type") or "")

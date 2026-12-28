@@ -167,6 +167,7 @@ install_network_auth(app)
 
 from game import pg_request_reads
 from game.db import DbPoolTimeout
+from game.http_gzip import compress_response
 
 
 @app.teardown_request
@@ -230,7 +231,7 @@ def get_asset_version() -> str:
 def versioned_static_url(endpoint: str, **values):
     """``url_for`` for static assets with cache-busting ``v=`` (immutable Cache-Control)."""
     if endpoint == "static" and "v" not in values:
-        values["v"] = get_asset_version()
+        values["v"] = GC_ASSET_VERSION
     return url_for(endpoint, **values)
 
 
@@ -1280,7 +1281,7 @@ def _gc_security_headers(response):
         response = finish_request_perf_after(response)
     except Exception:
         pass
-    return response
+    return compress_response(request, response)
 
 
 def _auth_form_error_key() -> Optional[str]:

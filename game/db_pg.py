@@ -13,11 +13,14 @@ import os
 import threading
 import time
 from contextlib import contextmanager
+from functools import lru_cache
 from typing import Any, Iterable, Iterator, Optional, Sequence
 
 from game import pg_request_reads
 
 
+# Both only look at the text of the statement. The game has a few hundred texts and sends them again and again.
+@lru_cache(maxsize=4096)
 def _needs_sqlite_dialect_rewrite(sql: str) -> bool:
     """True when runtime SQL still uses SQLite-only idioms (ensure_* / legacy helpers)."""
     upper = str(sql or "").upper()
@@ -43,6 +46,7 @@ def _needs_sqlite_dialect_rewrite(sql: str) -> bool:
     return False
 
 
+@lru_cache(maxsize=4096)
 def rewrite_sqlite_placeholders(sql: str) -> str:
     """Rewrite unbound ``?`` placeholders to psycopg ``%s`` (skip quotes/comments)."""
     out: list[str] = []
@@ -138,6 +142,8 @@ class PgRow(dict):
 
 def _invalidate_request_hot_read_caches_for_sql(sql: str) -> None:
     """Invalidate request memos when legacy code writes their backing tables."""
+    if not str(sql or "").lstrip()[:8].upper().startswith(("INSERT", "UPDATE", "DELETE", "REPLACE")):
+        return
     text = " ".join(str(sql or "").strip().upper().split())
     if not text.startswith(("INSERT ", "UPDATE ", "DELETE ", "REPLACE ")):
         return

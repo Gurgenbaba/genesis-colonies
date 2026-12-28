@@ -8,6 +8,7 @@ import logging
 import math
 import time
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Dict, List, Sequence, Tuple, Any, Optional
 
 from .models import (
@@ -394,6 +395,7 @@ def get_building_icon(building_type: str) -> str:
     return BUILDING_ICON.get(building_type, "img/buildings/default.png")
 
 
+@lru_cache(maxsize=256)  # the files belong to the build
 def get_building_stage_icon(building_type: str) -> str:
     """Prefer stage cutout under img/buildings/stage/; fall back to card icon."""
     key = str(building_type or "").strip()

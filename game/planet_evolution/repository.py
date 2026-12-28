@@ -391,6 +391,9 @@ def get_locked_choices(planet_id: int, conn: Optional[sqlite3.Connection] = None
             conn.close()
 
 
+PLANET_RESEARCH_LEVELS_SQL = "SELECT tech_key, level FROM planet_research_levels WHERE planet_id = ?;"
+
+
 def get_planet_research_levels(planet_id: int, conn: Optional[sqlite3.Connection] = None) -> Dict[str, int]:
     own = conn is None
     if own:
@@ -398,7 +401,7 @@ def get_planet_research_levels(planet_id: int, conn: Optional[sqlite3.Connection
     try:
         cur = conn.cursor()
         cur.execute(
-            "SELECT tech_key, level FROM planet_research_levels WHERE planet_id = ?;",
+            PLANET_RESEARCH_LEVELS_SQL,
             (int(planet_id),),
         )
         return {str(r["tech_key"]): int(r["level"]) for r in cur.fetchall()}

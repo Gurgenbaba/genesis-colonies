@@ -43,8 +43,8 @@ REFERENCE_TABLES = frozenset({
     "player_active_boosters", "server_events", "users", "alliances", "alliance_members",
 })
 
-# One id, no ORDER BY / LIMIT: the only shape ``prime`` may turn into an IN list.
-_ONE_ID = re.compile(r"^\s*SELECT\s+(.+?)\s+FROM\s+(\w+)\s+WHERE\s+(\w+)\s*=\s*\?((?:\s+AND\s+\w+\s*[<>=]+\s*\d+)?)\s*;?\s*$", re.I | re.S)
+# One id, no ORDER BY (LIMIT 1 only behind the primary key): the only shape ``prime`` may turn into an IN list.
+_ONE_ID = re.compile(r"^\s*SELECT\s+(.+?)\s+FROM\s+(\w+)\s+WHERE\s+(\w+)\s*=\s*\?((?:\s+AND\s+\w+\s*[<>=]+\s*\d+)?)\s*(LIMIT\s+1)?\s*;?\s*$", re.I | re.S)
 
 # Safety net for a request that lives unusually long: answers older than this are read again.
 MAX_AGE_S = 2.0
@@ -160,7 +160,7 @@ def prime(conn: Any, sql: str, ids: Any) -> None:
     """
     store = read_store() if getattr(conn, "_gc_saves_round_trips", False) else None
     match = _ONE_ID.match(sql) if store is not None else None
-    if match is None:
+    if match is None or (match.group(5) and match.group(3).lower() != "id"):
         return
     from game.db_pg import rewrite_sqlite_placeholders
 
@@ -168,7 +168,7 @@ def prime(conn: Any, sql: str, ids: Any) -> None:
     wanted = [i for i in dict.fromkeys(int(i) for i in ids) if remembered(store, read_key(single, (i,))) is None]
     if len(wanted) < 2:
         return
-    columns, table, column, rest = match.groups()
+    columns, table, column, rest, _limit = match.groups()
     marks = ",".join("?" for _ in wanted)
     found: Dict[int, list] = {i: [] for i in wanted}
     rows = conn.execute(f"SELECT {column} AS gc_prime_id, {columns} FROM {table} WHERE {column} IN ({marks}) {rest};", tuple(wanted)).fetchall()
