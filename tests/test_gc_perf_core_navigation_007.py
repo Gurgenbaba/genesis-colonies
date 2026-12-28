@@ -152,8 +152,9 @@ def test_player_stats_accepts_caller_owned_connection():
     assert "conn: sqlite3.Connection | None = None" in block
     assert "own_conn = conn is None" in block
     assert "c = conn or db()" in block
-    assert "get_registered_player_count(conn=c)" in block
-    assert "get_online_player_count(conn=c" in block
+    # GC-PERF-V2-SERVER-001: all four numbers come from one statement on that connection.
+    assert "cur = c.cursor()" in block
+    assert block.count("cur.execute(") == 1
 
 
 def test_game_settings_are_loaded_once_per_flask_request(monkeypatch):

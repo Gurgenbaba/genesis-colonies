@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional
 
 from ..models import db
 from .constants import CULTURE_ARCHETYPES
-from .definitions import reload_definitions
+from .definitions import ensure_definitions
 from .dna import effective_planet_class, expected_planet_class, generate_planet_dna
 from .mechanics import compile_planet_mechanics
 from .repository import (
@@ -53,7 +53,7 @@ def ensure_planet_evolution(planet_id: int, conn: sqlite3.Connection) -> Dict[st
     if not evolution_schema_ready(conn):
         return {"ready": False, "reason": "schema_missing"}
 
-    reload_definitions(conn)
+    ensure_definitions(conn)
     if not planet_evolution_needs_bootstrap(planet_id, conn):
         from .expansion_protocol import bootstrap_legacy_establishment
 

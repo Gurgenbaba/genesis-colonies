@@ -83,3 +83,6 @@ jobs:
 
       - name: Measure core PJAX routes
         run: python -m pytest -q -s --tb=line tests/test_gc_perf_pg_navigation_030.py
+
+      - name: V2 answers with and without the request store
+        run: python -m pytest -q --tb=short tests/test_gc_perf_v2_server_pg.py
