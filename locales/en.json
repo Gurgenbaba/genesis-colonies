@@ -1442,6 +1442,8 @@
   "bp_season_soon": "Season {n} ends in {time}! Earn more levels until then. Season {next} starts right after it.",
   "bp_season_soon_title": "Season {n} ends soon",
   "bp_season_switching": "Season {n} is over. Season {next} starts in a few minutes.",
+  "bp_season_pause": "Season {n} is over. You will see here when season {next} starts. Everything you claimed stays yours.",
+  "bp_season_open_end": "Season {n} runs until {date}. Everything you claimed stays yours.",
   "bp_season_started": "Season {n} has begun",
   "bp_season_started_levels": "Everyone starts at level 1 again, 50 levels of rewards are waiting.",
   "bp_season_started_keep": "You keep everything you have collected. Forgotten rewards of the last season can still be collected in the Season Pass.",

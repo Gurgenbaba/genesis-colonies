@@ -198,3 +198,29 @@ def test_the_flight_window_can_take_ground_troops():
     assert "troops: some(pop.crew)" in source and "v.troop_berths" in source
     app_source = (V2.parents[1] / "app.py").read_text(encoding="utf-8")
     assert 'preview["troop_berths"] = fleet_troop_berth_capacity(ships)' in app_source
+
+
+@pytest.mark.parametrize(
+    "universe, value, starts",
+    [("", "", True), ("dev", "", True), ("uni1", "", False), ("uni1", "on", True), ("uni1", "off", False), ("dev", "off", False), ("uni1", "onn", False)],
+)
+def test_only_dev_starts_the_next_season_without_being_told(liveops_db, monkeypatch, universe, value, starts):  # noqa: F811
+    monkeypatch.setenv("GC_UNIVERSE_KEY", universe)
+    monkeypatch.setenv("GC_SEASON_AUTO_START", value)
+    uid = _player()
+    _season()
+    out = bp.run_season_tick(now=END + 5)
+    assert (out.get("started") == 2) is starts
+    season = _season(END + 70)
+    assert (season["number"], season["ended"], season["auto_next"]) == ((2, False, True) if starts else (1, True, False))
+    assert len(_mail(uid)) == (1 if starts else 0)  # nobody is told about a season that does not come
+
+
+@pytest.mark.parametrize("locale", LOCALES)
+def test_without_auto_start_no_next_season_is_promised(locale):
+    text = json.loads((ROOT / "locales" / f"{locale}.json").read_text(encoding="utf-8"))
+    assert "{next}" not in text["bp_season_open_end"] and "{date}" in text["bp_season_open_end"]
+    assert "{n}" in text["bp_season_pause"]
+    for name in ("templates/premium.html", "static/v2/decks.js"):
+        source = (ROOT / name).read_text(encoding="utf-8")
+        assert "auto_next" in source and "bp_season_pause" in source and "bp_season_open_end" in source, name

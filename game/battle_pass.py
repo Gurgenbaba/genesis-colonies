@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 import time
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
@@ -518,9 +519,26 @@ def _start_next_season(conn, old: Mapping[str, Any], *, now: float) -> int:
     return number
 
 
+def season_auto_start() -> bool:
+    """``GC_SEASON_AUTO_START``: ``on`` | ``off``. Read per call.
+
+    Without a value only the DEV universe starts the next season by itself. Any other universe waits
+    for the owner's explicit ``on``: a started season can not be taken back.
+    """
+    raw = str(os.environ.get("GC_SEASON_AUTO_START", "") or "").strip().lower()
+    if raw in ("1", "true", "yes", "on"):
+        return True
+    if raw:
+        return False
+    return (str(os.environ.get("GC_UNIVERSE_KEY", "") or "").strip().lower() or "dev") == "dev"
+
+
 def run_season_tick(*, now: Optional[float] = None) -> Dict[str, Any]:
     """Maintenance: warn before a season ends and start the next one right after it."""
     from .db import begin_write_transaction, commit, db, rollback
+
+    if not season_auto_start():
+        return {"ok": True, "skipped": "auto_start_off"}
 
     ts = float(now if now is not None else time.time())
     query = """
@@ -656,6 +674,7 @@ def get_active_season(conn, *, now: Optional[float] = None) -> Optional[Dict[str
         "number": season_number(row["slug"]),
         "ended": bool(row["ends_at"]) and ts > float(row["ends_at"]),
         "ends_date": _season_date(row["ends_at"]),
+        "auto_next": season_auto_start(),
         "seconds_remaining": remaining,
         "remaining_label": format_duration_human(remaining, max_parts=3),
     }

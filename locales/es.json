@@ -1445,6 +1445,8 @@
   "bp_season_soon": "¡La temporada {n} termina en {time}! Consigue más niveles hasta entonces. Justo después empieza la temporada {next}.",
   "bp_season_soon_title": "La temporada {n} termina pronto",
   "bp_season_switching": "La temporada {n} ha terminado. La temporada {next} empieza en unos minutos.",
+  "bp_season_pause": "La temporada {n} ha terminado. Aquí verás cuándo empieza la temporada {next}. Todo lo que has recogido sigue siendo tuyo.",
+  "bp_season_open_end": "La temporada {n} dura hasta el {date}. Todo lo que has recogido sigue siendo tuyo.",
   "bp_season_started": "La temporada {n} ha empezado",
   "bp_season_started_levels": "Todos vuelven a empezar en el nivel 1; esperan 50 niveles con recompensas.",
   "bp_season_started_keep": "Conservas todo lo recogido. Las recompensas olvidadas de la última temporada se pueden recoger todavía en el pase de temporada.",
