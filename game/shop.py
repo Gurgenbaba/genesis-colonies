@@ -1914,6 +1914,7 @@ def serialize_catalog_for_client(*, conn, player_id: Optional[int] = None) -> Di
         titan_cap_max = get_companion_capacity(int(player_id), conn=conn) >= int(
             MAX_COMPANION_CAPACITY
         )
+    from .battle_pass import get_active_season
     from .comeback_event import last_day_label, reference_bps, sale_fields, saving_percent, shop_discount_bps
 
     sale_bps = shop_discount_bps(player_id)
@@ -1936,6 +1937,9 @@ def serialize_catalog_for_client(*, conn, player_id: Optional[int] = None) -> Di
         owned = False
         if p["sku"] == SKU_SEASON_PASS:
             owned = bool(season_owned)
+            season = get_active_season(conn)
+            if season:
+                entry["season"] = {key: season[key] for key in ("number", "ends_at", "ended")}
         elif p["sku"] == SKU_TITAN_SLOT_PLUS:
             owned = bool(titan_cap_max)
         elif str(p.get("kind")) == KIND_COSMETIC_UNLOCK and player_id:

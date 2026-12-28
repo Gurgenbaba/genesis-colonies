@@ -168,6 +168,8 @@ def _row_to_dict(row: Any, *, recipient_name: str | None = None) -> dict[str, An
 
 def _row_to_list_item(row: Any) -> dict[str, Any]:
     """Inbox list row — omit body/metadata (loaded on detail fetch)."""
+    from .system_messages import localize_subject
+
     sender_raw = row["sender_player_id"]
     sender_player_id = _safe_int(sender_raw, 0) if sender_raw is not None else None
     if sender_player_id is not None and sender_player_id <= 0:
@@ -178,7 +180,7 @@ def _row_to_list_item(row: Any) -> dict[str, Any]:
         "sender_player_id": sender_player_id,
         "sender_name": str(row["sender_name"]) if row["sender_name"] is not None else None,
         "category": str(row["category"] or "system"),
-        "subject": str(row["subject"] or ""),
+        "subject": str(row["subject"] or "") if sender_player_id else localize_subject(str(row["subject"] or "")),
         "is_read": bool(_safe_int(row["is_read"], 0)),
         "is_archived": bool(_safe_int(row["is_archived"], 0)),
         "created_at": _safe_int(row["created_at"], 0),
@@ -1165,10 +1167,14 @@ def get_message(player_id: int, message_id: int, *, mark_read: bool = True) -> d
             )
             row = cur.fetchone()
 
-        message = _enrich_expedition_pirate_combat_message(
-            _row_to_dict(row),
-            player_id=int(player_id),
-            conn=conn,
+        from .system_messages import localize_message
+
+        message = localize_message(
+            _enrich_expedition_pirate_combat_message(
+                _row_to_dict(row),
+                player_id=int(player_id),
+                conn=conn,
+            )
         )
         return _with_unread(player_id, {"message": message}, conn=conn)
     finally:

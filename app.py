@@ -6846,6 +6846,34 @@ def api_battle_pass_claim():
     return jsonify(resp)
 
 
+@app.route("/api/battle-pass/claim-previous", methods=["POST"])
+@require_login
+def api_battle_pass_claim_previous():
+    """Everything earned in the last season but not collected yet."""
+    from game.battle_pass import claim_leftovers
+
+    user_id = int(session.get("user_id") or 0)
+    conn = db()
+    try:
+        begin_write_transaction(conn)
+        ok, reason, result = claim_leftovers(user_id, conn=conn)
+        if ok:
+            commit(conn)
+        else:
+            rollback(conn)
+    except Exception:
+        rollback(conn)
+        logger.exception("battle pass claim-previous failed user_id=%s", user_id)
+        ok, reason, result = False, "claim_failed", None
+    finally:
+        conn.close()
+    from game.i18n import current_locale, get_locale_dict
+    from game.v2_pages import with_texts
+
+    result = with_texts(result or {}, get_locale_dict(current_locale()))
+    return jsonify({"ok": bool(ok), "reason": reason, **result, "state": _hud_only_game_state("api_battle_pass_claim_previous")})
+
+
 @app.route("/api/battle-pass/claim-op", methods=["POST"])
 @require_login
 def api_battle_pass_claim_op():
@@ -12557,6 +12585,7 @@ def _uses_action_state_diet(finish_source: str) -> bool:
         "api_login_rewards_claim",
         "api_battle_pass_claim",
         "api_battle_pass_claim_op",
+        "api_battle_pass_claim_previous",
         "api_vote_rewards_claim",
         "api_vote_rewards_claim_all",
         "api_galactic_politics_vote",
@@ -13140,6 +13169,10 @@ def api_fleet_preview():
             target_world_y=target_req.get("target_world_y"),
             expedition_hours=int(data["expedition_hours"]) if data.get("expedition_hours") not in (None, "") else None,
         )
+        if mission_type == "attack":
+            from game.troop_defs import fleet_troop_berth_capacity
+
+            preview["troop_berths"] = fleet_troop_berth_capacity(ships)
         return jsonify(fleet_ok({"preview": preview}, message_key="fleet_preview_ok"))
     except Exception as exc:
         from game.db import is_db_lock_error
