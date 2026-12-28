@@ -74,6 +74,15 @@ def _post(path: str, payload: Dict[str, Any], *, timeout: float = DEFAULT_TIMEOU
         return False, {"ok": False, "error": "mail_hub_unavailable"}
 
 
+def ask_state(user: Dict[str, Any]) -> str:
+    """What the V2 hint needs to know without asking the hub: '' means no hint at all."""
+    if not configured():
+        return ""
+    if not str(user.get("email") or "").strip():
+        return "no_email"
+    return "ask" if int(user.get("email_verified") or 0) else "email_unverified"
+
+
 def status(user_id: int) -> Dict[str, Any]:
     if not configured():
         return {"ok": False, "status": "unavailable", "configured": False}

@@ -194,3 +194,15 @@ def test_admin_transfer_takes_every_address_once(tmp_path, monkeypatch):
 def test_deleted_accounts_leave_the_hub():
     source = _read("game/options.py")
     assert source.count("mail_hub.forget_contact(") == 2
+
+
+def test_v2_hint_only_with_a_hub_and_without_asking_it(monkeypatch):
+    from game import mail_hub
+
+    monkeypatch.setattr(mail_hub, "_post", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no call while the page is built")))
+    monkeypatch.setattr(mail_hub, "configured", lambda: False)
+    assert mail_hub.ask_state({"email": "a@example.test", "email_verified": 1}) == ""
+    monkeypatch.setattr(mail_hub, "configured", lambda: True)
+    assert mail_hub.ask_state({}) == "no_email"
+    assert mail_hub.ask_state({"email": "a@example.test", "email_verified": 0}) == "email_unverified"
+    assert mail_hub.ask_state({"email": "a@example.test", "email_verified": 1}) == "ask"
