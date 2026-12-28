@@ -237,7 +237,9 @@ def world(tmp_path, monkeypatch):
 
 def _new_player(conn, name):
     conn.commit()
-    ok, err, user = create_user(f"typ{uuid.uuid4().hex[:8]}", "test-pass-123")
+    # letters only: the name policy forbids some digit pairs
+    tail = uuid.uuid4().hex[:10].translate(str.maketrans("0123456789", "bcdfghjmpq"))
+    ok, err, user = create_user(f"typ{tail}", "test-pass-123")
     assert ok, err
     uid = int(user["id"])
     ensure_player_and_homeworld(uid, player_name=name, conn=conn)
