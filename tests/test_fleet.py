@@ -123,12 +123,18 @@ def _planet_coords(planet_id: int, conn=None) -> tuple[int, int, int]:
         conn.close()
     return (int(row['galaxy']), int(row['system']), int(row['position']))
 
+def _free_system(conn, positions, start: int) -> int:
+    """Homeworlds land on random coordinates: the first system from ``start`` on where these places are free."""
+    marks = ','.join('?' for _ in positions)
+    taken = {int(r['system']) for r in conn.execute(f'SELECT system FROM planets WHERE galaxy = 1 AND position IN ({marks});', tuple(positions)).fetchall()}
+    return next(system for system in range(start, start + 100) if system not in taken)
+
 def _second_colony(uid: int, conn=None):
     own = conn is None
     if own:
         conn = db()
     _unlock_expansion_for_colonize(conn, uid)
-    ok, reason, extra = colonize_planet(uid, name='Colony Two', galaxy=1, system=300, position=5, conn=conn, allow_legacy_coordinates=True, source='test')
+    ok, reason, extra = colonize_planet(uid, name='Colony Two', galaxy=1, system=_free_system(conn, [5], 300), position=5, conn=conn, allow_legacy_coordinates=True, source='test')
     assert ok, reason
     if own:
         conn.commit()
@@ -2211,11 +2217,20 @@ def _extra_colonies(uid: int, conn, positions: list[int]) -> list[int]:
     existing = len(get_planets_by_player(uid, conn=conn) or [])
     _unlock_expansion_for_colonize(conn, uid, slots=existing - 1 + len(positions))
     ids: list[int] = []
+    system = _free_system(conn, positions, 300)
     for pos in positions:
-        ok, reason, extra = colonize_planet(uid, name=f'Colony {pos}', galaxy=1, system=300, position=int(pos), conn=conn, allow_legacy_coordinates=True, source='test')
+        ok, reason, extra = colonize_planet(uid, name=f'Colony {pos}', galaxy=1, system=system, position=int(pos), conn=conn, allow_legacy_coordinates=True, source='test')
         assert ok, reason
         ids.append(int(extra['planet_id']))
     return ids
+
+def test_test_colonies_make_room_for_a_homeworld_on_their_place(fleet_db):
+    conn = db()
+    uid = _player(conn=conn)
+    conn.execute('UPDATE planets SET galaxy = 1, system = 300, position = 6 WHERE player_id = ?;', (uid,))
+    conn.commit()
+    assert len(_extra_colonies(uid, conn, [5, 6, 7])) == 3
+    conn.close()
 
 def test_collect_route_three_colonies_three_movements(fleet_db):
     conn = db()
