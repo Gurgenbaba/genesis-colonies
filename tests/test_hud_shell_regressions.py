@@ -28,4 +28,4 @@ def test_desktop_header_badges_are_kept_inside_continuous_topbar():
     rule = rule.split("}", 1)[0]
     assert "top: 2px !important;" in rule
     assert "right: 2px !important;" in rule
-    assert "filename='js/core/hud_partial_state_guard.js'" in partial
+    assert "asset('js/core/hud_partial_state_guard.js')" in partial

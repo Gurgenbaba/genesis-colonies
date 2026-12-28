@@ -1465,4 +1465,4 @@ def test_vote_center_square_corners_are_enforced_for_cards_controls_and_badges()
     assert "border-radius: 0 !important;" in css
     assert "border-radius: 10px" not in css
     assert "border-radius: 8px" not in css
-    assert "vote_center_compact.css') }}?v={{ GC_ASSET_VERSION }}-sharp1" in shell
+    assert "asset('css/vote_center_compact.css')" in shell

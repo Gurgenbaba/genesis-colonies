@@ -13,8 +13,8 @@ def _read(rel: str) -> str:
 
 def test_instant_feedback_loads_after_partial_state_guard():
     rail = _read("templates/partials/header_icon_rail.html")
-    guard = "filename='js/core/hud_partial_state_guard.js'"
-    instant = "filename='js/core/instant_feedback.js'"
+    guard = "asset('js/core/hud_partial_state_guard.js'"
+    instant = "asset('js/core/instant_feedback.js'"
     assert guard in rail
     assert instant in rail
     assert rail.index(guard) < rail.index(instant)

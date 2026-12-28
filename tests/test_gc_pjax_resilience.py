@@ -65,7 +65,7 @@ def test_messages_module_init_is_guarded_per_live_root():
 
 def test_core_guard_loads_between_main_and_messages_module():
     base = _read("templates/base.html")
-    main_pos = base.index("filename='main.js'")
-    core_pos = base.index("filename='js/core/gc.js'")
-    messages_pos = base.index("filename='js/messages.js'")
+    main_pos = base.index("asset('main.js')")
+    core_pos = base.index("asset('js/core/gc.js')")
+    messages_pos = base.index("asset('js/messages.js')")
     assert main_pos < core_pos < messages_pos

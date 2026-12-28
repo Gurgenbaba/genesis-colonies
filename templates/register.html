@@ -1,7 +1,7 @@
 {% extends gc_shell|default("base.html", true) %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/landing-universe-selector.css', v=GC_ASSET_VERSION) }}">
+<link rel="stylesheet" href="{{ asset('css/landing-universe-selector.css') }}">
 {% endblock %}
 
 {% block content %}

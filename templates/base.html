@@ -25,19 +25,19 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Orbitron:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
 
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ GC_ASSET_VERSION }}">
+  <link rel="stylesheet" href="{{ asset('style.css') }}">
   {# Vote Center is PJAX-routed; its minimal UI CSS must survive shell swaps. #}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/vote_center_compact.css') }}?v={{ GC_ASSET_VERSION }}-sharp1">
+  <link rel="stylesheet" href="{{ asset('css/vote_center_compact.css') }}">
   {# GC-PE-UX-02: shell-owned so Planet Evolution stays styled across PJAX navigation. #}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/planet_evolution_clarity.css') }}?v={{ GC_ASSET_VERSION }}">
+  <link rel="stylesheet" href="{{ asset('css/planet_evolution_clarity.css') }}">
   {# GC-ASC-PJAX-001: Ascension tree is a PJAX page; keep its styling in the persistent shell. #}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/nodebuster_ascension.css') }}?v={{ GC_ASSET_VERSION }}">
+  <link rel="stylesheet" href="{{ asset('css/nodebuster_ascension.css') }}">
   {# GC-FLIP-PJAX-003: progression cards are PJAX-reachable; flip geometry must live in the persistent shell. #}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/progression_disclosure.css') }}?v={{ GC_ASSET_VERSION }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/voidfall.css') }}?v={{ GC_ASSET_VERSION }}">
-  {% if comeback_entry() %}<link rel="stylesheet" href="{{ url_for('static', filename='css/comeback.css') }}?v={{ GC_ASSET_VERSION }}">{% endif %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/mando_exact_numbers.css') }}?v={{ GC_ASSET_VERSION }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/empire_resource_relay.css') }}?v={{ GC_ASSET_VERSION }}">
+  <link rel="stylesheet" href="{{ asset('css/progression_disclosure.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/voidfall.css') }}">
+  {% if comeback_entry() %}<link rel="stylesheet" href="{{ asset('css/comeback.css') }}">{% endif %}
+  <link rel="stylesheet" href="{{ asset('css/mando_exact_numbers.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/empire_resource_relay.css') }}">
 
   {# GC-INSTANT-LANDSCAPE-001: start planet surface fetch before first paint (shell + stage). #}
   {% set _landscape_webp = current_planet_landscape_webp_url if current_planet_landscape_webp_url is defined else '' %}
@@ -547,7 +547,7 @@
   {% endif %}
 
   {% if not SIMPLE_LAYOUT and AUTH_USER and AUTH_USER.id %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/mail_updates.css') }}?v={{ GC_ASSET_VERSION }}">
+  <link rel="stylesheet" href="{{ asset('css/mail_updates.css') }}">
   {% include "partials/mail_updates_prompt.html" %}
   {% include "partials/discord_ask.html" %}
   {% include "partials/chat.html" %}
@@ -557,7 +557,7 @@
   {% include "partials/planet_manage_modal.html" %}
   {% include "partials/building_technical_modal.html" %}
   {% include "partials/messages_compose_dialog.html" %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}?v={{ GC_ASSET_VERSION }}">
+  <link rel="stylesheet" href="{{ asset('css/chat.css') }}">
   {% endif %}
 
   {% if not SIMPLE_LAYOUT %}
@@ -801,22 +801,22 @@
 
   {% include "partials/cookie_notice.html" %}
 
-  <script src="{{ url_for('static', filename='main.js') }}?v={{ GC_ASSET_VERSION }}-wbattackui20261116"></script>
-  <script src="{{ url_for('static', filename='js/voidfall_claim.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  {% if comeback_entry() %}<script src="{{ url_for('static', filename='js/comeback.js') }}?v={{ GC_ASSET_VERSION }}"></script>{% endif %}
-  <script src="{{ url_for('static', filename='js/card_flip.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/core/gc.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/core/state.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/core/lifecycle.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/pages/mine_nodebuster.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/empire_resource_relay.js') }}?v={{ GC_ASSET_VERSION }}"></script>
+  <script src="{{ asset('main.js') }}"></script>
+  <script src="{{ asset('js/voidfall_claim.js') }}"></script>
+  {% if comeback_entry() %}<script src="{{ asset('js/comeback.js') }}"></script>{% endif %}
+  <script src="{{ asset('js/card_flip.js') }}"></script>
+  <script src="{{ asset('js/core/gc.js') }}"></script>
+  <script src="{{ asset('js/core/state.js') }}"></script>
+  <script src="{{ asset('js/core/lifecycle.js') }}"></script>
+  <script src="{{ asset('js/pages/mine_nodebuster.js') }}"></script>
+  <script src="{{ asset('js/empire_resource_relay.js') }}"></script>
   {% if not SIMPLE_LAYOUT and AUTH_USER and AUTH_USER.id %}
   {# GC-PERF-JS-002: shipyard/defense/galaxy-QA/battle-lab via page extra_scripts #}
-  <script src="{{ url_for('static', filename='js/combat_theater.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/chat.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/messages.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/options.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/mail_updates_prompt.js') }}?v={{ GC_ASSET_VERSION }}"></script>
+  <script src="{{ asset('js/combat_theater.js') }}"></script>
+  <script src="{{ asset('js/chat.js') }}"></script>
+  <script src="{{ asset('js/messages.js') }}"></script>
+  <script src="{{ asset('js/options.js') }}"></script>
+  <script src="{{ asset('js/mail_updates_prompt.js') }}"></script>
   {% endif %}
   {% block extra_scripts %}{% endblock %}
 </body>

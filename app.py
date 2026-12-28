@@ -168,6 +168,7 @@ install_network_auth(app)
 from game import pg_request_reads
 from game.db import DbPoolTimeout
 from game.http_gzip import compress_response
+from game.static_assets import PageSession, apply_asset_cache_header, asset
 
 
 @app.teardown_request
@@ -254,6 +255,8 @@ def template_url_for(endpoint: str, **values):
 
 # Keep Python callers on Flask url_for; only Jinja gets canonical image URLs.
 app.jinja_env.globals["url_for"] = template_url_for
+app.jinja_env.globals["asset"] = asset
+app.session_interface = PageSession()
 
 
 @app.get("/gc-image-cache-sw.js")
@@ -494,6 +497,8 @@ def choose_background():
         )
     except Exception:
         pass
+    if request.endpoint == "static":
+        return  # a file is the same for everybody: no session, no cookie, no language
     if "bg_class" not in session:
         session["bg_class"] = f"bg-{random.randint(1, 4)}"
     try:
@@ -1280,6 +1285,7 @@ def _gc_security_headers(response):
     secure = _session_cookie_secure() or bool(request.is_secure)
     response = apply_security_headers(response, secure=secure)
     response = apply_static_image_cache_headers(response)
+    response = apply_asset_cache_header(response)
     try:
         from game.live_state import finish_request_perf_after
 
