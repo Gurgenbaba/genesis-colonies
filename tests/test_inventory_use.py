@@ -823,13 +823,13 @@ def test_dna_cores_not_usable(inventory_use_db):
     conn.close()
 
 
-def _assert_inventory_json_response(response, *, expect_ok: bool):
+def _assert_inventory_json_response(response, *, expect_ok: bool, vault_key: str = "inventory"):
     assert response.content_type.startswith("application/json")
     payload = response.get_json()
     assert isinstance(payload, dict)
     assert payload.get("ok") is expect_ok
     assert "state" in payload
-    assert "inventory" in payload
+    assert vault_key in payload
     if not expect_ok:
         assert payload.get("message")
         assert payload.get("reason")
@@ -868,7 +868,9 @@ def test_all_inventory_use_actions_return_json(inventory_use_db, monkeypatch):
     ]
     for url, body, expect_ok in cases:
         r = client.post(url, json=body)
-        _assert_inventory_json_response(r, expect_ok=expect_ok)
+        # Opening a container answers with the container amounts only (#411).
+        vault_key = "containers" if url.endswith("/open-container") else "inventory"
+        _assert_inventory_json_response(r, expect_ok=expect_ok, vault_key=vault_key)
 
 
 def test_mutation_results_do_not_include_inventory(inventory_use_db):

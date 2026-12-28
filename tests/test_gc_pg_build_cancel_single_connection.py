@@ -44,6 +44,8 @@ def test_cancel_build_executes_on_exactly_one_connection(monkeypatch):
         "finish_time": time.time() + 200,
         "cost_metal": 1000,
         "cost_crystal": 500,
+        "cost_metal_exact": "1000",
+        "cost_crystal_exact": "500",
     }
 
     class FakeResult:
