@@ -221,4 +221,7 @@ def test_galaxy_template_expedition_activity_fields(gc583c_db, monkeypatch):
     assert "gc-world-inspector-modal" in body
     assert "data-world-field-inspect" in body
     assert "data-expedition-status" in body
-    assert "world_expedition_badge_active" in body
+    # The badge only shows on a world with an expedition; the template names its text, the page loads all texts.
+    panel = Path(app_module.app.root_path, "templates/partials/galaxy_command_map_panel.html").read_text(encoding="utf-8")
+    assert "world_expedition_badge_active" in panel
+    assert "world_expedition_badge_active" in client.get("/texts/de.js").get_data(as_text=True)
