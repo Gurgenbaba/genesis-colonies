@@ -9686,5 +9686,14 @@
   "v2_titan_too_fast": "Nie udało się ocenić lotu",
   "v2_titan_busy": "Lot jest właśnie oceniany",
   "v2_titan_failed": "Nie udało się, spróbuj ponownie",
-  "v2_titan_max_level": "Osiągnięto najwyższy poziom"
+  "v2_titan_max_level": "Osiągnięto najwyższy poziom",
+  "discord_ask_title": "Połącz swojego Discorda",
+  "discord_ask_lead": "Jednym kliknięciem jesteś przy wszystkim, co dzieje się w Genesis Colonies.",
+  "discord_ask_news": "Dowiaduj się pierwszy o nowych wersjach i wydarzeniach",
+  "discord_ask_games": "Codziennie wygrywaj Timekeeper na Discordzie w wersji beta",
+  "discord_ask_help": "Szybka pomoc i bezpośredni kontakt z zespołem",
+  "discord_ask_link": "Połącz Discorda",
+  "discord_ask_none": "Nie mam Discorda lub nie chcę go łączyć",
+  "discord_ask_continue": "Dalej",
+  "discord_ask_error": "Nie udało się. Spróbuj ponownie."
 }
