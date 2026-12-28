@@ -88,7 +88,7 @@ const Hud = (() => {
   // ---------- Rohstoffe: ein Sprung laeuft als Zahl durch und zeigt kurz, wie viel es war ----------
   const purseAt = {}; let purseOf = 0, purseT = 0;
   function purse() {
-    const here = C.planet(), at = performance.now(), calm = purseOf !== here || at - purseT > 2500 || document.hidden; purseOf = here; purseT = at;
+    const here = C.planet(), at = performance.now(), dim = document.body.classList.contains('dim'), calm = dim || purseOf !== here || at - purseT > 2500 || document.hidden; purseOf = dim ? 0 : here; purseT = at;
     for (const e of document.querySelectorAll('#res [data-r]')) { const k = e.dataset.r, v = k === 'energy' ? NaN : Decks.have(k), s = purseAt[k]; if (!Number.isFinite(v)) continue; const d = s ? v - s.v : 0; if (calm || !s) { purseAt[k] = { v, step: 0 }; continue; }
       if (s.step && Math.abs(d) > Math.max(20, s.v * .002, s.step * 4)) { Decks.roll(e.querySelector('span'), s.v, v, C.fmt, 700); e.querySelector('em')?.remove(); const f = document.createElement('em'); f.className = d > 0 ? 'more' : 'less'; f.textContent = (d > 0 ? '+' : '−') + C.fmt(Math.abs(d)); f.setAttribute('aria-hidden', 'true'); e.append(f); setTimeout(() => f.remove(), 1700); s.v = v; } else { s.v = v; s.step = Math.max(1, Math.abs(d)); } }
   }

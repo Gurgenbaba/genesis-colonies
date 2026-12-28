@@ -288,7 +288,7 @@ const known = new Map(), going = new Map(), mail = new Map(), KEEP = 1800000, FR
 const urlOf = d => `/api/v2/page/${d.key}${d.def.args ? d.def.args(d) : ''}`, idOf = d => `${C.planet()} ${urlOf(d)} ${d.def.per ? `${d.tab || ''}/${d.q || ''}` : ''}`;
 function grab(d, again) { // eine Abfrage je Seite; laeuft sie schon, haengt sich der zweite Aufruf an
   const id = idOf(d), e = known.get(id), w = going.get(id); if (w?.epoch === epoch) return w.p; if (!again && e?.epoch === epoch && Date.now() - e.t < FRESH) return Promise.resolve(e.r);
-  const me = { epoch, n: ++seq }; me.p = C.api(urlOf(d)).then(r => { if (going.get(id) === me) going.delete(id); if (r.ok && !(known.get(id)?.n > me.n)) { known.delete(id); known.set(id, { r, t: Date.now(), epoch: me.epoch, n: me.n }); if (known.size > 64) known.delete(known.keys().next().value); } return r; }); going.set(id, me); return me.p;
+  const me = { epoch, n: ++seq }; me.p = C.api(urlOf(d)).then(r => { if (going.get(id) === me) going.delete(id); if (r.ok && r.data && !(known.get(id)?.n > me.n)) { known.delete(id); known.set(id, { r, t: Date.now(), epoch: me.epoch, n: me.n }); if (known.size > 64) known.delete(known.keys().next().value); } return r; }); going.set(id, me); return me.p;
 }
 const recall = d => { const e = known.get(idOf(d)); return e?.whole && Date.now() - e.t < KEEP ? e : null; };
 // Vorladen beim Zeigen oder Druecken: hoechstens eine Abfrage gleichzeitig, beim Zeigen hoechstens sechs in der Minute. Waehrend der Startziele nie, denn der Server zaehlt jede geladene Seite als Besuch.
@@ -306,7 +306,7 @@ async function open(key, arg) {
 function shell() { const d = D, v = d.view; d.view = { items: [], head: v?.head || [], tabs: v?.tabs || [], title: v?.title, reload: v?.reload, scene: d.def.scene, tint: d.def.tint, skel: true }; d.map = {}; d.pages = 1; sum = ''; scenery({ key: `${d.key}/${d.tab}/${d.def.scene}/0`, scene: d.def.scene, tint: d.def.tint, items: [], page: 0, land: C.land(), bare: true }, 'bare'); hud(); }
 // true = neuer Stand da, false = fehlgeschlagen, null = von einer neueren Anfrage oder Seite ueberholt
 async function pull(d, again) {
-  const my = d.n = (d.n || 0) + 1, id = idOf(d), late = () => D !== d || d.n !== my, pre = d.def.early?.(d), r = await grab(d, again); if (late()) return null; if (!r.ok) { C.toast(C.why(r), true); return false; } C.learn(r.text);
+  const my = d.n = (d.n || 0) + 1, id = idOf(d), late = () => D !== d || d.n !== my, pre = d.def.early?.(d), r = await grab(d, again); if (late()) return null; if (!r.ok || !r.data) { C.toast(C.why(r), true); return false; } C.learn(r.text);
   const looks = Gear.need([...JSON.stringify(r.data).matchAll(/img\/[\w/-]+\.(?:png|webp|jpe?g)/g)].map(m => Gear.of('/static/' + m[0]))); await Promise.all([d.def.more?.(r.data, pre), Promise.race([looks, new Promise(f => setTimeout(f, 250))])]); if (late()) return null;
   const e = known.get(id); if (e) e.whole = true; d.data = r.data; d.at = Date.now(); d.old = false; return true;
 }
@@ -328,7 +328,7 @@ function flight(R) {
     big.textContent = '×' + m.toFixed(2); pay.textContent = C.dur(R.bet_sec * m); go.disabled = m < 1.01; if (p >= 1) settle(true); else if (auto >= 1.01 && m >= auto) settle(false); })();
 }
 const reload = plain => D ? update(true, plain === true) : null;
-const SIZE = { bay: 27, podium: 15, council: 20, bridge: 15, star: 999, table: 99 };
+const SIZE = { bay: 27, podium: 15, council: 20, get bridge() { return Halls.wall; }, star: 999, table: 99 };
 // Was der Raum von einem Eintrag zeigt. Aendert sich davon nichts, bleibt der Raum stehen und nur die Schrift wird neu.
 const LOOKS = ['id', 'kind', 'img', 'tint', 'dim', 'ready', 'big', 'hero', 'back', 'titan', 'mods', 'globe', 'ship', 'house', 'empty', 'me', 'x', 'y', 'links', 'paths', 'state', 'ext', 'px', 'py', 'scale', 'busy', 'lv'];
 function draw(keep) {
@@ -337,14 +337,14 @@ function draw(keep) {
   const all = JSON.stringify([v, D.item, D.page, D.arrange, D.key, D.tab]); if (keep && all === sum && !L.length) return; // unveraendert: nichts anfassen
   if (!D.begun) { D.begun = true; wish = v.focus || null; } D.view = v; D.map = Object.fromEntries(v.items.map(i => [i.id, i])); if (D.item && !D.map[D.item]) { D.item = null; World.blur(); document.body.classList.remove('look'); }
   const look = JSON.stringify([v.scene, v.tint, v.emblem, v.drag, v.land, v.tree, v.tall, D.page, L.length, v.items.map(i => [...LOOKS.map(k => i[k]), !!i.voice, v.scene === 'podium' && i.value, ...(v.scene === 'bridge' ? [i.name, i.sub, i.text] : [])])]);
-  scenery({ key: `${D.key}/${D.tab}/${v.scene}/${D.page}`, scene: v.scene, tint: v.tint, items: v.items, page: D.page, emblem: v.emblem, drag: v.drag, land: v.land, tree: v.tree, tall: v.tall }, look); sum = all; hud(keep); const it = D.item && D.map[D.item]; if (it) fill(it);
+  scenery({ key: `${D.key}/${D.tab}/${v.scene}/${D.page}`, scene: v.scene, tint: v.tint, items: v.items, page: D.page, emblem: v.emblem, drag: v.drag, land: v.land, tree: v.tree, tall: v.tall, tabs: v.tabs?.length }, look); sum = all; hud(keep); const it = D.item && D.map[D.item]; if (it) fill(it);
 }
 // Raum aufbauen. Laeuft der Flug dorthin noch, bekommt er die neuen Dinge mit; ein leer betretener Raum fuellt sich ohne zweiten Flug.
 function scenery(spec, look) {
   const d = D, real = spec.key, here = C.view() === 'hall' && stage; if (here && !stage.built) { stage.look = look; for (const k in stage.spec) delete stage.spec[k]; Object.assign(stage.spec, spec); return; }
   if (here && stage.spec.bare && stage.spec.scene === spec.scene && stage.d === d && stage.tab === d.tab) d.alias = [real, stage.spec.key]; if (d.alias?.[0] === real) spec.key = d.alias[1]; if (here && stage.look === look && stage.spec.key === spec.key) return arrive();
   const fill = here && stage.spec.bare && stage.spec.key === spec.key, s = stage = { spec, look, d, tab: d.tab, built: false };
-  World.hall(spec, () => { s.built = true; if (stage !== s) { if (!D) C.go(C.view()); return; } if (fill && spec.scene === 'star') { const c = World.cams.hall, H = Halls.now; c.to = c.home.slice(); if (H.start) [c.to[0], c.to[1]] = H.start; c.cur = c.to.slice(); c.cur[3] *= 1.15; c.back = null; } arrive(); });
+  World.hall(spec, () => { s.built = true; if (stage !== s) { if (!D) C.go(C.view()); return; } if (fill && spec.scene !== 'star') World.cams.hall.to = World.cams.hall.home.slice(); else if (fill) { const c = World.cams.hall, H = Halls.now; c.to = c.home.slice(); if (H.start) [c.to[0], c.to[1]] = H.start; c.cur = c.to.slice(); c.cur[3] *= 1.15; c.back = null; } arrive(); });
 }
 function arrive() { if (!D?.view) return; tags(); if (D.view.sift) sieve(); if (D.view.skel) return; const f = wish; wish = null; if (f && D.map[f]) focus(f); else if (f && D.old) wish = f; else if (D.item && Halls.now?.at[D.item]) { World.focus(D.item); Halls.trace(D.item); } if (D?.cheer) { Halls.cheer(D.cheer); D.cheer = null; } }
 function tags() { // vorhandene Schilder bleiben stehen, damit nichts flackert
