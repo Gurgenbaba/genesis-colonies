@@ -116,7 +116,7 @@ const Dig = (() => {
   }
 
   // ---------- Bau der drei Betriebe (erst, wenn die Mine steht) ----------
-  const base = (k, st, parts, spots, lp) => { const m = st.fixed = new T.Mesh(mono(parts), mats().mach); m.castShadow = Q.l > 0; m.receiveShadow = true; W.s.add(m); const L = spots.map(([x, z, r]) => [x, z, r]); if (lp) for (let i = 0; i < lp.n; i += 3) L.push([lp.a[i * 3], lp.a[i * 3 + 2], 3]); clear(L); paint(lp, spots); };
+  const base = (k, st, parts, spots, lp) => { W.glow.push(...spots); const m = st.fixed = new T.Mesh(mono(parts), mats().mach); m.castShadow = Q.l > 0; m.receiveShadow = true; W.s.add(m); const L = spots.map(([x, z, r]) => [x, z, r]); if (lp) for (let i = 0; i < lp.n; i += 3) L.push([lp.a[i * 3], lp.a[i * 3 + 2], 3]); clear(L); W.keep.push(...L); paint(lp, spots); };
   const hits = (k, kind, i, p, r) => { const h = { kind, i, p, r }; W.hit[k].parts.push(h); return h; };
   // Halde: Platz jedes Stuecks steht fest, der Fuellstand sagt, wie viele davon liegen
   const pour = (st, fl) => { const n = Math.min(st.pile.length, Math.ceil(st.fill * st.pile.length - .001)); if (st.laid === n) return; st.laid = n; fl.fix = 0; fl.n = 0; for (let i = 0; i < n; i++) { const [x, y, z, s, ry, h, t] = st.pile[i]; fl.put(x, y, z, s, t || 0, ry, t || 0, h || s); } fl.fix = fl.n; fl.all = true; };
@@ -171,7 +171,7 @@ const Dig = (() => {
   };
 
   function build(o) {
-    if (W) { W.flocks.forEach(f => f.m.dispose()); W.dots.m.geometry.dispose(); } const last = W?.d; mats(); W = { s: o.s, hgt: o.hgt, roads: o.roads, flocks: [], hit: {}, st: {}, bi: 0, bits: Array.from({ length: calm ? 14 : Q.by(18, 36, 64) }, () => ({ l: 0 })), last: null };
+    if (W) { W.flocks.forEach(f => f.m.dispose()); W.dots.m.geometry.dispose(); } const last = W?.d; mats(); W = { s: o.s, hgt: o.hgt, roads: o.roads, flocks: [], glow: [], keep: [], hit: {}, st: {}, bi: 0, bits: Array.from({ length: calm ? 14 : Q.by(18, 36, 64) }, () => ({ l: 0 })), last: null };
     const M = MATS, big = Q.by(60, 60, 80); W.rock = new Flock('rock', M.ore, big, { sh: 1 }); W.bit = new Flock('bit', M.ore, Q.by(110, 200, 300), { sh: 1 }); W.shard = new Flock('shard', M.shard, Q.by(90, 130, 200), { sh: 1 }); W.cell = new Flock('cell', M.cell, Q.by(60, 90, 120), { tint: 1 });
     W.truck = new Flock('truck', M.unit, 8, { sh: 1 }); W.bed = new Flock('bed', M.unit, 8, { sh: 1 }); W.drone = new Flock('drone', M.unit, 3, { sh: 1 }); W.rig = new Flock('rig', M.unit, 2, { sh: 1 }); W.rod = new Flock('rod', M.unit, 2, { sh: 1 }); W.cutter = new Flock('cutter', M.unit, 3, { sh: 1 }); W.ray = new Flock('ray', M.ray, 16, { ray: 1, tint: 1 }); W.flocks.forEach(f => { f.m.userData.dig = 1; }); W.dots = dots();
     for (const k of KEYS) { // Trefferkoerper ohne Netz: Kugeln um die Teile, die sonst im Trefferzylinder des Gebaeudes verschwinden
@@ -297,5 +297,7 @@ body:not([data-v=colony]) #dig,.in #dig,.deck #dig{display:none}@media(max-width
   }
   addEventListener('keydown', e => { if (e.key !== 'Escape' || !open || card.hidden || document.querySelector('#menu:not([hidden])')) return; e.stopImmediatePropagation(); close(); }, true);
 
-  return { init(c) { C = c; }, build, sync, tick, at: k => { const st = W?.st[k]; return st?.on && st.sign || null; }, open(k) { react(k); show(k); }, close };
+  // fuer life.js: Lichtflecken, freier Boden, Funken und Baukasten zum Mitbenutzen
+  const fx = { sparks, dust, flash, COL }, spots = () => W ? W.glow : [], free = (x, z) => !W || !W.keep.some(([a, b, r]) => (a - x) ** 2 + (b - z) ** 2 < r * r);
+  return { init(c) { C = c; }, fx, spots, free, mono, mats, build, sync, tick, at: k => { const st = W?.st[k]; return st?.on && st.sign || null; }, open(k) { react(k); show(k); }, close };
 })();
