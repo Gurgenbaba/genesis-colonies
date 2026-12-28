@@ -448,6 +448,16 @@ def is_shop_enabled() -> bool:
     return str(val).strip().lower() in ("1", "true", "yes", "on")
 
 
+def combat_types_enabled() -> bool:
+    """GC-COMBAT-TYPES-001 feature flag: ``GC_COMBAT_TYPES`` = ``off`` (default) | ``on``.
+
+    Read per call, so a restart with a new value is the kill switch. ``off``: nothing is stored,
+    read or shown, and every fight (also of fleets sent while it was on) runs as before.
+    """
+    raw = str(os.environ.get("GC_COMBAT_TYPES", "off") or "off").strip().lower()
+    return raw in ("1", "true", "yes", "on")
+
+
 def reserve_next_purchase_mode() -> str:
     """GC-RESERVE-001 feature flag for the building reservation: ``off`` | ``test`` | ``on``.
 

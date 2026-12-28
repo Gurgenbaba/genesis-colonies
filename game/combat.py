@@ -18,6 +18,7 @@ from .combat_models import (
     make_combat_side,
     rapid_fire_against,
 )
+from .combat_types import BattleTypes, resolve_battle_types, strength_ratio
 from .fleet_defs import rapid_fire_bonus_shot_chance
 
 WINNER_ATTACKER = "attacker"
@@ -562,6 +563,21 @@ def _fire_stack_aggregate(
             _apply_shots_bulk(target, n_shots, attack, mods=defender_mods)
 
 
+def _scaled_shooters(amount: int, factor: float, rng: random.Random) -> int:
+    """``amount * factor`` in integer arithmetic; the fraction is rounded up by chance."""
+    whole, rest = divmod(int(amount) * int(round(float(factor) * 10_000)), 10_000)
+    return whole + (1 if rest and rng.randrange(10_000) < rest else 0)
+
+
+def _side_strength_parts(units: Sequence[_UnitState], mods: CombatModifiers) -> Tuple[int, int]:
+    """(total attack, total shield + hull) of a side, research included."""
+    tank = sum(
+        max(0, int(u.amount)) * (_effective_shield(u.stats, mods) + _effective_hull(u.stats, mods))
+        for u in units
+    )
+    return _side_firepower(units, mods), tank
+
+
 def _shooting_phase(
     attackers: List[_UnitState],
     defenders: List[_UnitState],
@@ -569,8 +585,14 @@ def _shooting_phase(
     attacker_mods: CombatModifiers,
     defender_mods: CombatModifiers,
     rng: random.Random,
+    hit_factor: float = 1.0,
 ) -> None:
-    """Each attacking hull fires once per round; rapid fire may grant extra shots."""
+    """Each attacking hull fires once per round; rapid fire may grant extra shots.
+
+    ``hit_factor`` (GC-COMBAT-TYPES-001) scales how many hulls get to fire. It works on the shot
+    count instead of the attack value so that the effect is the same for every unit mix; 1.0 takes
+    the unchanged path and draws no random number.
+    """
     for unit in _sorted_live_units(attackers):
         if _effective_attack(unit.stats, attacker_mods) <= 0:
             continue
@@ -579,6 +601,11 @@ def _shooting_phase(
             continue
         if _total_units(defenders) <= 0:
             return
+        if hit_factor != 1.0:
+            amount = _scaled_shooters(amount, hit_factor, rng)
+            if amount <= 0:
+                continue
+            unit.amount = amount  # ``attackers`` are round-start clones, never the live stacks
         if amount <= _EXACT_SHOT_THRESHOLD:
             for _ in range(amount):
                 if _total_units(defenders) <= 0:
@@ -708,6 +735,8 @@ def _run_round(
     atk_mods: CombatModifiers,
     def_mods: CombatModifiers,
     rng: random.Random,
+    atk_hit_factor: float = 1.0,
+    def_hit_factor: float = 1.0,
 ) -> Tuple[Dict[str, int], Dict[str, int]]:
     """
     One battle round: both sides fire from their round-start stacks, then losses are tracked.
@@ -723,6 +752,7 @@ def _run_round(
         attacker_mods=atk_mods,
         defender_mods=def_mods,
         rng=rng,
+        hit_factor=atk_hit_factor,
     )
     _shooting_phase(
         def_shooters,
@@ -730,6 +760,7 @@ def _run_round(
         attacker_mods=def_mods,
         defender_mods=atk_mods,
         rng=rng,
+        hit_factor=def_hit_factor,
     )
 
     return _round_losses(before_atk, before_def, atk_units, def_units)
@@ -748,6 +779,7 @@ def simulate_battle(
     attacker_planet_id: int | None = None,
     defender_planet_id: int | None = None,
     conn=None,
+    combat_types: BattleTypes | None = None,
 ) -> CombatResult:
     """
     Run a combat simulation. Inputs are not mutated; no side effects.
@@ -758,6 +790,8 @@ def simulate_battle(
     Pass ``attacker_player_id`` / ``defender_player_id`` to apply account research via
     :class:`game.effects.effect_resolver.EffectResolver` (weapon_tech, armor_tech, shield_tech).
     Explicit ``*_modifiers`` are added on top of resolver bonuses.
+    ``combat_types``: chosen weapon/shield types (GC-COMBAT-TYPES-001). ``None`` or nothing chosen
+    on either side runs the unchanged fight, random numbers included.
     """
     atk_side = _normalize_side(attacker, default_role=WINNER_ATTACKER)
     def_side = _normalize_side(defender, default_role=WINNER_DEFENDER)
@@ -800,12 +834,25 @@ def simulate_battle(
         defense_combat_mult=defense_combat_mult,
     )
 
+    types_info: Dict[str, Any] | None = None
+    if combat_types is not None and combat_types.any_set:
+        types_info = resolve_battle_types(
+            combat_types,
+            strength_ratio=strength_ratio(
+                _side_strength_parts(atk_units, atk_mods),
+                _side_strength_parts(def_units, def_mods),
+            ),
+        )
+    atk_hit_factor = float(types_info["attacker_hit_factor"]) if types_info else 1.0
+    def_hit_factor = float(types_info["defender_hit_factor"]) if types_info else 1.0
+
     if _total_units(atk_units) <= 0 and _total_units(def_units) <= 0:
         return CombatResult(
             winner=WINNER_DRAW,
             rounds=(),
             attacker_losses={},
             defender_losses={},
+            combat_types=types_info,
         )
     if _total_units(atk_units) <= 0:
         return CombatResult(
@@ -813,6 +860,7 @@ def simulate_battle(
             rounds=(),
             attacker_losses={},
             defender_losses={},
+            combat_types=types_info,
         )
     if _total_units(def_units) <= 0:
         return CombatResult(
@@ -820,6 +868,7 @@ def simulate_battle(
             rounds=(),
             attacker_losses={},
             defender_losses={},
+            combat_types=types_info,
         )
 
     total_atk_losses: Dict[str, int] = {}
@@ -839,6 +888,8 @@ def simulate_battle(
             atk_mods=atk_mods,
             def_mods=def_mods,
             rng=battle_rng,
+            atk_hit_factor=atk_hit_factor,
+            def_hit_factor=def_hit_factor,
         )
         _merge_losses(total_atk_losses, round_atk_losses)
         _merge_losses(total_def_losses, round_def_losses)
@@ -861,6 +912,7 @@ def simulate_battle(
         rounds=tuple(round_rows),
         attacker_losses=dict(total_atk_losses),
         defender_losses=dict(total_def_losses),
+        combat_types=types_info,
     )
 
 
@@ -1774,6 +1826,8 @@ def publish_attack_combat_report(
     attacking_troops: Mapping[str, int] | None = None,
     defending_troops: Mapping[str, int] | None = None,
     vault_raid: Mapping[str, Any] | None = None,
+    combat_types: Mapping[str, Any] | None = None,
+    intel_revealed: Mapping[str, Any] | None = None,
 ) -> Dict[str, Any]:
     """Build report and deliver permanent inbox messages to attacker and defender."""
     body, metadata = build_combat_report(
@@ -1813,6 +1867,10 @@ def publish_attack_combat_report(
                 metadata[key] = value
             elif key not in metadata or metadata.get(key) in (None, "", 0, {}):
                 metadata[key] = value
+    if combat_types:
+        metadata["combat_types"] = dict(combat_types)
+    if intel_revealed:
+        metadata["intel_revealed"] = dict(intel_revealed)  # dispatch gives it to the loser only
     from .messages import dispatch_combat_reports
 
     out = dispatch_combat_reports(

@@ -46,6 +46,7 @@ def cleanup_planet_delete_references(
         "planet_shipyard_ascension",
         "activity_xp_log",
         "world_claims",
+        "planet_combat_types",
     ):
         if table_exists(conn, table):
             conn.execute(f"DELETE FROM {table} WHERE planet_id IN ({ph});", ids)

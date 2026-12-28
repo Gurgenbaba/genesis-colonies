@@ -700,7 +700,17 @@ def dispatch_combat_reports(
     # ``coords`` kept for call-site compatibility; subjects use names only.
     _ = coords
     atk_subject = _combat_report_subject(locale=attacker_locale, metadata=meta)
+    intel_revealed = meta.pop("intel_revealed", None)
     atk_meta = {**meta, "perspective": "attacker"}
+    if intel_revealed and meta.get("winner") == "defender":
+        atk_meta["intel_revealed"] = intel_revealed
+    types_info = meta.get("combat_types")
+    if types_info:
+        # GC-COMBAT-TYPES-001: a tiny scout attack must not read the defender's setting.
+        from .combat_types import report_block
+
+        winner = str(meta.get("winner") or "")
+        atk_meta["combat_types"] = report_block(types_info, winner=winner, perspective="attacker")
     out["attacker"] = notify_combat(
         int(attacker_id),
         atk_subject,
@@ -717,6 +727,10 @@ def dispatch_combat_reports(
             defender_perspective=True,
         )
         def_meta = {**meta, "perspective": "defender"}
+        if intel_revealed and meta.get("winner") == "attacker":
+            def_meta["intel_revealed"] = intel_revealed
+        if types_info:
+            def_meta["combat_types"] = report_block(types_info, winner=winner, perspective="defender")
         out["defender"] = notify_combat(
             def_id,
             def_subject,

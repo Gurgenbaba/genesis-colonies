@@ -13334,6 +13334,8 @@ def api_fleet_send():
             expedition_hours=int(data["expedition_hours"]) if data.get("expedition_hours") not in (None, "") else None,
             troops=send_troops,
             conn=conn,
+            combat_weapon=data.get("combat_weapon"),
+            combat_shield=data.get("combat_shield"),
         )
         if ok and result and quick_spy_meta:
             merged = dict(result)
@@ -14217,6 +14219,104 @@ def api_combat_simulator_import_spy_report():
         return jsonify({"ok": True, "import": imported})
     finally:
         conn.close()
+
+
+def _combat_types_request(planet_raw):
+    """Shared entry of the combat type routes: ``(user_id, planet_id, error_response)``."""
+    from game.config import combat_types_enabled
+    from game.fleet_api import fleet_err
+
+    user_id = int(session.get("user_id") or 0)
+    if not user_id:
+        return 0, 0, (jsonify(fleet_err("not_logged_in")), 401)
+    if not combat_types_enabled():
+        return user_id, 0, (jsonify(fleet_err("combat_types_disabled", message_key="combat_types_disabled")), 404)
+    try:
+        planet_id = int(planet_raw or 0)
+    except (TypeError, ValueError):
+        planet_id = 0
+    if planet_id <= 0:
+        return user_id, 0, (jsonify(fleet_err("planet_not_found", message_key="combat_types_planet_not_found")), 400)
+    return user_id, planet_id, None
+
+
+_COMBAT_TYPES_ERROR_KEYS = {
+    "planet_not_found": "combat_types_planet_not_found",
+    "invalid_combat_type": "fleet_error_invalid_combat_type",
+}
+
+
+@app.route("/api/combat-types", methods=["GET"])
+@require_login_api
+def api_combat_types():
+    """GC-COMBAT-TYPES-001: the counter circle and the setting of one own planet."""
+    from game import combat_types as ct
+    from game.fleet_api import fleet_err, fleet_ok
+
+    user_id, planet_id, error = _combat_types_request(request.args.get("planet_id"))
+    if error:
+        return error
+    conn = db()
+    try:
+        if not ct.schema_ready(conn):
+            return jsonify(fleet_err("combat_types_unavailable", message_key="combat_types_unavailable")), 503
+        owned = conn.execute(
+            "SELECT id FROM planets WHERE id = ? AND player_id = ? LIMIT 1;", (planet_id, user_id)
+        ).fetchone()
+        if not owned:
+            return jsonify(fleet_err("planet_not_found", message_key="combat_types_planet_not_found")), 404
+        planet = ct.get_planet_types(planet_id, user_id, conn=conn)
+    finally:
+        conn.close()
+    return jsonify(fleet_ok({**ct.types_catalog(), "planet": planet}, message_key="combat_types_ok"))
+
+
+@app.route("/api/combat-types/planet", methods=["POST"])
+@require_login_api
+def api_combat_types_planet():
+    """GC-COMBAT-TYPES-001: set weapon and shield type of an own planet (both fields required)."""
+    from game.combat_types import set_planet_types
+    from game.fleet_api import fleet_err, fleet_ok
+
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    user_id, planet_id, error = _combat_types_request(data.get("planet_id"))
+    if error:
+        return error
+    if "weapon" not in data or "shield" not in data:
+        return jsonify(fleet_err("invalid_combat_type")), 400
+    ok, reason, planet = _fleet_write_transaction(
+        lambda conn: set_planet_types(user_id, planet_id, data["weapon"], data["shield"], conn=conn)
+    )
+    if ok:
+        return jsonify(fleet_ok({"planet": planet}, message_key="combat_types_saved"))
+    status = {"lock_busy": 409, "combat_types_cooldown": 409, "planet_not_found": 404}.get(reason, 400)
+    body = fleet_err(
+        reason,
+        message_key=_COMBAT_TYPES_ERROR_KEYS.get(reason, reason if reason != "lock_busy" else None),
+        data={"planet": planet} if reason == "combat_types_cooldown" else None,
+    )
+    return jsonify(body), status
+
+
+@app.route("/api/combat-types/target", methods=["GET"])
+@require_login_api
+def api_combat_types_target():
+    """GC-COMBAT-TYPES-001: an opponent's types while planning, only with weak-point intel."""
+    from game import combat_types as ct
+    from game.fleet_api import fleet_err, fleet_ok
+
+    user_id, planet_id, error = _combat_types_request(request.args.get("planet_id"))
+    if error:
+        return error
+    conn = db()
+    try:
+        if not ct.schema_ready(conn):
+            return jsonify(fleet_err("combat_types_unavailable", message_key="combat_types_unavailable")), 503
+        view = ct.target_view(user_id, planet_id, conn=conn)
+    finally:
+        conn.close()
+    return jsonify(fleet_ok(view, message_key="combat_types_ok"))
 
 
 @app.route("/api/vault/state", methods=["GET"])
