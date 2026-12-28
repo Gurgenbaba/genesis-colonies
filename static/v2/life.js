@@ -206,7 +206,7 @@ const Life = (() => {
   // ---------- Aufbau und Takt ----------
   function build(c) {
     const air = AIR[c.key], k = c.col; if (X) { X.s.traverse(o => o.isInstancedMesh && o.dispose()); X.maps.forEach(m => m.dispose()); } /* Speicher der alten Kolonie auf der Grafikkarte freigeben */ X = { ...c, air, tr: [], todo: [], lampAt: c.lamps(), lampOn: [], maps: [c.col.gmat.map, c.col.gmat.emissiveMap] }; fleet = []; lines = []; UN.kind.value = KIND[c.key]; UN.drift.value.set(c.land.dust); UN.wave.value.w = 0; const u = k.u; u.eve.value.set(air.eve); u.fogC.value.set(c.land.hor); u.dusk.value.set(air.dusk); u.stC.value.set(air.st); u.mp.value.set(...air.moon); u.ring.value = air.ring; u.aur.value = air.aur; u.cover.value = air.cover;
-    X.hor = C3(c.land.hor); X.eve = C3(air.eve); X.st = C3(air.st); X.dusk = C3(air.dusk); soil(k.gmat); k.shield.material.fragmentShader = SHIELD; for (const o of c.s.children) if (o.isInstancedMesh) o.frustumCulled = false; weather(); X.todo.push(tufts);
+    X.hor = C3(c.land.hor); X.eve = C3(air.eve); X.st = C3(air.st); X.dusk = C3(air.dusk); soil(k.gmat); k.shield.material.fragmentShader = SHIELD; k.shield.renderOrder = 1; /* nach dem Wasser, sonst schneidet die Bucht ein Loch in die Kuppel */ for (const o of c.s.children) if (o.isInstancedMesh) o.frustumCulled = false; weather(); X.todo.push(tufts);
   }
   // Nach jeder Aenderung am Ausbau; die Arbeit verteilt sich auf die naechsten Bilder
   function start() { fleet = []; lines = []; }
