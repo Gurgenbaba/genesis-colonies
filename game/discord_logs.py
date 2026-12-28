@@ -118,6 +118,7 @@ def _accounts(conn, after: int, up_to: int, limit: int) -> List[Dict[str, Any]]:
         SELECT u.id, u.username, u.is_admin, u.registered_at, COALESCE(p.name, u.username) AS name,
                CASE WHEN COALESCE(u.email, '') <> '' THEN 1 ELSE 0 END AS has_mail,
                CASE WHEN COALESCE(u.discord_id, '') <> '' THEN 1 ELSE 0 END AS has_discord,
+               CASE WHEN COALESCE(u.registration_ip, '') <> '' THEN 1 ELSE 0 END AS by_form,
                CASE WHEN {" OR ".join("LOWER(u.email) LIKE ?" for _ in TEST_MAILS)} THEN 1 ELSE 0 END AS test_mail,
                CASE WHEN {linked} THEN 1 ELSE 0 END AS from_network
         FROM users u LEFT JOIN players p ON p.id = u.id
@@ -138,8 +139,8 @@ def _way(account: Dict[str, Any]) -> Optional[str]:
         return None
     if account["from_network"]:
         return "Beta-Konto"
-    # Only the mail form sets registered_at, so linking Discord right afterwards changes nothing.
-    if account["has_discord"] and not account["registered_at"]:
+    # Only the mail form stores an address of the visitor, so linking Discord right afterwards changes nothing.
+    if account["has_discord"] and not account["by_form"]:
         return "Discord"
     return "E-Mail" if account["has_mail"] else None
 

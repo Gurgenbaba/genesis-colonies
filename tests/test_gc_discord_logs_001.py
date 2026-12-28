@@ -103,8 +103,8 @@ def test_new_accounts_share_one_message_without_private_data(world):
     assert "Bisher 1 Konten" in world.posts[0]["content"]
 
     account("Nova", "nova@mail.de", registered_at=NOW + 5, registration_ip="203.0.113.9")
-    account("Orion", "orion@mail.de", discord=True)
-    account("Linked", "linked@mail.de", discord=True, registered_at=NOW + 7)
+    account("Orion", "orion@mail.de", discord=True, registered_at=NOW + 6)
+    account("Linked", "linked@mail.de", discord=True, registered_at=NOW + 7, registration_ip="203.0.113.10")
     logs.run_log_tick(NOW + 60)
     assert len(world.posts) == 1  # seen, reported one tick later
     logs.run_log_tick(NOW + 120)
@@ -114,7 +114,7 @@ def test_new_accounts_share_one_message_without_private_data(world):
     message = world.posts[1]
     assert message["content"].split("\n") == [
         f"🆕 **Nova** · Beta · E-Mail · <t:{NOW + 5}:f> · Nr. 2",
-        f"🆕 **Orion** · Beta · Discord · <t:{NOW + 60}:f> · Nr. 3",
+        f"🆕 **Orion** · Beta · Discord · <t:{NOW + 6}:f> · Nr. 3",
         f"🆕 **Linked** · Beta · E-Mail · <t:{NOW + 7}:f> · Nr. 4",
     ]
     assert message["allowed_mentions"] == {"parse": []}
