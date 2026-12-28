@@ -970,3 +970,12 @@ def test_news_headings_use_the_players_language():
     """The section label in the answer is always the German one; the key has the translation."""
     source = (Path(__file__).resolve().parents[1] / "static" / "v2" / "decks.js").read_text(encoding="utf-8")
     assert "t(s.label_key, s.label)" in source
+
+
+def test_a_phone_held_sideways_keeps_the_thing_in_sight():
+    css = (V2 / "world.css").read_text(encoding="utf-8")
+    halls = (V2 / "halls.js").read_text(encoding="utf-8")
+    sideways = css.split("@media(max-height:520px) and (orientation:landscape){", 1)[1]
+    assert sideways.startswith(".side,#deck .side{left:auto;right:0;")  # a column beside it, not a sheet over it
+    assert "const flat = () => innerHeight <= 520 && !tall();" in halls
+    assert "flat() ? 10 : 15" in halls and "per = Halls.wall" in halls  # page size and wall agree
