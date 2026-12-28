@@ -1,0 +1,22 @@
+{% if DISCORD_ASK %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/discord_ask.css') }}?v={{ GC_ASSET_VERSION }}">
+<dialog class="gc-dask" id="gc-dask" aria-labelledby="gc-dask-title" data-url="{{ url_for('api_account_discord_ask_off') }}" data-csrf="{{ DISCORD_ASK }}" data-error="{{ T('discord_ask_error') }}">
+  <div class="gc-dask-art" aria-hidden="true"></div>
+  <div class="gc-dask-body">
+    <h2 id="gc-dask-title">{{ T('discord_ask_title') }}</h2>
+    <p>{{ T('discord_ask_lead') }}</p>
+    <ul>
+      <li>{{ T('discord_ask_news') }}</li>
+      <li>{{ T('discord_ask_games') }}</li>
+      <li>{{ T('discord_ask_help') }}</li>
+    </ul>
+    <a class="gc-dask-go" href="{{ url_for('auth_discord_link_start', back='game') }}">{{ T('discord_ask_link') }}</a>
+    <div class="gc-dask-no">
+      <label><input type="checkbox" data-dask-none> <span>{{ T('discord_ask_none') }}</span></label>
+      <button type="button" data-dask-ok disabled>{{ T('discord_ask_continue') }}</button>
+    </div>
+    <p class="gc-dask-msg" role="status" data-dask-msg></p>
+  </div>
+</dialog>
+<script src="{{ url_for('static', filename='js/discord_ask.js') }}?v={{ GC_ASSET_VERSION }}" defer></script>
+{% endif %}

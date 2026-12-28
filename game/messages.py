@@ -1746,12 +1746,22 @@ def admin_send_message(
 SYSTEM_BROADCAST_SENDER = "Genesis Command"
 
 
-def admin_broadcast_system_message(subject: str, body: str) -> dict[str, Any]:
-    """Deliver one unread system inbox message to every player."""
+def admin_broadcast_system_message(
+    subject: str, body: str, *, subject_en: str = "", body_en: str = ""
+) -> dict[str, Any]:
+    """Deliver one unread system inbox message to every player.
+
+    With an English version, players whose game is not set to German get that one.
+    """
     subject_n = _norm_text(subject, SUBJECT_MAX)
     body_n = _norm_text(body, BODY_MAX)
     if len(subject_n) < SUBJECT_MIN or len(body_n) < BODY_MIN:
         return _err("validation")
+    english = None
+    if str(subject_en or "").strip() or str(body_en or "").strip():
+        english = (_norm_text(subject_en, SUBJECT_MAX), _norm_text(body_en, BODY_MAX))
+        if len(english[0]) < SUBJECT_MIN or len(english[1]) < BODY_MIN:
+            return _err("validation")
 
     conn = db()
     try:
@@ -1761,6 +1771,10 @@ def admin_broadcast_system_message(subject: str, body: str) -> dict[str, Any]:
         cur = conn.cursor()
         cur.execute("SELECT id FROM players ORDER BY id ASC;")
         player_ids = [int(row["id"]) for row in cur.fetchall()]
+        foreign: set[int] = set()
+        if english:
+            cur.execute("SELECT id FROM users WHERE locale IS NOT NULL AND locale <> '' AND locale <> 'de';")
+            foreign = {int(row["id"]) for row in cur.fetchall()}
         if not player_ids:
             return _err("no_players")
 
@@ -1769,6 +1783,7 @@ def admin_broadcast_system_message(subject: str, body: str) -> dict[str, Any]:
         begin_write_transaction(conn)
         delivered = 0
         for pid in player_ids:
+            text = english if english and pid in foreign else (subject_n, body_n)
             cur.execute(
                 """
                 INSERT INTO player_messages (
@@ -1777,7 +1792,7 @@ def admin_broadcast_system_message(subject: str, body: str) -> dict[str, Any]:
                     metadata_json, created_at
                 ) VALUES (?, NULL, ?, 'system', ?, ?, 0, 0, ?, ?);
                 """,
-                (pid, SYSTEM_BROADCAST_SENDER, subject_n, body_n, meta_json, now),
+                (pid, SYSTEM_BROADCAST_SENDER, *text, meta_json, now),
             )
             delivered += 1
         commit(conn)
