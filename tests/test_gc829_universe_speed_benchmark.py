@@ -9,10 +9,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_benchmark_script_generates_markdown():
-    out = ROOT / "docs" / "UNIVERSE_SPEED_BENCHMARK.md"
+def test_benchmark_script_generates_markdown(tmp_path):
+    # Not into docs/: running the tests must not change tracked files.
+    out = tmp_path / "UNIVERSE_SPEED_BENCHMARK.md"
     proc = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "universe_speed_benchmark.py")],
+        [sys.executable, str(ROOT / "scripts" / "universe_speed_benchmark.py"), "--out", str(out)],
         cwd=str(ROOT),
         capture_output=True,
         text=True,

@@ -1,6 +1,6 @@
 # Genesis Colonies — Roadmap
 
-Geplante Entwicklungsphasen und Meilensteine. Stand: **v0.9 Alpha** / Live-Release `2d8eadd3274d10d3f876d86d44664eb138f8f5dc` (Reality-Sync 2026-09-24).
+Geplante Entwicklungsphasen und Meilensteine. Stand: **v0.9 Alpha** (Build `0.5.9.175`) / Live-Release `2d8eadd3274d10d3f876d86d44664eb138f8f5dc` (Reality-Sync 2026-09-24).
 
 Status-Legende:
 
@@ -35,12 +35,12 @@ Status-Legende:
 | Flask + SQLite + Jinja2 | ✅ |
 | Installer (`scripts/install.py`) | ✅ |
 | Environment & Config Guards | ✅ |
-| SQL-Migrationen (`006`–`147`) | ✅ |
+| SQL-Migrationen (`006`–`192`) | ✅ |
 | Health Endpoint (`/health`) | ✅ |
 | Docker + Gunicorn Deployment | ✅ |
 | DB-Abstraction (`game/db.py`) | ✅ |
 | Bootstrap & Migration Guard | ✅ |
-| pytest-Suite (**4591** Tests) | ✅ |
+| pytest-Suite (**6200+** Tests) | ✅ |
 
 ---
 

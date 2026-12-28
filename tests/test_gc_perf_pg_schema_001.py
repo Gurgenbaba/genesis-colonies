@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_ticket_doc_exists():
     assert (ROOT / "docs" / "GC_PERF_PG_SCHEMA_001.md").is_file()
     core = (ROOT / "docs" / "GC_PERF_CORE.md").read_text(encoding="utf-8")
-    assert "Core Foundation abgeschlossen" in core
+    assert "Core Foundation + Production Postgres cutover" in core
     assert "GC-PERF-PG-SCHEMA-001" in core
 
 

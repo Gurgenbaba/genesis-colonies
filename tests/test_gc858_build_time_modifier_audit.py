@@ -150,7 +150,8 @@ class TestGc858DisplayVsRuntime:
 class TestGc858AuditDoc:
     def test_audit_doc_exists_and_classifies(self):
         text = (ROOT / "docs/GC-858_BUILD_TIME_MODIFIER_AUDIT.md").read_text(encoding="utf-8")
-        assert "max(int(seconds), 10)" in text
+        assert "max(int(seconds), floor)" in text
+        assert "base 10s" in text
         assert "BALANCE DECISION RESOLVED — 10 s floor" in text
         assert "GC-NANO-BUILDTIME-AUDIT-001" in text
         assert "0.55" in text
@@ -158,7 +159,8 @@ class TestGc858AuditDoc:
     def test_effects_doc_mentions_build_time_floor(self):
         text = (ROOT / "docs/EFFECTS.md").read_text(encoding="utf-8")
         assert "get_build_time_seconds" in text
-        assert "1 second" in text.lower() or "1-second" in text.lower()
+        assert "10-second construction floor" in text
+        assert "base floor remains **10 seconds**" in text
 
     def test_nanofactory_diminishing_returns_at_high_level(self):
         low_delta = (

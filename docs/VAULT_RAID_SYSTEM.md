@@ -104,3 +104,72 @@ Defense → **Bodentruppen** shows `partials/secret_vault_panel.html` (owner: `b
 - No parallel combat/fleet/inventory/timekeeper engines.
 - Barracks keeps `shipyard_time_speed` +2%/level; troop training is additional.
 - Planet scope: troops per planet; steal hits defender **account** meta (by design).
+
+## Player Article
+
+```yaml
+---
+codex_id: vault_raid
+title: Secret Vault Raid
+band: III
+difficulty: intermediate
+estimated_read: 3 min
+surfaces:
+  - quick_help
+  - codex
+  - faq
+routes:
+  - defense_view
+  - fleet_view
+related_codex:
+  - defense
+  - combat
+  - fleet
+  - buildings
+terminology: GENESIS_TERMINOLOGY
+unlock:
+  type: building
+  building: barracks
+teaser_key: codex_unlock_vault_raid_teaser
+---
+```
+
+## Quick Help
+
+Bodentruppen + Angriff = optionaler Vault-Raid nach Orbital-Sieg. Kaserne trainiert, Fleet lädt.
+
+## Summary
+
+Nach einem **orbitalen Angriffssieg** können mitgeführte **Bodentruppen** den planetaren Secret Vault angreifen. Sieg stiehlt begrenzte Meta-Ressourcen (Timekeeper, Container); Niederlage vernichtet die meisten angreifenden Truppen.
+
+## Why
+
+Ohne Bodentruppen endet ein Orbital-Sieg beim Hangar — der Bunker bleibt unangetastet. Vault-Raids belohnen vorbereitete Angriffe und belohnen Verteidiger mit Kasernen-Truppen.
+
+## How it works
+
+- Baue die **Orbital-Kaserne** und trainiere Truppen unter Defense → Bodentruppen.
+- Lade Truppen nur bei Mission **Angriff** in der Fleet-Ansicht.
+- Bei Orbital-Sieg mit Truppen an Bord startet die **Bodenphase** automatisch.
+- Bodensieg: bis **6h Timekeeper** und bis **5 Meta-Container** vom Konto des Verteidigers.
+- Bodenfail: die meisten Angreifer-Truppen fallen; kein Steal.
+
+## Related Systems
+
+- defense
+- combat
+- fleet
+- buildings
+
+## Commander Tips
+
+- Breach-Teams für Angriff, Vault-Wachen für Verteidigung priorisieren.
+- Ohne Truppen an Bord gibt es keinen Vault-Steal — auch nach Orbital-Sieg.
+
+## FAQ
+
+**Wann startet der Vault-Raid?**
+Nur nach orbitalem Angriffssieg und wenn die Flotte Truppen an Bord hatte.
+
+**Was kann gestohlen werden?**
+Begrenzt Timekeeper-Zeit (max. 6h) und bis zu 5 Meta-Container vom Account-Inventar — keine Planeten-Ressourcen.

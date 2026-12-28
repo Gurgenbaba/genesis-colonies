@@ -24,7 +24,9 @@ MIGRATION_SYNC_FILES = (
     ROOT / "docs" / "ARCHITECTURE.md",
 )
 
-# P1 — documented pytest collection count must match runtime collect-only.
+# P1 — documented pytest count ("6200+") is a lower bound for runtime collect-only.
+# An exact number was wrong again after every pull request that added a test.
+PYTEST_COUNT_MAX_LAG = 0.15
 PYTEST_COUNT_SYNC_FILES = (
     ROOT / "README.md",
     ROOT / "docs" / "ROADMAP.md",
@@ -61,7 +63,8 @@ def _migration_high_water() -> int:
     nums: list[int] = []
     for path in (ROOT / "migrations").glob("*.sql"):
         match = re.match(r"^(\d+)_", path.name)
-        if match:
+        # 999_* is a provider placeholder that always runs last, not a counter value.
+        if match and int(match.group(1)) < 900:
             nums.append(int(match.group(1)))
     assert nums, "no migrations/*.sql found"
     return max(nums)
@@ -143,7 +146,9 @@ def test_gc851_p1_pytest_collect_count_matches_docs():
     unique = set(doc_counts.values())
     assert len(unique) == 1, f"pytest count mismatch across docs: {doc_counts}"
     documented = unique.pop()
-    assert actual == documented, f"collect-only={actual}, docs={documented}"
+    assert documented <= actual <= documented * (1 + PYTEST_COUNT_MAX_LAG), (
+        f"collect-only={actual}, docs={documented}+"
+    )
 
 
 @pytest.mark.parametrize("path", _p2_scan_paths(), ids=lambda p: p.name)
