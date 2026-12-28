@@ -1817,6 +1817,10 @@ def _request_pg_planet_buildings_cache() -> Optional[Dict[int, Dict[str, int]]]:
         return None
 
 
+PLANET_BUILDINGS_SQL = "SELECT * FROM planet_buildings WHERE planet_id = ?;"
+PLANET_DEFENSE_SQL = "SELECT defense_key, amount FROM planet_defense WHERE planet_id = ? AND amount > 0;"
+
+
 def get_planet_buildings(planet_id: int, conn: sqlite3.Connection | None = None) -> Dict[str, int]:
     pid = int(planet_id)
     cache = _request_pg_planet_buildings_cache()
@@ -1829,7 +1833,7 @@ def get_planet_buildings(planet_id: int, conn: sqlite3.Connection | None = None)
         own_conn = True
 
     cur = conn.cursor()
-    cur.execute("SELECT * FROM planet_buildings WHERE planet_id = ?;", (pid,))
+    cur.execute(PLANET_BUILDINGS_SQL, (pid,))
     row = cur.fetchone()
 
     if not row:
@@ -2530,10 +2534,7 @@ def get_planet_defense(
         if not defense_schema_ready(conn):
             return {}
         cur = conn.cursor()
-        cur.execute(
-            "SELECT defense_key, amount FROM planet_defense WHERE planet_id = ? AND amount > 0;",
-            (int(planet_id),),
-        )
+        cur.execute(PLANET_DEFENSE_SQL, (int(planet_id),))
         return {str(r["defense_key"]): int(r["amount"]) for r in cur.fetchall()}
     finally:
         if own_conn:

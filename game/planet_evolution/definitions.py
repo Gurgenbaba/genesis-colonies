@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
 import threading
+import time
 from typing import Any, Dict, List, Optional
 
 from ..models import db
@@ -79,6 +81,22 @@ def reload_definitions(conn: Optional[sqlite3.Connection] = None) -> None:
     finally:
         if own:
             conn.close()
+
+
+_LOADED_FOR: Dict[str, float] = {}
+_RELOAD_AFTER_S = 300.0
+
+
+def ensure_definitions(conn: sqlite3.Connection) -> None:
+    """Load the definitions of this database, at most every few minutes. Only migrations change them."""
+    from ..db import get_db_backend, resolve_db_path
+
+    target = os.environ.get("DATABASE_URL", "") if get_db_backend() == "postgres" else str(resolve_db_path())
+    if _CACHE.get("traits") and time.monotonic() - _LOADED_FOR.get(target, float("-inf")) < _RELOAD_AFTER_S:
+        return
+    reload_definitions(conn)
+    _LOADED_FOR.clear()
+    _LOADED_FOR[target] = time.monotonic()
 
 
 def _ensure_loaded() -> None:

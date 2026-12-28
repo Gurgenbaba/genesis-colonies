@@ -1,0 +1,260 @@
+"""GC-V2-PERF-002: fewer PostgreSQL round trips inside one HTTP request.
+
+Private helper of ``game.db_pg``. Two things, both only for the checkout that is pinned to the request:
+
+1. *Same read, same answer.* A plain ``SELECT`` with the same text and parameters is sent once. What can
+   change the answer removes it, no matter on which connection of the request it happens:
+   an INSERT/UPDATE removes the reads that name its table; a row or advisory lock, BEGIN and COMMIT remove
+   everything except ``REFERENCE_TABLES``; DELETE (cascades), DDL, ROLLBACK (also to a SAVEPOINT), an error and
+   anything unknown empty the store. "Read, lock, read again" therefore still reads again after the lock.
+   Nothing survives the request.
+2. *Late savepoints.* ``SAVEPOINT`` and ``RELEASE`` wait until a statement needs them and travel together.
+   A savepoint around reads that were all answered from the store is never sent. As long as only plain reads
+   followed a savepoint, the next one marks exactly the same state: the old one is used again under its new
+   name instead of being released and set anew.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from functools import lru_cache
+from typing import Any, Dict, List, Optional
+
+_LOCKING = re.compile(r"\bFOR\s+(NO\s+KEY\s+UPDATE|KEY\s+SHARE|UPDATE|SHARE)\b", re.I)
+_FUNCTION = re.compile(r"\b(PG_\w+|TXID_\w+|SETVAL|NEXTVAL|CURRVAL|LASTVAL|SET_CONFIG)\s*\(", re.I)
+_VOLATILE = re.compile(r"\b(RANDOM|GEN_RANDOM_UUID|CLOCK_TIMESTAMP|NOW|STATEMENT_TIMESTAMP|CURRENT_SETTING)\s*\(|\bCURRENT_(TIME|DATE|TIMESTAMP)\b", re.I)
+_WRITES = re.compile(r"\b(INSERT|UPDATE|DELETE|MERGE|INTO)\b", re.I)
+
+READ, PLAIN, BARRIER, SAVEPOINT, RELEASE = "read", "plain", "barrier", "savepoint", "release"
+WRITE, LOCK = "write", "lock"
+
+_TARGET = re.compile(r"^\s*(?:UPDATE|INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO)\s+\"?(\w+)", re.I)
+_SOURCES = re.compile(r"\b(?:FROM|JOIN)\s+(\(|\"?\w+)", re.I)
+
+# Account and galaxy facts that no planet or player lock protects: another request may change them before or
+# after this one with the same right, so waiting for a lock does not make them outdated.
+REFERENCE_TABLES = frozenset({
+    "game_settings", "gd_galaxy_state", "gd_galaxy_personality_state", "gd_resolution_state", "gd_emergency_state",
+    "alliance_technologies", "alliance_buildings", "player_commander", "player_commander_skills",
+    "player_active_boosters", "server_events", "users",
+})
+
+# One id, no ORDER BY / LIMIT: the only shape ``prime`` may turn into an IN list.
+_ONE_ID = re.compile(r"^\s*SELECT\s+(.+?)\s+FROM\s+(\w+)\s+WHERE\s+(\w+)\s*=\s*\?((?:\s+AND\s+\w+\s*[<>=]+\s*\d+)?)\s*;?\s*$", re.I | re.S)
+
+# Safety net for a request that lives unusually long: answers older than this are read again.
+MAX_AGE_S = 2.0
+
+
+@lru_cache(maxsize=4096)
+def statement_kind(sql: str) -> str:
+    head = sql.lstrip()[:24].upper()
+    if head.startswith("SAVEPOINT "):
+        return SAVEPOINT
+    if head.startswith("RELEASE "):
+        return RELEASE
+    if head.startswith("SET LOCAL "):
+        return PLAIN
+    if not head.startswith(("SELECT", "WITH")):
+        if head.startswith("BEGIN"):
+            return LOCK
+        return WRITE if _TARGET.match(sql) else BARRIER
+    if _WRITES.search(_LOCKING.sub(" ", sql)):
+        return BARRIER
+    if _LOCKING.search(sql) or _FUNCTION.search(sql):
+        return LOCK
+    return PLAIN if _VOLATILE.search(sql) else READ
+
+
+@lru_cache(maxsize=4096)
+def _words(sql: str) -> frozenset:
+    return frozenset(re.findall(r"\w+", sql.lower()))
+
+
+@lru_cache(maxsize=4096)
+def _is_reference(sql: str) -> bool:
+    names = {name.strip('"').lower() for name in _SOURCES.findall(sql)}
+    return bool(names) and names <= REFERENCE_TABLES
+
+
+def savepoint_name(sql: str) -> str:
+    return sql.strip().rstrip(";").split()[-1].strip('"').lower()
+
+
+def _g() -> Any:
+    try:
+        from flask import g, has_request_context
+
+        return g if has_request_context() else None
+    except Exception:
+        return None
+
+
+def forget_reads() -> None:
+    """Something may have changed: the next read of this request goes to the database."""
+    ctx = _g()
+    store = getattr(ctx, "gc_pg_reads", None) if ctx is not None else None
+    if store:
+        store.clear()
+
+
+def forget_for(kind: str, sql: str) -> None:
+    """Drop what this statement can make outdated (see the module text)."""
+    if kind in (READ, PLAIN, SAVEPOINT, RELEASE):
+        return
+    store = read_store()
+    if not store:
+        return
+    if kind == WRITE:
+        table = _TARGET.match(sql).group(1).lower()
+        gone = [key for key in store if table in _words(key[0])]
+    elif kind == LOCK:
+        gone = [key for key in store if not _is_reference(key[0])]
+    else:
+        store.clear()
+        return
+    for key in gone:
+        del store[key]
+
+
+def read_store() -> Optional[Dict[Any, Any]]:
+    ctx = _g()
+    return getattr(ctx, "gc_pg_reads", None) if ctx is not None else None
+
+
+def enable_for_request(conn: Any) -> None:
+    """Switch both savings on for the pinned checkout until the request ends."""
+    ctx = _g()
+    if ctx is None or getattr(ctx, "gc_pg_request_connection", None) is not conn:
+        return
+    if getattr(ctx, "gc_pg_reads", None) is None:
+        ctx.gc_pg_reads = {}
+    conn._gc_saves_round_trips = True
+
+
+def wanted_for_request() -> bool:
+    """Read-only API calls use it from the first statement on. Everything else has to ask for it."""
+    try:
+        from flask import has_request_context, request
+
+        if not has_request_context() or request.method != "GET":
+            return False
+        if request.headers.get("Upgrade"):  # a WebSocket request lives for hours
+            return False
+        path = str(request.path or "")
+        return path.startswith("/api/") and not path.startswith("/api/admin/")
+    except Exception:
+        return False
+
+
+def prime(conn: Any, sql: str, ids: Any) -> None:
+    """Answer ``SELECT .. FROM t WHERE column = ?`` for many ids with one statement (request store only).
+
+    The callers keep their simple one-row reads; without the store nothing is sent here.
+    """
+    store = read_store() if getattr(conn, "_gc_saves_round_trips", False) else None
+    match = _ONE_ID.match(sql) if store is not None else None
+    if match is None:
+        return
+    from game.db_pg import rewrite_sqlite_placeholders
+
+    single = rewrite_sqlite_placeholders(sql)
+    wanted = [i for i in dict.fromkeys(int(i) for i in ids) if remembered(store, read_key(single, (i,))) is None]
+    if len(wanted) < 2:
+        return
+    columns, table, column, rest = match.groups()
+    marks = ",".join("?" for _ in wanted)
+    found: Dict[int, list] = {i: [] for i in wanted}
+    rows = conn.execute(f"SELECT {column} AS gc_prime_id, {columns} FROM {table} WHERE {column} IN ({marks}) {rest};", tuple(wanted)).fetchall()
+    for row in rows:
+        data = {key: row[key] for key in row.keys()}
+        found[int(data.pop("gc_prime_id"))].append(data)
+    now = time.perf_counter()
+    for i, known in found.items():
+        store[read_key(single, (i,))] = (now, None, len(known), known)
+
+
+def read_key(sql: str, params: Any) -> Any:
+    try:
+        values = tuple(params or ())
+        key = (sql, values, tuple(type(v) for v in values))  # 1, 1.0 and True are not the same question
+        hash(key)
+        return key
+    except TypeError:
+        return None
+
+
+def remembered(store: Dict[Any, Any], key: Any) -> Any:
+    hit = store.get(key)
+    if hit is None or time.perf_counter() - hit[0] > MAX_AGE_S:
+        return None
+    return hit
+
+
+class LateSavepoints:
+    """The savepoints of one connection: what the game asked for and what the server has to know."""
+
+    __slots__ = ("pending", "open", "clean")
+
+    def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self.pending: List[tuple] = []  # (SAVEPOINT or RELEASE, name on the server), not sent yet
+        self.open: List[tuple] = []  # (name in the game, name on the server), oldest first
+        self.clean = ""  # newest savepoint on the server while only plain reads followed it
+
+    def _index(self, name: str) -> int:
+        for index in range(len(self.open) - 1, -1, -1):
+            if self.open[index][0] == name:
+                return index
+        return -1
+
+    def defer(self, kind: str, sql: str) -> bool:
+        """True when the statement does not have to be sent now."""
+        name = savepoint_name(sql)
+        if kind == SAVEPOINT:
+            if self.clean and self.pending == [(RELEASE, self.clean)]:
+                self.pending = []
+                self.open.append((name, self.clean))
+            else:
+                self.pending.append((SAVEPOINT, name))
+                self.open.append((name, name))
+            return True
+        index = self._index(name)
+        if index < 0:
+            return False
+        server_name = self.open[index][1]
+        if self.pending and self.pending[-1] == (SAVEPOINT, server_name):
+            self.pending.pop()  # nothing happened in between
+        else:
+            self.pending.append((RELEASE, server_name))
+        del self.open[index:]
+        return True
+
+    def before(self, kind: str) -> List[str]:
+        """Statements that have to reach the server in front of a statement of this kind."""
+        if kind in (READ, PLAIN):
+            if not any(what == SAVEPOINT for what, _name in self.pending):
+                return []  # a release can wait, reads do not care
+            self.clean = self.pending[-1][1] if self.pending[-1][0] == SAVEPOINT else ""
+        else:
+            self.clean = ""
+        out = [("SAVEPOINT " if what == SAVEPOINT else "RELEASE SAVEPOINT ") + name for what, name in self.pending]
+        self.pending = []
+        return out
+
+    def rollback_target(self, name: str) -> Optional[str]:
+        """Server name for ROLLBACK TO; an empty text when nothing was sent since that savepoint."""
+        index = self._index(name)
+        if index < 0:
+            return None
+        server_name = self.open[index][1]
+        del self.open[index + 1:]
+        if (SAVEPOINT, server_name) in self.pending:
+            del self.pending[self.pending.index((SAVEPOINT, server_name)) + 1:]
+            return ""
+        self.pending = []  # everything waiting belongs to savepoints that end here
+        self.clean = server_name
+        return server_name

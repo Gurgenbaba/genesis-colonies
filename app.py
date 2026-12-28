@@ -165,6 +165,7 @@ from game.network_auth import (
 
 install_network_auth(app)
 
+from game import pg_request_reads
 from game.db import DbPoolTimeout
 
 
@@ -12281,6 +12282,7 @@ def _build_game_state_payload(
     own_conn = conn is None
     if own_conn:
         conn = db()
+    pg_request_reads.enable_for_request(conn)  # the same read is sent once while the answer is built
     try:
         ctx_t0 = time.perf_counter()
         ctx = _load_page_live_context(
