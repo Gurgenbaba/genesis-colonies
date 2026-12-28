@@ -90,6 +90,7 @@ Repo ships [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (smoke on `
 | `GUNICORN_WORKERS` | **am besten unset** → SQLite `1`, PostgreSQL Production `2`; ein alter PG-Wert `1` wird automatisch auf `2` gefloort |
 | `GUNICORN_WORKER_CLASS` | `gthread` (default; `gevent` only if live WS push required) |
 | `GUNICORN_THREADS` | `4` (gthread) |
+| `GC_WEB_MAX_RSS_MB` / `GC_WORKER_MAX_RSS_MB` | unset → `220` / `160`; a web worker or sidecar above this size is replaced at most every 30 minutes, `0` = never. Sizes are logged every 5 minutes as `[memory]` (GC-PERF-MEM-001) |
 | `PUBLIC_BASE_URL` | `https://dev.genesis-colonies.com` on authority; `https://uni1.genesis-colonies.com` on UNI1 |
 | `GC_PUBLIC_ALIAS_HOSTS` | authority: `www.genesis-colonies.de,genesis-colonies.com`; universe services: unset |
 | `GC_NETWORK_DOMAIN` | `genesis-colonies.com` |
