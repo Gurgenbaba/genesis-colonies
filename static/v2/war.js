@@ -94,7 +94,7 @@ const War = (() => {
   // ---------- Ablauf ----------
   function kill(u, own) { u.dead = B.t; if (own && u.aim) { blast(u.at, 1.5, 1); u.aim.visible = false; } else { fire(u.o.position, 10, 5, 2, 4); B.last = B.t; } if (![...B.foe, ...B.gun, ...B.ace].some(q => q.die && !q.dead) && B.t < B.T2 + .5) B.slow = 1.1; }
   function tick(t, dt0) {
-    if (!B) return; if (World.info().view !== 'colony') return stop(); const dt = dt0 * (B.slow > 0 ? .32 : 1); B.slow = Math.max(0, B.slow - dt0); B.t += dt; const T2 = B.t, act = T2 > B.T1 - .8 && T2 < B.T2;
+    if (!B || B.lent) return; if (World.info().view !== 'colony') return stop(); const dt = dt0 * (B.slow > 0 ? .32 : 1); B.slow = Math.max(0, B.slow - dt0); B.t += dt; const T2 = B.t, act = T2 > B.T1 - .8 && T2 < B.T2;
     for (let i = B.late.length - 1; i >= 0; i--) if (B.late[i][0] <= T2) { const [, f] = B.late[i]; B.late.splice(i, 1); f(); }
     // Angreifer: Anflug und Abzug auf parallelen Bahnen
     const into = 1 - smooth(0, 1, clamp((T2 - .2) / (B.T1 - .9))), away = Math.max(0, T2 - B.T2 - (B.lost ? 2.4 : .7)), off = away ** 2 * 9, sway = Math.sin(T2 * .7) * 2.2;
@@ -153,8 +153,12 @@ const War = (() => {
     e.addEventListener('click', q => { const k = q.target.closest('[data-war]')?.dataset.war; if (k === 'off') stop(); else if (k === 'again') { stop(true); play(m); } else if (k === 'skip') { if (!B.end) { for (const u of [...B.foe, ...B.gun, ...B.ace]) if (u.die && !u.dead) u.die = Math.min(u.die, B.T2 - .1); B.t = Math.max(B.t, B.T2 - .05); B.slow = 0; } } });
     World.film(film); return true;
   }
+  // Leihgabe fuer den Titanenflug: dieselben Schuesse, Funken und Truemmer in einer anderen Szene
+  function lend(g, cam) { if (B) return null; B = { lent: true, K: pools(g), g, S: { cam }, flash: [], late: [], shake: 0, lum: 0 }; return { bolt, beam, fire, smoke, spark, ring, blast, effects, boom }; }
+  function wipe(b) { for (const k of ['bolt', 'beam', 'bit']) { b.K[k].m.dispose(); b.K[k].m.geometry.dispose(); if (k !== 'bit') b.K[k].m.material.dispose(); } b.K.P.m.geometry.dispose(); b.K.P.m.material.dispose(); for (const e of b.K.ring.L) e.m.material.dispose(); b.g.traverse(o => { if (o.isSprite) o.material.dispose(); }); }
+  function back() { if (!B?.lent) return; const b = B; B = null; wipe(b); }
   function stop(keep) {
-    if (!B) return; const b = B; B = null; World.film(null); b.S.quiet(false); b.S.s.remove(b.g); for (const k of ['bolt', 'beam', 'bit']) { b.K[k].m.dispose(); b.K[k].m.geometry.dispose(); if (k !== 'bit') b.K[k].m.material.dispose(); } b.K.P.m.geometry.dispose(); b.K.P.m.material.dispose(); for (const e of b.K.ring.L) e.m.material.dispose(); b.g.traverse(o => { if (o.isSprite) o.material.dispose(); }); if (!keep) { $('#film')?.remove(); document.body.classList.remove('film', 'film-end'); }
+    if (!B || B.lent) return; const b = B; B = null; World.film(null); b.S.quiet(false); b.S.s.remove(b.g); wipe(b); if (!keep) { $('#film')?.remove(); document.body.classList.remove('film', 'film-end'); }
   }
-  return { init, play, stop, tick, get on() { return !!B; }, _b: () => B };
+  return { init, play, stop, tick, lend, back, get on() { return !!B && !B.lent; }, _b: () => B };
 })();

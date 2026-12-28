@@ -46,7 +46,7 @@ function titan(key, r = 10) { // r = halbe Groesse in der Szene
   if (Mesh.has(key)) {
     const o = Mesh.make(key, 0), p = o.userData.parts, k = r / TITAN_R[key];
     for (let i = 4; i > 1; i--) { const a = p['tail' + (i - 1)], b = p['tail' + i]; if (a && b) { b.position.sub(a.position); a.add(b); } } // Glieder haengen aneinander
-    o.scale.setScalar(k); g.add(o); u.parts = p; const zap = arcs(o, p, key), glow = halo('#ff3a1a', 30, 0); glow.position.z = -2; g.add(glow); let last = 0, clock = 0, w = 0, base = null;
+    o.scale.setScalar(k); g.add(o); u.parts = p; u.body = o; const zap = arcs(o, p, key), glow = halo('#ff3a1a', 30, 0); glow.position.z = -2; g.add(glow); let last = 0, clock = 0, w = 0, base = null;
     // Stimmung: Treffer wirft den Koerper zurueck, Wut beschleunigt ihn und faerbt die Blitze, der Tod reisst ihn in seine Teile
     u.tick = t => {
       const dt = clamp(t - last, 0, .1); last = t; w += (mood.rage - w) * Math.min(1, dt * 2); clock = Math.abs(t - clock) > 1e3 || !w && !mood.dead ? t : clock + dt * (1 + w * 1.1); const h = mood.hit, d = mood.dead;

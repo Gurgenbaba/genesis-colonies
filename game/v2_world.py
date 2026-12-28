@@ -163,17 +163,20 @@ def build_v2_pages() -> Dict[str, Any]:
     """The classic pages as windows of the 3D world, labelled in the player's language."""
     from flask import url_for
 
+    from .auth import get_current_user
     from .i18n import current_locale, get_locale_dict
+    from .titan_missions import is_titan_missions_enabled_for
 
     text = get_locale_dict(current_locale())
     admin = _is_admin()
+    titans = is_titan_missions_enabled_for((get_current_user() or {}).get("id"))
     return {
         "groups": [{"key": key, "name": text.get("nav_section_" + key) or key} for key in V2_GROUPS],
         "list": [
             {"group": group, "key": key, "name": _page_name(text, label, key), "home": home, "url": url_for(endpoint, **args), **options}
             for group, key, endpoint, label, home, args, options in V2_PAGES
             if admin or not options.get("admin")
-        ],
+        ] + ([{"group": "military", "key": "hangar", "name": text.get("v2_titan_hangar") or "hangar", "home": "radar_array", "url": url_for("world_boss_view")}] if titans else []),
     }
 
 

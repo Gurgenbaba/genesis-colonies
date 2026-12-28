@@ -82,6 +82,7 @@ V2_PAGE_TEXTS: Dict[str, tuple] = {
     "logistics": ("logistics_",),
     "world_boss": ("wb_", "overview_companion", "titan_mission_", "inv_container_"),
     "fleet": ("fleet_",),
+    "hangar": ("titan_", "wb_boss_", "fleet_ship_"),
 }
 
 
@@ -167,6 +168,7 @@ def _cockpit(uid: int, conn: Any) -> Dict[str, Any]:
 
     from .overview_page import build_overview_live_events, build_planet_meta
     from .planet_evolution.repository import get_context_planet
+    from .titan_missions import is_titan_missions_enabled_for
     from .world_boss_companions import build_overview_companions
 
     env = current_app.jinja_env.globals
@@ -189,6 +191,7 @@ def _cockpit(uid: int, conn: Any) -> Dict[str, Any]:
         "commander": str(row["name"] if row else ""),
         "planet": build_planet_meta(dict(get_context_planet(uid, conn=conn)), conn=conn),
         "companions": build_overview_companions(uid, conn=conn),
+        "titans_on": is_titan_missions_enabled_for(uid),
         "live": build_overview_live_events(user_id=uid, conn=conn),
         "universes": universes if len(universes) > 1 else [],
     }
@@ -240,7 +243,14 @@ def _legal(uid: int, conn: Any) -> Dict[str, Any]:
     return {"docs": [{"tab_key": doc["tab_key"], "sections": _papers(doc["sections"])} for doc in LEGAL_DOCS]}
 
 
+def _hangar(uid: int, conn: Any) -> Dict[str, Any]:
+    from .titan_missions import build_state
+
+    return build_state(uid, conn=conn)
+
+
 V2_LOADERS: Dict[str, Callable[[int, Any], Dict[str, Any]]] = {
+    "hangar": _hangar,
     "cockpit": _cockpit,
     "stage": _stage,
     "empire": _empire,
