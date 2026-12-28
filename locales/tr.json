@@ -9686,5 +9686,14 @@
   "v2_titan_too_fast": "Uçuş değerlendirilemedi",
   "v2_titan_busy": "Uçuş şu anda değerlendiriliyor",
   "v2_titan_failed": "Olmadı, lütfen yeniden dene",
-  "v2_titan_max_level": "En yüksek seviyeye ulaşıldı"
+  "v2_titan_max_level": "En yüksek seviyeye ulaşıldı",
+  "discord_ask_title": "Discord'unu bağla",
+  "discord_ask_lead": "Tek tıkla Genesis Colonies'te olan her şeyin içindesin.",
+  "discord_ask_news": "Yeni sürümleri ve etkinlikleri ilk sen öğren",
+  "discord_ask_games": "Beta'da her gün Discord'da Timekeeper kazan",
+  "discord_ask_help": "Hızlı yardım ve ekiple doğrudan iletişim",
+  "discord_ask_link": "Discord'u bağla",
+  "discord_ask_none": "Discord'um yok ya da bağlamak istemiyorum",
+  "discord_ask_continue": "Devam",
+  "discord_ask_error": "Olmadı. Lütfen tekrar dene."
 }
