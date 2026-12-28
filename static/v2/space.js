@@ -1,7 +1,7 @@
 // Weltraum fuer Orbit und System: Himmel, Planeten, Stern, Felder, Piratenbasis und Verbaende.
 // Was und wie viel zu sehen ist, sagt der Server. Schweres wird einmal gerechnet und ueber mehrere Bilder verteilt.
 const Space = (() => {
-  let R = null, orb = null, sys = null, now = 0, eye = null; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, M = new T.Matrix4(), N = new T.Matrix4(), V = new T.Vector3(), W = new T.Vector3(), X = new T.Vector3(), QT = new T.Quaternion(), ONE = new T.Vector3(1, 1, 1), COL = new T.Color(), UP = new T.Vector3(0, 1, 0);
+  let R = null, orb = null, sys = null, now = 0; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, M = new T.Matrix4(), N = new T.Matrix4(), V = new T.Vector3(), W = new T.Vector3(), X = new T.Vector3(), QT = new T.Quaternion(), ONE = new T.Vector3(1, 1, 1), COL = new T.Color(), UP = new T.Vector3(0, 1, 0);
   const add = { transparent: true, depthWrite: false, blending: T.AdditiveBlending };
 
   // Rauschen aus einer Tabelle statt aus Formeln: die Shader sind dadurch in Millisekunden uebersetzt statt in Sekunden
@@ -11,7 +11,7 @@ const Space = (() => {
   const FINE = `${LOD}float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*f*(f*(f*6.-15.)+10.);vec2 u=i.xy+vec2(37.,17.)*i.z;vec2 m=mix(mix(LK(u).rg,LK(u+vec2(1.,0.)).rg,f.x),mix(LK(u+vec2(0.,1.)).rg,LK(u+1.).rg,f.x),f.y);return mix(m.x,m.y,f.z);}${fbmGL(6)}`;
 
   // ---------- Auftraege: je Bild nur ein Stueck, damit nichts ruckt ----------
-  const todo = []; let busy = 0;
+  const todo = [];
   const later = (f, first) => { first ? todo.unshift(f) : todo.push(f); };
   const step = ms => { const t0 = performance.now(); while (todo.length && performance.now() - t0 < ms) todo.shift()(); };
 
