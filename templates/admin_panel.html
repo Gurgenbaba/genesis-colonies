@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}?v={{ GC_ASSET_VERSION }}">
+<link rel="stylesheet" href="{{ asset('admin.css') }}">
 {% endblock %}
 
 {% block content %}
@@ -1463,6 +1463,6 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{{ url_for('static', filename='admin.js') }}?v={{ GC_ASSET_VERSION }}"></script>
+<script src="{{ asset('admin.js') }}"></script>
 {% endblock %}
 

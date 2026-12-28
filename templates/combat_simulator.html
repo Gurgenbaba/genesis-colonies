@@ -294,5 +294,5 @@
 
 {% block extra_scripts %}
 {{ super() }}
-<script src="{{ url_for('static', filename='js/combat_simulator.js') }}?v={{ GC_ASSET_VERSION }}"></script>
+<script src="{{ asset('js/combat_simulator.js') }}"></script>
 {% endblock %}

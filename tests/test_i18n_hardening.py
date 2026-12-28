@@ -162,7 +162,7 @@ def test_world_boss_help_uses_true_document_top_layer():
     css = (ROOT / "static" / "css" / "world_boss_help_modal.css").read_text(encoding="utf-8")
     portal = (ROOT / "static" / "js" / "pages" / "world_boss_help.js").read_text(encoding="utf-8")
 
-    assert "GC_ASSET_VERSION }}-wbhelp3" in template
+    assert "asset('css/world_boss_help_modal.css')" in template
     assert "world_boss_help.js" in template
     assert "z-index: 20000" in css
     assert "document.body.appendChild(modal)" in portal
