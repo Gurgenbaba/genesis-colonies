@@ -616,10 +616,14 @@ class TestLiveRefreshPipeline:
 
         app = Flask("single_finish_pass")
         with app.test_request_context("/"):
-            with patch("game.queue_engine.finish_due_work_once") as mock_finish:
+            with patch(
+                "game.queue_engine.finish_due_work", wraps=finish_due_work
+            ) as mock_finish, patch("game.queue_engine.finish_due_work_once") as mock_once:
                 refresh_player_live_state(pid, finish_source="game_state")
                 get_research_status(pid, skip_finish=True)
+                # The refresh owns the pass (GC-FLEET-PG-ABORT-002); reading adds none.
                 assert mock_finish.call_count == 1
+                assert mock_once.call_count == 0
 
     def test_update_resources_then_status_no_second_finish(self):
         pid = _create_player("order_guard")

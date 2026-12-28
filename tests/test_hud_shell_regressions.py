@@ -21,9 +21,11 @@ def test_timekeeper_partial_state_preserves_resource_hud_metadata():
 
 def test_desktop_header_badges_are_kept_inside_continuous_topbar():
     partial = _read("templates/partials/header_icon_rail.html")
-    assert "gc-shell-badge-clip-guard" in partial
-    assert ".gc-header-row-top .gc-header-icon-btn__badge" in partial
-    assert ".gc-header-row-top .gc-initiation-hud__badge" in partial
-    assert "top: 2px !important;" in partial
-    assert "right: 2px !important;" in partial
+    desktop = partial.split("@media (min-width: 1181px) {", 1)[1]
+    selectors, rule = desktop.split("{", 1)
+    assert ".gc-header-row-top .gc-header-icon-btn__badge" in selectors
+    assert ".gc-header-row-top .gc-initiation-hud__badge" in selectors
+    rule = rule.split("}", 1)[0]
+    assert "top: 2px !important;" in rule
+    assert "right: 2px !important;" in rule
     assert "filename='js/core/hud_partial_state_guard.js'" in partial

@@ -227,6 +227,7 @@ def test_gc620k_contract_recycle_return_credit_invariant(recycler_db, live_refre
     )
     conn.commit()
 
+    # GC-FLEET-PG-ABORT-002: the page refresh never moves fleets; their own tick does.
     if live_refresh == "poll":
         from game.logic import read_player_live_state_for_poll
 
@@ -235,6 +236,9 @@ def test_gc620k_contract_recycle_return_credit_invariant(recycler_db, live_refre
         from game.logic import refresh_player_live_state
 
         refresh_player_live_state(uid, conn=conn, finish_source="test_gc620k_contract")
+        still = conn.execute("SELECT status FROM fleet_movements WHERE id = ?;", (movement_id,)).fetchone()
+        assert still["status"] == "returning"
+        process_fleet_tick(player_id=uid, conn=conn)
     conn.commit()
 
     after = {

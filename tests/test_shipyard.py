@@ -437,7 +437,7 @@ def test_orbital_production_batch_capacity_scales_with_forge_rank():
     assert orbital_production_batch_capacity(50, forge_rank=10) >= 130_000
 
 
-def test_get_shipyard_queue_limit_forge_rank_bonus(monkeypatch):
+def test_get_shipyard_queue_limit_forge_rank_bonus(shipyard_db, monkeypatch):
     import game.shipyard_queue as shipyard_queue_mod
 
     monkeypatch.setattr(
@@ -466,7 +466,7 @@ def test_production_infer_total_units_with_batch_capacity():
 
 
 def test_million_units_not_instant_at_high_yard():
-    """L50 scales for mass builds: ~6 h for 20M light ships at ~9 s/cycle; not instant."""
+    """L50 scales for mass builds: a cycle never runs below 10 s, so 20M light ships take hours."""
     from game.shipyard import orbital_production_batch_capacity, production_job_duration_seconds
 
     cap = orbital_production_batch_capacity(50)
@@ -475,7 +475,9 @@ def test_million_units_not_instant_at_high_yard():
     total = production_job_duration_seconds(
         unit_seconds=unit, amount=20_000_000, batch_capacity=cap
     )
-    assert 5.5 * 3600 <= total <= 6.5 * 3600
+    cycles = -(-20_000_000 // cap)
+    assert total == cycles * 10
+    assert total > 6 * 3600
 
 
 def test_unit_batch_capacity_same_for_all_ships():

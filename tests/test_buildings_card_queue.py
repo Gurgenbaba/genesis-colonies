@@ -6,6 +6,7 @@ Run: python -m pytest tests/test_buildings_card_queue.py -q
 
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
 
@@ -43,7 +44,7 @@ def test_gc748_card_asset_lazyload_contract():
         "templates/defense.html",
     ):
         html = (ROOT / rel).read_text(encoding="utf-8")
-        assert "loop.index0 == 0 else 'lazy'" in html, rel
+        assert re.search(r"'high' if \(?[^%]*loop\.index0 == 0\)? else 'lazy'", html), rel
 
     css = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
     hero_img = css.split(".gc-bld-card-hero-img{")[1].split("}", 1)[0]
@@ -241,7 +242,9 @@ def test_buildings_template_card_queue_markers():
     assert "build-mini-queue" in html
     assert "gc-mini-queue-strip" in macro
     assert "gc-mini-queue-card" in macro
-    assert "gc-card-queue-block" in html
+    # GC-PERF-CARD-TIMERS-001: the running job lives in the mini queue only, not on every card.
+    assert "gc-card-queue-block" not in html
+    assert "gc-card-queue-timer" not in html
     assert "build-queue-root" not in html
     assert "gc-page-queue-panel" not in html
 

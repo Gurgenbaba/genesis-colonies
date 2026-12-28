@@ -113,7 +113,7 @@ def test_building_stage_layout_min_spacing():
                 assert dist >= 18.0, f"{tab}: {a} vs {b}: dist={dist:.2f}"
 
 
-def test_panel_row_includes_stage_fields():
+def test_panel_row_includes_stage_fields(stage_db):
     planet = {"id": 1, "player_id": 1, "metal": 1e12, "crystal": 1e12}
     buildings = {k: 1 for k in BUILDING_ORDER}
     research = {}
@@ -210,7 +210,11 @@ def test_api_stage_layout_save_and_reset(stage_db, monkeypatch):
 
 def test_buildings_page_has_stage_markers(stage_db, monkeypatch):
     client = _client(stage_db, monkeypatch)
-    _create_and_login(client)
+    uid, _planet_id = _create_and_login(client)
+    # Retro cards are the default since #442; Colony Stage is an explicit option.
+    from game.options import update_buildings_ui_settings
+
+    assert update_buildings_ui_settings(uid, buildings_ui_mode="stage")[0]
     res = client.get("/buildings?tab=resources")
     assert res.status_code == 200
     html = res.get_data(as_text=True)
@@ -224,7 +228,7 @@ def test_buildings_page_has_stage_markers(stage_db, monkeypatch):
     assert "btn-upgrade" in html
     assert "data-bld-stage-prop=" in html
     assert "data-bld-stage-arrange" in html
-    # Default mode is Colony Stage — exclusive visible UI (no Retro cards panel).
+    # Colony Stage is an exclusive visible UI (no Retro cards panel).
     assert 'data-buildings-ui-mode="stage"' in html
     assert "data-bld-cards-panel" not in html
     assert "data-bld-card-popup" in html

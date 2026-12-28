@@ -10,6 +10,12 @@ class FakeConn:
         self.real_close_calls = 0
         self.rollback_calls = 0
 
+    def execute(self, sql, params=None):
+        return self
+
+    def commit(self):
+        self.in_transaction = False
+
     def close(self):
         self.real_close_calls += 1
 
@@ -41,7 +47,7 @@ def test_one_postgres_checkout_per_flask_request(monkeypatch):
         assert a.real_close_calls == 1
 
 
-def test_request_local_close_rolls_back_before_reuse(monkeypatch):
+def test_nested_close_keeps_the_transaction_until_teardown(monkeypatch):
     monkeypatch.setenv("GC_DB_BACKEND", "postgres")
     conn = FakeConn()
     monkeypatch.setattr(dbpg, "connect_postgres", lambda: conn)
@@ -49,11 +55,13 @@ def test_request_local_close_rolls_back_before_reuse(monkeypatch):
     with app.test_request_context("/"):
         got = gcdb.db()
         got.in_transaction = True
+        # A nested close() must not end the shared transaction (outer SAVEPOINTs).
         got.close()
-        assert got.rollback_calls == 1
+        assert got.rollback_calls == 0
         assert got.real_close_calls == 0
         assert gcdb.db() is got
         gcdb.close_request_postgres_connections()
+        assert got.rollback_calls == 1
         assert got.real_close_calls == 1
 
 

@@ -7,24 +7,30 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# (relative path, 1-based line number) — documented exceptions only.
+# Documented exceptions: exact statement with its number of uses per file. Line
+# numbers are deliberately not part of it (they move with every unrelated edit);
+# any additional or changed use still fails.
 # static/admin.js is out of scope here (see _iter_js_lines skip below); its
 # admin-shell reload sites live under the separate admin contract.
 ALLOWLIST_RELOAD = {
-    ("static/main.js", 2581),  # GC.reloadCurrentPage fullDocument branch
-    ("static/main.js", 2611),  # GC.reloadCurrentPage navigateTo-undefined fallback
-    ("static/main.js", 31649),  # locale switch: GC.reloadCurrentPage-undefined fallback
+    # GC.reloadCurrentPage: fullDocument branch + navigateTo-missing fallback;
+    # locale switch: GC.reloadCurrentPage-missing fallback.
+    "static/main.js": {"window.location.reload();": 3},
 }
 
 ALLOWLIST_LOCATION_HREF_ASSIGN = {
-    ("static/main.js", 1048),  # auth recovery fallback if assign() throws
-    ("static/main.js", 13935),  # radar nav fallback if GC.navigateTo missing
-    ("static/main.js", 37013),  # galaxy coord commit fallback if GC.navigateTo missing
-    ("static/js/messages.js", 351),  # navigateTo-missing fallback
-    ("static/js/messages.js", 2622),  # fleet attack nav fallback
-    ("static/js/messages.js", 2657),  # recycle nav fallback
-    ("static/js/messages.js", 2670),  # spy simulate nav fallback
-    ("static/js/options.js", 542),  # Discord unlink fallback if navigateTo missing
+    "static/main.js": {
+        'window.location.href = "/login";': 1,  # auth recovery if assign() throws
+        "window.location.href = url;": 1,  # radar nav fallback if GC.navigateTo missing
+        # Galaxy coordinate input and arrow links: only if GC.navigateTo is missing.
+        "else window.location.href = href;": 2,
+    },
+    "static/js/messages.js": {
+        "window.location.href = href;": 3,  # navigateTo-missing fallbacks (fight, recycle, spy)
+        "else if (href) window.location.href = href;": 1,  # fleet attack nav fallback
+    },
+    # Discord unlink fallback if navigateTo is missing.
+    "static/js/options.js": {'window.location.href = "/options";': 1},
 }
 
 # The 3D world is one document without PJAX: leaving it is a real navigation.
@@ -32,12 +38,14 @@ ALLOWLIST_LOCATION_HREF_ASSIGN = {
 V2_DOCUMENTED = {
     "static/v2/decks.js": {
         "location.href = '/shop/return?order_id": 1,  # back from the payment
+        "location.href = r.checkout_url": 1,  # payment provider
         "location.href = '/auth/discord/link'": 1,
         "location.href = '/api/options/data-export'": 1,  # download
         "location.href = '/api/creator/ledger.csv'": 1,  # download
         "location.href = u.url": 1,  # another universe
         "location.reload()": 3,  # other homeworld, other language, account reset: every text and mesh changes
     },
+    "static/v2/core.js": {"location.reload()": 1},  # other graphics quality: renderer is rebuilt
     "static/v2/gate-ui.js": {"location.href = a.href": 1},  # landing page to login/register
     "static/v2/live.js": {"location.href = '/login'": 2},  # session is over; player was banned
     "static/v2/pages.js": {"location.href = p.url": 1, "location.href = '/login'": 1},  # pages marked "top"; session is over
@@ -68,33 +76,33 @@ def _iter_js_lines(*, globs: tuple[str, ...]) -> list[tuple[str, int, str]]:
     return rows
 
 
+def _undocumented(hits: list[tuple[str, int, str]], allowlist: dict[str, dict[str, int]]) -> list[str]:
+    """Hits beyond the documented count, plus documented exceptions that are gone."""
+    left = {(rel, text): uses for rel, texts in allowlist.items() for text, uses in texts.items()}
+    violations = []
+    for rel, line_no, line in hits:
+        key = (rel, line.strip())
+        if left.get(key, 0) > 0:
+            left[key] -= 1
+        else:
+            violations.append(f"{rel}:{line_no}: {line.strip()}")
+    violations += [f"{rel}: stale allowlist entry ({n}x): {text}" for (rel, text), n in left.items() if n]
+    return violations
+
+
 def test_no_undocumented_location_reload_in_game_static():
-    violations: list[str] = []
-    for rel, line_no, line in _iter_js_lines(globs=("static/**/*.js",)):
-        if not RELOAD_PATTERN.search(line):
-            continue
-        if (rel, line_no) in ALLOWLIST_RELOAD:
-            continue
-        violations.append(f"{rel}:{line_no}: {line.strip()}")
-    assert not violations, "Undocumented location.reload() in game static:\n" + "\n".join(
-        violations
-    )
+    hits = [row for row in _iter_js_lines(globs=("static/**/*.js",)) if RELOAD_PATTERN.search(row[2])]
+    violations = _undocumented(hits, ALLOWLIST_RELOAD)
+    assert not violations, "Undocumented location.reload() in game static:\n" + "\n".join(violations)
 
 
 def test_no_undocumented_location_href_navigation():
-    violations: list[str] = []
-    for rel, line_no, line in _iter_js_lines(globs=("static/**/*.js",)):
-        if not HREF_ASSIGN_PATTERN.search(line):
-            continue
-        if (rel, line_no) in ALLOWLIST_LOCATION_HREF_ASSIGN:
-            continue
-        # Reading href (no assignment) — e.g. normalizePjaxUrl(window.location.href)
-        if "=" not in line.split("location.href", 1)[0]:
-            continue
-        stripped = line.strip()
-        if "history.replaceState" in stripped:
-            continue
-        violations.append(f"{rel}:{line_no}: {stripped}")
+    hits = [
+        row
+        for row in _iter_js_lines(globs=("static/**/*.js",))
+        if HREF_ASSIGN_PATTERN.search(row[2]) and "history.replaceState" not in row[2]
+    ]
+    violations = _undocumented(hits, ALLOWLIST_LOCATION_HREF_ASSIGN)
     assert not violations, (
         "Undocumented location.href = navigation in game static:\n" + "\n".join(violations)
     )

@@ -2476,7 +2476,8 @@ def test_alliance_donate_template_caps_input(alliance_db):
 
 def test_alliance_js_donate_uses_read_number_input():
     block = _alliance_js_block()
-    assert "readNumberInput(input)" in block
+    # Exact (BigInt) reader for both the button state and the submitted amount.
+    assert 'const amount = readGameplayIntegerInput(input, "0");' in block
     assert "parseInt(input?.value" not in block
 
 

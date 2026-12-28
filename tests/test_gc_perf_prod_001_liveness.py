@@ -55,10 +55,14 @@ def test_request_perf_records_wall_phases(game_client, monkeypatch, caplog):
     client, _pid = game_client
 
     caplog.set_level("INFO")
-    resp = client.get("/healthz")
+    # Liveness probes are excluded from request perf so they never dilute the numbers.
+    assert client.get("/healthz").status_code == 200
+    assert not [rec for rec in caplog.records if "[GC REQUEST PERF]" in rec.message]
+
+    resp = client.get("/api/game-state")
     assert resp.status_code == 200
     perf_logs = [rec.message for rec in caplog.records if "[GC REQUEST PERF]" in rec.message]
-    assert perf_logs, "expected a request-perf log for sampled /healthz"
+    assert perf_logs, "expected a request-perf log for a sampled request"
     joined = " ".join(perf_logs)
     assert "before_request_ms=" in joined
     assert "handler_ms=" in joined

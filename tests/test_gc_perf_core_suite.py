@@ -194,6 +194,9 @@ def test_probe_poll_version_matches_compute_for_fixture(game_client):
     from game.live_state import compute_poll_version, probe_poll_version
 
     client, pid = game_client
+    # The very first poll of a new player creates the initiation row after the nav
+    # badges were built, so its fingerprint is stale by design; compare a settled one.
+    assert client.get("/api/game-state").status_code == 200
     resp = client.get("/api/game-state")
     assert resp.status_code == 200
     payload = resp.get_json()
@@ -324,7 +327,7 @@ def test_diet_probe_skip_expires_so_nav_badges_reprobe(game_client, monkeypatch)
     ls.remember_diet_poll_fingerprint(int(pid), version=888002, unread=0)
     # Age the fingerprint past TTL
     cached = ls._DIET_POLL_FP_CACHE[int(pid)]
-    ls._DIET_POLL_FP_CACHE[int(pid)] = (cached[0], cached[1], cached[2] - 10.0)
+    ls._DIET_POLL_FP_CACHE[int(pid)] = (cached[0], cached[1], cached[2] - ls.diet_probe_skip_ttl_sec() - 1.0)
 
     resp = client.get("/api/game-state?since=888002")
     assert resp.status_code == 200

@@ -33,6 +33,9 @@ def techtree_db(tmp_path, monkeypatch):
 
     gdb._DB_PATH = None
     init_db()
+    import migrate
+
+    migrate.main()
 
     from game.bootstrap import bootstrap_application
 
@@ -56,6 +59,7 @@ def test_page_context_contains_all_sections(techtree_db):
         "ships",
         "buildings",
         "defense",
+        "troops",
         "planet_evolution",
     ]
 
@@ -127,7 +131,8 @@ def test_prepared_research_flagged(techtree_db):
     assert breaker["role_label_key"] == "techtree_role_siege"
     buildings = next(s for s in ctx["sections"] if s["key"] == "buildings")
     radar = next(i for i in buildings["nodes"] if i["key"] == "radar_array")
-    assert radar["effect_status"] == "prepared"
+    # The Threat Net consumes the radar range, so it is no longer a "prepared" building.
+    assert radar["effect_status"] == "active"
     metal = next(i for i in buildings["nodes"] if i["key"] == "metal_mine")
     assert int(metal.get("max_level") or 0) >= 50
 

@@ -1,5 +1,6 @@
 """Response-first UI feedback: never leave stale action/context state visible."""
 
+import re
 from pathlib import Path
 
 
@@ -50,9 +51,10 @@ def test_world_boss_compact_live_poll_mirrors_current_player_without_blocking_po
     src = _read("static/js/core/instant_feedback.js")
     assert 'parsed.pathname === "/api/world-boss"' in src
     assert 'parsed.searchParams.get("live") === "1"' in src
-    assert "response.clone()" in src
-    assert ".then(patchWorldBossLivePayload)" in src
-    assert "return response;" in src
+    live = src.split("if (!isWorldBossLive) return promise;", 1)[1].split("wrappedFetch.__gcInstantFeedbackWrapped", 1)[0]
+    # Reads a clone in the background and hands the untouched response on.
+    assert re.search(r"response\s*\.clone\(\)\s*\.json\(\)\s*\.then\(patchWorldBossLivePayload\)", live)
+    assert live.rstrip().endswith("return response;\n        });\n      };")
 
 
 def test_messages_sync_uses_tiny_notification_summary_before_game_state_fallback():

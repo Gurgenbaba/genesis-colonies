@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -87,8 +88,11 @@ def test_perf_img_overview_template_preload_and_version():
     text = (ROOT / "templates" / "overview.html").read_text(encoding="utf-8")
     # Frame is CSS image-set (not link-preload) — avoids unused-preload console spam.
     assert "data-gc-frame-preload" not in text
-    assert "imagesrcset=" in text
-    assert "imagesizes=" in text
+    # One md (560w) preload; responsive candidates belong to the <picture> source.
+    assert "imagesrcset=" not in text.split("{% block extra_head %}", 1)[1].split("{% endblock %}", 1)[0]
+    assert 'href="{{ _lcp_herocard.href }}"' in text
+    assert "w == 560" in text
+    assert 'sizes="{{ herocard_sizes }}"' in text
     assert "GC_ASSET_VERSION" in text
     assert "840px" in text
 
@@ -108,21 +112,26 @@ def test_perf_img_gc_prefer_webp_helper():
     assert "Generic_Supply_Container.webp" in main
 
 
-def test_perf_img_no_live_card_png_over_250kb_except_shell_fallbacks():
-    """Live card folders must not ship >250KB PNG/JPG; shell PNG fallbacks allowed."""
+def test_perf_img_no_heavy_png_is_what_players_download():
+    """A PNG/JPG over 250 KB is only a fallback: a much smaller WebP sibling must exist,
+    and no template may link the heavy file directly instead of going through webp_static."""
     allow_dirs = {"herocards", "herocardsframe", "expedition"}
     allow_names = {"background.png", "map.png"}
+    templates = [
+        (path, path.read_text(encoding="utf-8")) for path in sorted((ROOT / "templates").rglob("*.html"))
+    ]
     offenders = []
     for path in IMG.rglob("*"):
-        if not path.is_file():
+        if path.suffix.lower() not in {".png", ".jpg", ".jpeg"} or path.stat().st_size < 250_000:
             continue
-        if path.suffix.lower() not in {".png", ".jpg", ".jpeg"}:
+        if path.name in allow_names or path.parent.name in allow_dirs:
             continue
-        if path.stat().st_size < 250_000:
-            continue
-        if path.name in allow_names:
-            continue
-        if path.parent.name in allow_dirs:
-            continue
-        offenders.append(path.as_posix())
+        webp = path.with_suffix(".webp")
+        if not webp.is_file() or webp.stat().st_size > path.stat().st_size / 2:
+            offenders.append(f"{path.relative_to(IMG).as_posix()}: no smaller webp")
+        rel = path.relative_to(ROOT / "static").as_posix()
+        for template, text in templates:
+            for tail in re.findall(re.escape(rel) + r"'[^}]*\}\}", text):
+                if "webp_static" not in tail:
+                    offenders.append(f"{template.name} links {rel} directly")
     assert not offenders, f"oversized live assets: {offenders}"

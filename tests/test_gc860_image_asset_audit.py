@@ -43,11 +43,15 @@ def test_gc860_finds_heavy_building_png_with_webp_sibling():
 
     rows = audit_assets()
     mine = next(r for r in rows if r["file"].endswith("buildings/metal_mine.png"))
-    assert mine["bytes"] > 200_000
-    assert mine["width"] == 512
+    # The PNG fallback was recompressed (164 KB); it is still far heavier than the WebP.
+    assert mine["bytes"] > 100_000
+    assert mine["width"] == 360
     assert mine.get("webp_bytes", 0) > 0
     assert mine.get("webp_bytes", mine["bytes"]) < mine["bytes"]
-    assert "WebP" in mine["recommendation"] or "overserved" in mine["recommendation"]
+    heavy = [r for r in rows if r["file"].endswith(".png") and r["bytes"] >= 250 * 1024]
+    assert heavy
+    for row in heavy:
+        assert "WebP" in row["recommendation"], row["file"]
 
 
 def test_gc860_building_render_hint():

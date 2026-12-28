@@ -643,13 +643,14 @@ def test_void_admiral_fuel_and_cargo_apply(commander_db):
         conn.close()
 
 
-def test_envoy_scan_chip_marked_prepared(commander_db):
+def test_envoy_scan_chip_is_live_not_prepared(commander_db):
+    """Envoy scan range feeds the Threat Net radar since GC-VAULT, so the chip is not a teaser."""
     from game.commander_class_catalog import preview_chips_for_class
 
     chips = preview_chips_for_class("envoy", limit=4)
     scan = next((c for c in chips if c["key"] == "scan_range"), None)
     assert scan is not None
-    assert scan.get("prepared") is True
+    assert not scan.get("prepared")
 
 
 def test_story_narrator_slice_read_only_portrait(commander_db):

@@ -10,6 +10,12 @@ class FakeConn:
         self.real_close_calls = 0
         self.rollback_calls = 0
 
+    def execute(self, sql, params=None):
+        return self
+
+    def commit(self):
+        self.in_transaction = False
+
     def close(self):
         self.real_close_calls += 1
 

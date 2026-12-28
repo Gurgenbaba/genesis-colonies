@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -13,7 +14,7 @@ def _read(rel: str) -> str:
 
 def test_gc621c_sidebar_genesis_glow_tokens():
     css = _read("static/style.css")
-    block = css.split("/* Sidebar — GC-621C", 1)[1].split("/* Main */", 1)[0]
+    block = css.split("/* Sidebar - GC-621C", 1)[1].split("/* Main */", 1)[0]
 
     assert "linear-gradient(180deg, rgba(3, 12, 22" in block
     assert "border: 1px solid rgba(70, 229, 255, 0.28)" in block
@@ -112,3 +113,9 @@ def test_gc805_desktop_sidebar_sticky_scroll_contract():
     sticky = src.split("function syncSidebarSticky()", 1)[1].split("function initSidebarSticky", 1)[0]
     assert "--gc-sidebar-max-height" in sticky
     assert "100dvh" in sticky
+
+
+def test_style_css_symbols_are_not_lost_to_a_wrong_encoding():
+    """An editor once saved style.css as ANSI and turned check marks and arrows into "?"."""
+    css = _read("static/style.css")
+    assert re.findall(r'content:\s*"\s*\?+\s*"', css) == []

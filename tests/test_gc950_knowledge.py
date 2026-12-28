@@ -189,7 +189,8 @@ def test_generated_catalog_matches_parser_count():
     assert CATALOG_PATH.is_file(), "run scripts/generate_knowledge.py"
     catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
     parsed = load_player_articles_from_docs()
-    assert len(catalog.get("articles") or {}) == len(parsed)
+    # A catalog article without a Master Doc source would vanish on the next generator run.
+    assert set(catalog.get("articles") or {}) == {a["meta"]["codex_id"] for a in parsed}
 
 
 def test_codex_route_endpoints_match_catalog():
@@ -290,7 +291,9 @@ def test_discord_exports_match_catalog():
     articles = catalog_articles()
     assert DISCORD_EXPORT_DIR.is_dir()
     exported = {p.stem for p in DISCORD_EXPORT_DIR.glob("*.md")}
-    assert exported == set(articles.keys())
+    de = json.loads((ROOT / "locales" / "de.json").read_text(encoding="utf-8"))
+    # The generator writes one export per article that has a Discord summary.
+    assert exported == {key for key in articles if de.get(f"codex_{key}_discord_summary")}
 
 
 def test_options_renders_codex_panel_bands(gc950_db, monkeypatch):

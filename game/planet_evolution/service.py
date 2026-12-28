@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..db import (
     begin_write_transaction,
+    in_transaction,
     commit,
     get_db_backend,
     is_db_lock_error,
@@ -775,6 +776,24 @@ def colonize_planet(
     own = conn is None
     if own:
         conn = db()
+    # A fleet arrival calls this inside its own transaction. Ending that here would drop the
+    # movement status, the world claim and the other fleets of the tick, so only undo our part.
+    nested = not own and in_transaction(conn)
+
+    def _commit() -> None:
+        if nested:
+            conn.execute("RELEASE SAVEPOINT gc_colonize_planet")
+        else:
+            commit(conn)
+
+    def _rollback() -> None:
+        if nested:
+            conn.execute("ROLLBACK TO SAVEPOINT gc_colonize_planet")
+            conn.execute("RELEASE SAVEPOINT gc_colonize_planet")
+        else:
+            rollback(conn)
+
+    began = False
     try:
         if not evolution_schema_ready(conn):
             return False, "schema_missing", None
@@ -791,7 +810,11 @@ def colonize_planet(
             and str(binding.get("world_key") or "").strip()
         )
 
-        begin_write_transaction(conn)
+        if nested:
+            conn.execute("SAVEPOINT gc_colonize_planet")
+        else:
+            begin_write_transaction(conn)
+        began = True
         from game.logic import check_planet_cap_available
 
         # Test fixtures often found multiple colonies in a loop without raising PE
@@ -810,7 +833,7 @@ def colonize_planet(
 
         ok_cap, cap_reason = check_planet_cap_available(int(player_id), conn=conn)
         if not ok_cap:
-            rollback(conn)
+            _rollback()
             return False, cap_reason, None
 
         cur = conn.cursor()
@@ -825,7 +848,7 @@ def colonize_planet(
             from .world_colonization import world_colonization_schema_ready
 
             if not world_colonization_schema_ready(conn=conn):
-                rollback(conn)
+                _rollback()
                 return False, "schema_missing", None
 
         if system is None or position is None:
@@ -834,7 +857,7 @@ def colonize_planet(
             try:
                 assert_coordinate_available(conn, int(galaxy), int(system), int(position))
             except GalaxyCoordinateError:
-                rollback(conn)
+                _rollback()
                 return False, "coordinate_occupied", None
 
         dna = generate_planet_dna(galaxy=int(galaxy), system=system, position=position)
@@ -897,11 +920,12 @@ def colonize_planet(
         planet_id = int(cur.lastrowid)
         cur.execute("INSERT INTO planet_buildings (planet_id) VALUES (?);", (planet_id,))
         ensure_planet_evolution(planet_id, conn)
-        commit(conn)
+        _commit()
         invalidate_player_score_cache(int(player_id))
         return True, "ok", {"planet_id": planet_id, "name": name}
     except Exception:
-        rollback(conn)
+        if began or not nested:
+            _rollback()
         raise
     finally:
         if own and conn is not None:

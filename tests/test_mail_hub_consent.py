@@ -56,7 +56,7 @@ def test_privacy_text_documents_double_opt_in_and_separation():
     assert "Double-Opt-In" in de
     assert "Account-Mails" in de
     assert "jederzeit" in de
-    assert LEGAL_TEXT_VERSION == "v2.2"
+    assert LEGAL_TEXT_VERSION == "v2.3"
 
 
 def test_office_ticket_identity_is_universe_scoped(monkeypatch):

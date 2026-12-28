@@ -174,9 +174,9 @@ def test_gc_clean_002_pe_immediate_patch_and_action_state():
     assert 'await finalizePeMutationSuccess(res, "pe_spec_upgrade"' in src
     assert 'await finalizePeMutationSuccess(res, "pe_policy_activate"' in src
     assert 'await finalizePeMutationSuccess(res, "pe_event_resolve"' in src
-    assert 'await finalizePeMutationSuccess(res, "pe_research_choose", { softContent: false })' in src
-    assert 'await finalizePeMutationSuccess(res, "pe_spec_pick", { softContent: false })' in src
-    assert 'await finalizePeMutationSuccess(res, "pe_spec_upgrade", { softContent: false })' in src
+    assert 'await finalizePeMutationSuccess(res, "pe_research_choose", { softContent: true })' in src
+    assert 'await finalizePeMutationSuccess(res, "pe_spec_pick", { softContent: true })' in src
+    assert 'await finalizePeMutationSuccess(res, "pe_spec_upgrade", { softContent: true })' in src
     assert 'await finalizePeMutationSuccess(res, "pe_policy_activate", { softContent: true })' in src
     assert 'await finalizePeMutationSuccess(res, "pe_event_resolve", { softContent: true })' in src
 
@@ -185,7 +185,8 @@ def test_gc_clean_002_pe_immediate_patch_and_action_state():
     )[0]
     assert "finalizePeMutationSuccess(res, \"planet_research_start\"" in pe_bind
     assert "reloadCurrentPage" not in pe_bind
-    assert "softContent: false" in pe_bind
+    # PE theater (564c58cb) re-renders its cards from the server after every order.
+    assert "softContent: true" in pe_bind
 
     soft = src.split("async function _softReloadPlanetEvolutionContent()")[1].split(
         "function _schedulePlanetEvolutionRefreshAfterAction"
