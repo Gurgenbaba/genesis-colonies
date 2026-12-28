@@ -290,7 +290,7 @@ Genesis Colonies/
 │   ├── chat.py, messages.py, alliance.py, …
 │   └── admin*.py           # Admin Control Center
 │
-├── migrations/             # SQL-Migrationen (006–192)
+├── migrations/             # SQL-Migrationen (006–198)
 ├── templates/              # Jinja2 (base.html = SPA-Shell)
 ├── static/
 │   ├── main.js             # PJAX, Polling, Fleet, Planet Scope
