@@ -65,9 +65,12 @@ def test_gc2621_personal_pace_is_deterministic_and_varied():
         domain = _action_domain_for_player(pid, personality, 4)
         assert delay == _next_action_delay_sec(pid, personality, 4)
         assert domain == _action_domain_for_player(pid, personality, 4)
-        assert 5 * 60 <= delay <= 35 * 60
+        # Quick returns from 3 min; a session ends with a 45 min to 3 h 45 min break.
+        assert 3 * 60 <= delay <= 45 * 60 + 3 * 3600
         samples.append((delay, domain))
     assert len({delay for delay, _ in samples}) > 5
+    assert min(delay for delay, _ in samples) < 11 * 60 + 1
+    assert max(delay for delay, _ in samples) >= 45 * 60
     assert len({domain for _, domain in samples}) >= 2
 
 

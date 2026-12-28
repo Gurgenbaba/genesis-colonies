@@ -1,5 +1,3 @@
-**World Boss — serverweite Encounter Stage**
+**World Boss**
 
-`/world-boss`: gemeinsamer Boss, Instant-Angriffe ohne Hangar-Verlust, Beitragsboards, Claim-Tiers. Galaxie zeigt aktive Slots. Catch/Titans = eigener Codex.
-
----
+Der **World Boss** ist ein riesiger Gegner, den alle Spieler gemeinsam bekämpfen. Wer Schaden macht, bekommt eine Belohnung.

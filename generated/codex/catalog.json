@@ -325,6 +325,35 @@
       "faq_count": 1,
       "tip_count": 2
     },
+    "threat_net": {
+      "codex_id": "threat_net",
+      "band": "III",
+      "difficulty": "intermediate",
+      "estimated_read": "2 min",
+      "surfaces": [
+        "quick_help",
+        "codex",
+        "faq"
+      ],
+      "routes": [
+        "buildings_view",
+        "fleet_view"
+      ],
+      "related_codex": [
+        "fleet",
+        "buildings",
+        "combat"
+      ],
+      "unlock": {
+        "type": "building",
+        "building": "radar_array"
+      },
+      "teaser_key": "codex_unlock_threat_net_teaser",
+      "terminology": "GENESIS_TERMINOLOGY",
+      "source_doc": "EFFECTS.md",
+      "faq_count": 2,
+      "tip_count": 2
+    },
     "expansion": {
       "codex_id": "expansion",
       "band": "II",
@@ -1128,6 +1157,36 @@
       "faq_count": 2,
       "tip_count": 3
     },
+    "vault_raid": {
+      "codex_id": "vault_raid",
+      "band": "III",
+      "difficulty": "intermediate",
+      "estimated_read": "3 min",
+      "surfaces": [
+        "quick_help",
+        "codex",
+        "faq"
+      ],
+      "routes": [
+        "defense_view",
+        "fleet_view"
+      ],
+      "related_codex": [
+        "defense",
+        "combat",
+        "fleet",
+        "buildings"
+      ],
+      "unlock": {
+        "type": "building",
+        "building": "barracks"
+      },
+      "teaser_key": "codex_unlock_vault_raid_teaser",
+      "terminology": "GENESIS_TERMINOLOGY",
+      "source_doc": "VAULT_RAID_SYSTEM.md",
+      "faq_count": 2,
+      "tip_count": 2
+    },
     "world_boss": {
       "codex_id": "world_boss",
       "band": "III",
@@ -1190,65 +1249,6 @@
       "source_doc": "WORLD_BOSS_SYSTEM.md",
       "faq_count": 3,
       "tip_count": 3
-    },
-    "vault_raid": {
-      "codex_id": "vault_raid",
-      "band": "III",
-      "difficulty": "intermediate",
-      "estimated_read": "3 min",
-      "surfaces": [
-        "quick_help",
-        "codex",
-        "faq"
-      ],
-      "routes": [
-        "defense_view",
-        "fleet_view"
-      ],
-      "related_codex": [
-        "defense",
-        "combat",
-        "fleet",
-        "buildings"
-      ],
-      "unlock": {
-        "type": "building",
-        "building": "barracks"
-      },
-      "teaser_key": "codex_unlock_vault_raid_teaser",
-      "terminology": "GENESIS_TERMINOLOGY",
-      "source_doc": "VAULT_RAID_SYSTEM.md",
-      "faq_count": 2,
-      "tip_count": 2
-    },
-    "threat_net": {
-      "codex_id": "threat_net",
-      "band": "III",
-      "difficulty": "intermediate",
-      "estimated_read": "2 min",
-      "surfaces": [
-        "quick_help",
-        "codex",
-        "faq"
-      ],
-      "routes": [
-        "buildings_view",
-        "fleet_view"
-      ],
-      "related_codex": [
-        "fleet",
-        "buildings",
-        "combat"
-      ],
-      "unlock": {
-        "type": "building",
-        "building": "radar_array"
-      },
-      "teaser_key": "codex_unlock_threat_net_teaser",
-      "terminology": "GENESIS_TERMINOLOGY",
-      "source_doc": "EFFECTS.md",
-      "faq_count": 1,
-      "tip_count": 2
     }
   },
   "routes": {
@@ -1269,13 +1269,13 @@
     "fleet_view": [
       "asteroids",
       "combat",
+      "threat_net",
       "fleet",
       "expeditions",
       "salvage",
       "logistics",
       "planet_scope",
-      "vault_raid",
-      "threat_net"
+      "vault_raid"
     ],
     "auction_house_view": [
       "auction"
@@ -1283,8 +1283,8 @@
     "buildings_view": [
       "buildings",
       "resources",
-      "planet_scope",
-      "threat_net"
+      "threat_net",
+      "planet_scope"
     ],
     "inventory_view": [
       "case_battles",
@@ -1381,11 +1381,11 @@
       "referrals",
       "salvage",
       "shop_identity",
+      "threat_net",
       "titans",
       "trader",
-      "world_boss",
       "vault_raid",
-      "threat_net"
+      "world_boss"
     ],
     "I": [
       "buildings",
@@ -1418,467 +1418,483 @@
   "commander_tips_pool": [
     {
       "codex_id": "alliance",
-      "text": "Spenden vom Planeten mit Überschuss — Context-Planet prüfen."
+      "text": "Spende von dem Planeten, der mehr hat, als er braucht."
     },
     {
       "codex_id": "alliance",
-      "text": "Officer: Pool für das nächste Projekt füllen, bevor ihr startet."
+      "text": "Offiziere: Füllt erst die Kasse, bevor ihr das nächste Projekt wählt."
     },
     {
       "codex_id": "alliance",
-      "text": "NAP mit Nachbarn früh klären, bevor Flottenmissverständnisse entstehen."
+      "text": "Schließt früh einen Nichtangriffspakt mit euren Nachbarn."
     },
     {
       "codex_id": "asteroids",
-      "text": "Dichte Systeme beobachten — dort spawnen Gürtel zuerst."
+      "text": "Vergleiche deine Flugzeit mit der Restzeit des Feldes."
     },
     {
       "codex_id": "asteroids",
-      "text": "Fracht und Ernter-Anzahl vor dem Send checken; First-Arrival zählt."
+      "text": "Nimm genug Reclaimer mit, um alles auf einmal zu holen."
     },
     {
       "codex_id": "asteroids",
-      "text": "Nicht mit Debris-Recycle verwechseln: Asteroid-Flüge fallen nicht auf Debris zurück."
+      "text": "Asteroiden und Trümmerfelder nutzen beide **Recycler**. Prüfe vor dem Start dein Ziel."
     },
     {
       "codex_id": "auction",
-      "text": "Vor dem Bieten auf einen Planeten mit genug Ressourcen wechseln."
+      "text": "Prüfe vor dem Bieten den ausgewählten Planeten."
     },
     {
       "codex_id": "auction",
-      "text": "Restzeit beobachten — Last-Second-Raises sind üblich."
+      "text": "Auktionen laufen 6 bis 12 Stunden. Schau kurz vor Schluss noch einmal rein."
     },
     {
       "codex_id": "auction",
-      "text": "Gewonnene Boxen landen im Inventar — dort öffnen, nicht auf der Auktionsseite."
+      "text": "Gewonnene Container öffnest du im **Inventar**."
     },
     {
       "codex_id": "buildings",
-      "text": "Energie im Plus halten, bevor du Minen massiv hochziehst."
+      "text": "Kümmere dich erst um Energie, dann um höhere Minen."
     },
     {
       "codex_id": "buildings",
-      "text": "Speicher früh ausbauen — volles Lager stoppt Produktion."
+      "text": "Baue Lager rechtzeitig aus. Ist ein Lager voll, steht die Produktion."
     },
     {
       "codex_id": "buildings",
-      "text": "Kurze Bauzeiten als Lückenfüller vor Offline-Phasen; lange Jobs für Abwesenheit."
+      "text": "Starte einen langen Auftrag, bevor du offline gehst."
     },
     {
       "codex_id": "buildings",
-      "text": "Queue-Limit beachten — plan die gesamte Queue, nicht nur den ersten Slot."
+      "text": "Fülle die ganze Warteschlange, nicht nur den ersten Platz."
     },
     {
       "codex_id": "case_battles",
-      "text": "Nur Container einsetzen, deren Verlust du verkraftest — Escrow ist echt weg bis Cancel/Finish."
+      "text": "Setze nur Container ein, auf die du verzichten kannst."
     },
     {
       "codex_id": "case_battles",
-      "text": "Modus lesen, bevor du joinest (Share ≠ Winner-takes-all)."
+      "text": "Lies den Modus, bevor du beitrittst."
     },
     {
       "codex_id": "case_battles",
-      "text": "Private Lobby mit Freunden, wenn du Randoms meiden willst."
+      "text": "Erstelle ein privates Battle, wenn du nur mit Freunden spielen willst."
     },
     {
       "codex_id": "collector_exchange",
-      "text": "Lifetime-Ziele im Blick behalten, bevor du alles für Sofort-Booster verbrennst."
+      "text": "Schau dir alle vier Spezialisten an, bevor du deine Fragmente ausgibst."
     },
     {
       "codex_id": "collector_exchange",
-      "text": "Schrottmeister für Werft-nahe Boosts; Xenobiologe für Research/PE."
+      "text": "Der **Energieingenieur** hat viele Booster für deine Produktion."
     },
     {
       "codex_id": "collector_exchange",
-      "text": "Redeem nur mit genug Input — Teilmengen helfen nicht."
+      "text": "Ein Angebot klappt nur, wenn du die volle Menge hast."
     },
     {
       "codex_id": "combat",
-      "text": "Kampf-Techs vor dem ersten Angriff — sie wirken auf die gesamte Flotte bzw. Verteidigung."
+      "text": "Erforsche **Waffenentwicklung**, **Panzerungstechnik** und **Schildtechnologie** vor deinem ersten Angriff."
     },
     {
       "codex_id": "combat",
-      "text": "Verteidigung am Planeten zählt mit — nicht nur Schiffe im Hangar."
+      "text": "Probiere den Kampf vorher im **Kampfsimulator** aus."
     },
     {
       "codex_id": "combat",
-      "text": "Plunder ist begrenzt durch Rückkehr-Cargo, nicht durch unendlichen Raub."
+      "text": "Ohne Frachtraum bringst du keine Beute mit."
     },
     {
       "codex_id": "commander_classes",
-      "text": "Klasse an deinen Hauptloop wählen — Eco vs. Fleet vs. PvP — nicht „alles ein bisschen“."
+      "text": "Entscheide nach dem, was du am häufigsten machst."
     },
     {
       "codex_id": "commander_classes",
-      "text": "SP erst claimen, dann Trunk pushen; Capstones nur mit vollen Depots am Kontext-Planeten."
+      "text": "Hol erst deine Skillpunkte ab und plane dann."
     },
     {
       "codex_id": "commander_classes",
-      "text": "Swap sparsam: Timekeeper ist knapp und der Baum startet neu."
+      "text": "Überleg dir einen Klassenwechsel gut, er wird jedes Mal teurer."
     },
     {
       "codex_id": "defense",
-      "text": "Outposts und Mining-Kolonien nicht ohne Defense im PvP-Raum lassen."
+      "text": "Lass junge Kolonien nicht ungeschützt."
     },
     {
       "codex_id": "defense",
-      "text": "`shield_tech` und `weapon_tech` stärken auch Verteidigung in Combat."
+      "text": "**Waffenentwicklung**, **Panzerungstechnik** und **Schildtechnologie** stärken auch deine Verteidigung."
     },
     {
       "codex_id": "defense",
-      "text": "Defense-Queue parallel zur Werft auf derselben Welt planen."
+      "text": "Schütze zuerst den Planeten mit den meisten Rohstoffen."
     },
     {
       "codex_id": "resources",
-      "text": "Erst Energie stabilisieren, dann Output pushen."
+      "text": "Baue Energie, bevor du die Minen erhöhst."
     },
     {
       "codex_id": "resources",
-      "text": "Speicher vor großen Offline-Phasen prüfen."
+      "text": "Schau auf dein Lager, bevor du länger offline gehst."
     },
     {
       "codex_id": "resources",
-      "text": "Brennzellen ohne Depot produzieren nicht angesammelt — Depot planen."
+      "text": "Lage und Klima eines Planeten verändern, wie viel er fördert."
     },
     {
       "codex_id": "trader",
-      "text": "Hub nutzen, wenn ein Rohstoff staut und ein anderer fehlt — nicht nur Minen stapeln."
+      "text": "Tausche, wenn ein Lager überläuft und das andere leer ist."
     },
     {
       "codex_id": "trader",
-      "text": "Tageslimit im Kopf behalten; große Umbauten vorher mit Lager planen."
+      "text": "Heb dir das Tageslimit für einen großen Ausbau auf."
+    },
+    {
+      "codex_id": "threat_net",
+      "text": "Baue Radar zuerst dort, wo du viele Nachbarn hast."
+    },
+    {
+      "codex_id": "threat_net",
+      "text": "Kommt ein Angriff, schick Schiffe und Rohstoffe weg oder verstärke deine Verteidigung."
     },
     {
       "codex_id": "expansion",
-      "text": "„Neue Welt“ ≠ sofort Kolonie — Outpost-Etablierung aktiv spielen."
+      "text": "Das Kolonieschiff heißt genau wie deine Heimatwelt: Genesis Ark. Beim Besiedeln wird das Schiff verbraucht."
     },
     {
       "codex_id": "expansion",
-      "text": "Checkliste auf Outpost und Command Map beachten."
+      "text": "Baue eine Kolonie richtig auf, bevor du die nächste planst."
     },
     {
       "codex_id": "expansion",
-      "text": "Expansion Sites erscheinen mit Ark-Entwicklungsstufe — Evolution vor Slot-Denken."
+      "text": "Auf einem Außenposten kannst du nur wenige Gebäudearten bauen."
     },
     {
       "codex_id": "faq_general",
-      "text": "Auf Overview starten und Ark-Produktion stabilisieren, bevor expandiert wird."
+      "text": "Lass deine Bau-Warteschlange nicht leerlaufen."
     },
     {
       "codex_id": "faq_general",
-      "text": "Vor Ressourcen-Ausgaben den Header-Planeten-Switcher prüfen."
+      "text": "Prüfe, welcher Planet ausgewählt ist, bevor du Rohstoffe ausgibst."
     },
     {
       "codex_id": "faq_general",
-      "text": "Gesperrte Codex-Einträge zeigen einen Teaser — zugehörige Seite besuchen oder Ark entwickeln."
+      "text": "Tritt früh einer Allianz bei."
     },
     {
       "codex_id": "fleet",
-      "text": "Flotten-Abgang immer mit aktivem Planet abstimmen — Schiffe liegen planetengebunden."
+      "text": "Wähle zuerst den richtigen Startplaneten."
     },
     {
       "codex_id": "fleet",
-      "text": "Navigation-Tech für mehr parallele Flotten priorisieren."
+      "text": "Erforsche früh **Hyperraum-Navigation** für mehr Flotten."
     },
     {
       "codex_id": "fleet",
-      "text": "Expedition: Expo-Hüllen für Funde; Frachter für Bergungskapazität — Rollen beachten."
+      "text": "Behalte immer ein paar Brennzellen in Reserve."
     },
     {
       "codex_id": "diplomacy",
-      "text": "Vor großen Investitionsentscheidungen Bloc und Trait der Galaxie checken."
+      "text": "Schau dir die Boni deiner Galaxie an, bevor du etwas Großes planst."
     },
     {
       "codex_id": "diplomacy",
-      "text": "Imperial Directives ≠ Galactic Diplomacy — persönlich vs. Galaxie-Politik."
+      "text": "Eine Allianz kann ihre Richtung nur alle 30 Tage ändern."
     },
     {
       "codex_id": "diplomacy",
-      "text": "Bloc-Wechsel hat Cooldown; während offener Resolution oft gesperrt."
+      "text": "Sprecht euch in der Allianz ab, wie ihr stimmt."
     },
     {
       "codex_id": "galactic_directives",
-      "text": "Stimme in jeder Galaxie, in der du ernsthaft produzierst — eine Ignoranz kostet Mandate."
+      "text": "Stimme in jeder Galaxie ab, in der du Planeten hast."
     },
     {
       "codex_id": "galactic_directives",
-      "text": "Tradeoffs lesen: starke Primary-Boni kommen selten ohne Malus."
+      "text": "Lies auch die Nachteile."
     },
     {
       "codex_id": "galactic_directives",
-      "text": "Policies lokal an das galaktische Mandat anpassen (Industrie vs. Research)."
+      "text": "Stimme die Politik deiner Planeten auf die aktive Direktive ab."
     },
     {
       "codex_id": "galaxy",
-      "text": "Expansion planen auf der **Weltkarte**, nicht nur in der Slot-Liste."
+      "text": "Schau dich regelmäßig in deiner Nachbarschaft um."
     },
     {
       "codex_id": "galaxy",
-      "text": "Aktiver Planet markiert den Slot in der Systemansicht."
+      "text": "Achte darauf, wo Trümmerfelder und Asteroiden auftauchen."
     },
     {
       "codex_id": "galaxy",
-      "text": "Expeditions-Slot ist kein normaler Kolonie-Planet."
+      "text": "Kurze Wege sparen Zeit und Treibstoff."
     },
     {
       "codex_id": "command_map",
-      "text": "Expansion und Orte zuerst auf der **Weltkarte** planen, nicht nur in der Slot-Liste."
+      "text": "Schau auf die Karte, bevor du siedelst."
     },
     {
       "codex_id": "command_map",
-      "text": "Genesis Ark bleibt der Hub — Kolonien drumherum lesen."
+      "text": "Neue Orte erscheinen, wenn deine Heimatwelt Stufe 5, 10, 15, 20 und 25 erreicht."
     },
     {
       "codex_id": "command_map",
-      "text": "`/empire` = Produktion/Matrix; Weltkarte = `/galaxy` Weltkarte-Tab."
+      "text": "Linien zeigen die Verbindungen zwischen deinen Welten."
     },
     {
       "codex_id": "influence",
-      "text": "Einfluss als Fußabdruck lesen, während du Expansion planst."
+      "text": "Schau vor dem Besiedeln, wer in der Nähe ist."
     },
     {
       "codex_id": "influence",
-      "text": "Lücken zwischen Kolonien sind normal, bis du mehr Welten gründest."
+      "text": "Lücken zwischen deinen Planeten sind normal."
     },
     {
       "codex_id": "influence",
-      "text": "Erwarte keine PvP-Buffs vom teal Glow — das ist Territoriums-Visualisierung."
+      "text": "Die Farben geben weder Schutz noch Stärke."
     },
     {
       "codex_id": "strategic_worlds",
-      "text": "Inspector lesen, bevor du Flotte bindest — Typ entscheidet Kolonie vs. Expedition."
+      "text": "Schau auf die Art, bevor du eine Flotte schickst."
     },
     {
       "codex_id": "strategic_worlds",
-      "text": "Spezialisierung auf eigenen Welten ist dauerhaft; vor der Wahl nachdenken."
+      "text": "Auch deine Kolonien gelten als strategische Welten, sobald sie eine Spezialisierung haben."
     },
     {
       "codex_id": "strategic_worlds",
-      "text": "Strategic World ≠ Ersatz-Hauptstadt — die Genesis Ark bleibt Zentrum."
+      "text": "Deine Heimatwelt bleibt immer deine Hauptstadt."
     },
     {
       "codex_id": "expeditions",
-      "text": "Expo-Schiffe für Funde mitnehmen; Frachter für Bergung; Eskorten gegen Piraten."
+      "text": "Kampfschiffe als Begleitung schützen vor Piraten."
     },
     {
       "codex_id": "expeditions",
-      "text": "World-Expeditionen über Inspector starten — Ziel bleibt an den Ort gebunden."
+      "text": "Um 00:00 Uhr UTC beginnt die Tageszählung neu."
     },
     {
       "codex_id": "expeditions",
-      "text": "Berichte immer im Posteingang lesen; Preview nur vom Server vertrauen."
+      "text": "Schick nie deine ganze Flotte, es kann Verluste geben."
     },
     {
       "codex_id": "salvage",
-      "text": "Salvage-Schiffe vor dem Start prüfen — Preview spart Fehlflüge."
+      "text": "Nimm genug Frachtraum mit."
     },
     {
       "codex_id": "salvage",
-      "text": "Wrackfeld ≠ Asteroid ≠ Debris: Mission und Zieltyp in der UI lesen."
+      "text": "Ein Trümmerfeld nach einem Kampf ist etwas anderes. Das sammeln **Vulture Reclaimer** ein."
     },
     {
       "codex_id": "salvage",
-      "text": "Berichte im Posteingang behalten Kontext für Folgeflüge."
+      "text": "Lies den Bericht, bevor du die nächste Flotte schickst."
     },
     {
       "codex_id": "logistics",
-      "text": "Vor Collect: Frachter auf den **Quellen** stationieren; vor Distribute: Frachter am **Hub**."
+      "text": "Zum Einsammeln müssen Frachter auf den Planeten stehen, die Rohstoffe abgeben."
     },
     {
       "codex_id": "logistics",
-      "text": "Hub = aktiver Planet prüfen, bevor du startest."
+      "text": "Zum Verteilen müssen sie auf dem zentralen Planeten stehen."
     },
     {
       "codex_id": "logistics",
-      "text": "Freie Flotten-Slots checken — viele Ziele brauchen viele Slots."
+      "text": "Halte Flottenplätze frei, wenn du viele Planeten versorgen willst."
     },
     {
       "codex_id": "story_ops",
-      "text": "Story und Imperial Directives parallel lesen — unterschiedliche Rhythmen, gemeinsames Gameplay."
+      "text": "Deine Entscheidungen ändern, was später passiert."
     },
     {
       "codex_id": "story_ops",
-      "text": "Choices ernst nehmen: Flags können spätere Beats und Codex-Fragmente öffnen."
+      "text": "Ark-Token löst du im **Shop** unter **Free Shop** ein."
     },
     {
       "codex_id": "story_ops",
-      "text": "Ark-Token nicht mit EUR-Shop verwechseln — Free Shop ist der Story-Tab."
+      "text": "Ein Zeichen im Menü zeigt, wenn eine Nachricht wartet."
     },
     {
       "codex_id": "imperial_directives",
-      "text": "Claim nicht vergessen — abgeschlossen ≠ automatisch eingesammelt."
+      "text": "Hol fertige Aufgaben ab, bevor der Tag endet."
     },
     {
       "codex_id": "imperial_directives",
-      "text": "Daily/Weekly ergänzen normales Bauen und Fliegen; nichts erzwingen."
+      "text": "Größere Imperien bekommen größere Ziele."
     },
     {
       "codex_id": "imperial_directives",
-      "text": "Nav-Badge zeigt claimbare Direktiven."
+      "text": "Schau erst auf deine Aufgaben und plane dann deinen Tag."
     },
     {
       "codex_id": "genesis_ark",
-      "text": "Denke in Imperium, nicht in „Mine 17 → 18“ — die Ark-Entwicklungsstufe öffnet neue Möglichkeiten."
+      "text": "Eine höhere Entwicklungsstufe öffnet alle 5 Stufen neue Orte."
     },
     {
       "codex_id": "genesis_ark",
-      "text": "Account-Forschung und Imperiums-Entscheidungen gehören zur Ark; Planet-Tech gehört zu einzelnen Welten."
+      "text": "Halte Bau und Forschung immer am Laufen."
     },
     {
       "codex_id": "genesis_ark",
-      "text": "Die Command Map visualisiert dein wachsendes Reich — die Ark bleibt der Hub."
+      "text": "Auch das Kolonieschiff heißt Genesis Ark. Es ist nur zum Besiedeln da."
     },
     {
       "codex_id": "inventory",
-      "text": "Timekeeper für lange Offline-Jobs sparen; kurze Filler ohne TK durchlaufen lassen."
+      "text": "Spar dir Timekeeper-Zeit für sehr lange Aufträge auf."
     },
     {
       "codex_id": "inventory",
-      "text": "Container öffnen, wenn du Boosters sofort brauchst — sonst Inventar voller „später“."
+      "text": "Starte einen Booster erst, wenn du ihn wirklich nutzen kannst."
     },
     {
       "codex_id": "inventory",
-      "text": "Fragmente nicht wegwerfen-Mentalität: Lifetime-Stats und Exchange lohnen Sammeln."
+      "text": "Heb Fragmente auf, die Spezialisten nehmen sie an."
     },
     {
       "codex_id": "liveops_retention",
-      "text": "Login-Streak schützen — eine verpasste UTC-Nacht setzt dich zurück."
+      "text": "Der Tag wechselt um Mitternacht UTC."
     },
     {
       "codex_id": "liveops_retention",
-      "text": "Daily Ops vor dem Offline-Gang claimen; Weekly parallel mitlaufen lassen."
+      "text": "Kaufst du Premium später, bekommst du auch die schon erreichten Stufen."
     },
     {
       "codex_id": "liveops_retention",
-      "text": "Premium nur kaufen, wenn du die Season noch aktiv spielst — Mid-Season holt erreichte Stufen nach."
+      "text": "Mach zuerst die drei Tagesaufgaben, sie bringen am meisten Erfahrung."
     },
     {
       "codex_id": "messages",
-      "text": "Nach Flottenankünften prüfen — Kampf- und Expo-Berichte landen hier zuerst."
+      "text": "Schau hier zuerst rein, wenn du zurückkommst."
     },
     {
       "codex_id": "messages",
-      "text": "Ungelesen-Badge in der Nav bedeutet: etwas wartet."
+      "text": "Die Zahl im Menü zeigt, was ungelesen ist."
     },
     {
       "codex_id": "messages",
-      "text": "Unwichtiges archivieren; wichtige Kampfberichte behalten, bis Verluste geprüft sind."
+      "text": "Lies wichtige Kampfberichte, bevor sie verschwinden."
     },
     {
       "codex_id": "shop_identity",
-      "text": "Free-Baseline (Login, Directives, BP Free) zuerst ausschöpfen — Paid ist Impuls, kein Pflichtkauf."
+      "text": "Hol dir zuerst deine kostenlosen Belohnungen."
     },
     {
       "codex_id": "shop_identity",
-      "text": "Name-Style ist sozial sichtbar; Theme/Aura vor allem dein Chrome."
+      "text": "Ark-Token und echtes Geld sind getrennt. Achte darauf, in welchem Bereich du bist."
     },
     {
       "codex_id": "shop_identity",
-      "text": "Ark-Token-Tab ≠ EUR-Tab — Währungen nicht mischen."
+      "text": "Andere sehen deinen Namensstil zum Beispiel im Ranking und im Chat."
     },
     {
       "codex_id": "pirates",
-      "text": "Vor dem Raid spionieren — Intel steuert, wie die KI zuschlägt, und du brauchst dieselbe Vorsicht."
+      "text": "Spioniere vor jedem Angriff."
     },
     {
       "codex_id": "pirates",
-      "text": "Heat-Hotspots sind lukrativ und gefährlich; Kolonien dort absichern."
+      "text": "Lass große Vorräte nicht ungeschützt liegen."
     },
     {
       "codex_id": "pirates",
-      "text": "Debris und Basen teilen sich oft Systeme — Recycler und Raid-Flotten nicht vermischen ohne Plan."
+      "text": "Greif große Basen zusammen mit anderen an."
     },
     {
       "codex_id": "planet_evolution",
-      "text": "Entwicklungsstufe der Ark vor blindem Minen-Push — sie öffnet die Command Map."
+      "text": "Bring zuerst deine Heimatwelt auf Stufe 5, dann kannst du siedeln."
     },
     {
       "codex_id": "planet_evolution",
-      "text": "Spezialisierung ist dauerhaft; vor der Wahl im Codex und in der UI nachlesen."
+      "text": "Wähle eine Spezialisierung, die zur DNA passt."
     },
     {
       "codex_id": "planet_evolution",
-      "text": "Planet-Tech und Account-Forschung nicht verwechseln."
+      "text": "Jedes fertige Gebäude gibt dem Planeten Erfahrung."
     },
     {
       "codex_id": "ascension",
-      "text": "Ascension erst planen, wenn Kern-Evolution und Imperium stabil stehen."
+      "text": "Lies zuerst alle Boni, du kannst nur eine Ascension wählen."
     },
     {
       "codex_id": "ascension",
-      "text": "Queue-Zeit mit anderen Planet-Jobs koordinieren."
+      "text": "Spare rechtzeitig, die Kosten sind hoch."
     },
     {
       "codex_id": "planet_scope",
-      "text": "Vor dem Upgrade prüfen: auf welcher Welt bist du aktiv?"
+      "text": "Schau vor jedem Ausbau auf den Namen des Planeten."
     },
     {
       "codex_id": "planet_scope",
-      "text": "Account-Forschung zahlst du von der aktiven Welt — plane Ressourcen dort."
+      "text": "Sammle Rohstoffe auf dem Planeten, der deine nächste Forschung bezahlen soll."
     },
     {
       "codex_id": "planet_scope",
-      "text": "Inaktive Kolonien bauen im Hintergrund weiter; Scope betrifft nur die UI-Kontext-Anzeige."
+      "text": "Flotten starten vom aktiven Planeten."
     },
     {
       "codex_id": "referrals",
-      "text": "Link früh teilen — Codes gelten nur einmal pro Account."
+      "text": "Gib deinen Link gleich weiter, wenn sich Freunde anmelden."
     },
     {
       "codex_id": "referrals",
-      "text": "Tiers claimen, wenn der Zähler voll ist; Boxen warten im Inventar."
+      "text": "Hilf deinen Freunden bis Entwicklungsstufe 3."
     },
     {
       "codex_id": "referrals",
-      "text": "Keine Same-IP-Alts farmen — sie zählen nicht."
+      "text": "Zweitkonten am selben Anschluss zählen nicht."
     },
     {
       "codex_id": "research",
-      "text": "Forschung sollte selten stillstehen — wie Bau-Queue parallel halten."
+      "text": "Lass immer eine Forschung laufen."
     },
     {
       "codex_id": "research",
-      "text": "Labor auf mindestens einer Welt hoch halten — empire-wide max zählt für Unlocks."
+      "text": "Baue das Labor auf einem Planeten so hoch wie möglich, das höchste zählt."
     },
     {
       "codex_id": "research",
-      "text": "Tech-Tree-Seite zeigt Abhängigkeiten; priorisiere Engpass-Techs vor Output-Push."
+      "text": "**Hyperraum-Navigation** bringt mehr Flotten und ist für neue Kolonien nötig."
     },
     {
       "codex_id": "ranking",
-      "text": "Ressourcen in Gebäude/Flotte stecken — Vermögen wandert zwischen Score-Buckets, Total bleibt wenn nichts verbrannt wird."
+      "text": "Rohstoffe, die nur herumliegen, bringen keine Punkte."
     },
     {
       "codex_id": "ranking",
-      "text": "World-Boss-Tab = Lifetime-Damage, kein Wealth."
+      "text": "Angreifen kannst du Spieler mit einem Fünftel bis zum Fünffachen deiner Punkte."
     },
     {
       "codex_id": "ranking",
-      "text": "Inaktive Accounts können aus Live-Boards fallen — weiterspielen."
+      "text": "Wer 3 Tage nicht da war, gilt als inaktiv."
+    },
+    {
+      "codex_id": "vault_raid",
+      "text": "**Breach-Teams** sind gut für den Angriff, **Vault-Wachen** für die Verteidigung."
+    },
+    {
+      "codex_id": "vault_raid",
+      "text": "Geht der Überfall schief, verlierst du fast alle mitgeschickten Truppen."
     },
     {
       "codex_id": "world_boss",
-      "text": "Aktiven Boss früh angreifen — Beitrag und Ränge bauen sich über das Fenster auf."
+      "text": "Fang früh an. Ein Boss bleibt normalerweise 48 Stunden."
     },
     {
       "codex_id": "world_boss",
-      "text": "Allianz-Beitrag zählt für gemeinsame Tiers; koordiniert Waves, wenn ihr den Ally-Top wollt."
+      "text": "Mehr Kampfschiffe machen mehr Schaden."
     },
     {
       "codex_id": "world_boss",
-      "text": "Entdecker-Bonus braucht Expedition-Fund **und** eigenen Schaden."
+      "text": "Greif zusammen mit deiner Allianz an, dafür gibt es Extra-Belohnungen."
     },
     {
       "codex_id": "titans",
-      "text": "Catch erst planen, wenn Timekeeper und Kapazität reichen — Fehlversuche starten den Catch-Cooldown."
+      "text": "Spare genug Timekeeper-Zeit, bevor du es versuchst."
     },
     {
       "codex_id": "titans",
-      "text": "Mission-Varianten tauschen Dauer gegen Risiko; längere Runs lohnen sich nur, wenn du Claim-Zeiten einhalten kannst."
+      "text": "Halte einen Platz für einen neuen Titanen frei."
     },
     {
       "codex_id": "titans",
-      "text": "Overview-Hotspots sind kein Galaxie-Kampf — nur Companion-Missionen."
+      "text": "Wähle kurze Einsätze, wenn du sichergehen willst."
     }
   ]
 }

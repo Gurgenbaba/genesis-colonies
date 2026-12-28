@@ -21,7 +21,8 @@ def test_buildings_page_does_not_authorize_upgrade_locally():
     js = (ROOT / "static/js/pages/buildings.js").read_text(encoding="utf-8")
     assert 'data-action-state="warn"' in js
     assert "lastRequested" in js
-    assert "30000" in js
+    # Same requirements are re-requested at most every 45 s.
+    assert "now - recent.at < 45000" in js
     assert ".disabled = false" not in js
     assert 'data-action-state="go"' not in js
 

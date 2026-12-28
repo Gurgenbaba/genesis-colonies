@@ -483,6 +483,7 @@ python -m pytest tests/test_fleet.py tests/test_shipyard.py tests/test_galaxy.py
 ```yaml
 ---
 codex_id: fleet
+title: "Flotte"
 band: II
 difficulty: beginner
 estimated_read: 5 min
@@ -509,26 +510,23 @@ teaser_key: codex_unlock_fleet_teaser
 
 ## Quick Help
 
-Flotten verbinden deine Welten: Transport, Kolonisierung mit Seed Ark, Expeditionen, Angriff und Logistik — Schiffe vom **Abgang-Planeten**, Slots über Navigation-Tech.
+Wähle unter **Flotte** Schiffe, Ziel und Mission und starte.
 
 ## Summary
 
-Das Fleet-System verwaltet **Schiffe pro Welt**, **Flottenbewegungen** imperiumsweit und Missionen bei Ankunft. Schiffsbau läuft über die **Orbitalwerft** und Werft-Queue. Flottenslots sind account-weit durch **Navigation-Tech** erweiterbar.
+Mit deiner **Flotte** transportierst, erkundest, siedelst und kämpfst du. Schiffe gehören immer zu einem Planeten und starten von dort.
 
 ## Why
 
-Ohne Flotten keine Expansion (Seed Ark), keine Ressourcen-Logistik zwischen Kolonien, keine Expeditionen und kein PvP. Flotten sind die **operative Hand** des Imperiums — Spieler wählen Ziele über **klassische Koordinaten** `[G:S:P]`; `world_key` bleibt optional (Dev/Legacy).
+Ohne Schiffe gibt es keine neuen Kolonien, keine Expeditionen und keine Beute.
 
 ## How it works
 
-- Baue Schiffe in der **Orbitalwerft** auf der gewünschten Abgang-Welt.
-- **Fleet-Seite:** Schiffe auswählen, Mission, Ziel (Kolonie, Welt auf der Karte oder Koordinaten).
-- **Missionen (Auszug):** Transport, Logistik, Stationieren, Spionage, Angriff, Halten, Expedition, Kolonisierung, Recycler.
-- **Kolonisierung:** Kolonisierungs-Mission mit Seed Ark in der Flotte → Outpost-Phase (Expansion Protocol).
-- **Expedition:** Event-Engine bei Ankunft — Berichte in Nachrichten; Expo-Schiffe tragen Loot-Rolle.
-- **Logistics** (`/logistics`): Sammeln/Verteilen zwischen eigenen Welten über Hub.
-- Flugzeit und Brennzellen: Server-Preview — UI zeigt nur Serverdaten.
-- Technische Schiffswerte: Schiff-Detail / Technische Daten — nicht Codex.
+- Baue Schiffe in der **Orbitalwerft**.
+- Öffne **Flotte** und wähle Schiffe, Ziel und Mission.
+- Prüfe Flugzeit und Treibstoff und starte.
+- Am Anfang kannst du drei Flotten gleichzeitig losschicken. **Hyperraum-Navigation** bringt mehr.
+- Kommt eine Flotte zurück, stehen Schiffe und Fracht wieder auf ihrem Startplaneten.
 
 ## Related Systems
 
@@ -541,23 +539,23 @@ Ohne Flotten keine Expansion (Seed Ark), keine Ressourcen-Logistik zwischen Kolo
 
 ## Commander Tips
 
-- Flotten-Abgang immer mit aktivem Planet abstimmen — Schiffe liegen planetengebunden.
-- Navigation-Tech für mehr parallele Flotten priorisieren.
-- Expedition: Expo-Hüllen für Funde; Frachter für Bergungskapazität — Rollen beachten.
+- Wähle zuerst den richtigen Startplaneten.
+- Erforsche früh **Hyperraum-Navigation** für mehr Flotten.
+- Behalte immer ein paar Brennzellen in Reserve.
 
 ## FAQ
 
-**Warum kann ich keine Flotte senden?**
-Keine Schiffe, kein Slot frei, ungültiges Ziel oder fehlende Mission-Voraussetzung (z. B. Seed Ark für Kolonisierung).
+**Warum kann ich keine Flotte losschicken?**
+Es fehlen Schiffe, Treibstoff, ein freier Flottenplatz oder ein passendes Ziel.
 
-**Wo sind alle meine Flotten?**
-Overview und Fleet zeigen **alle** Bewegungen — nicht nur die der aktiven Welt.
+**Wo sehe ich meine Flotten im Flug?**
+Unter **Übersicht** und **Flotte**, für alle Planeten zusammen.
 
 ## Discord Summary
 
-**Flotte — Missionen und Imperium-Operationen**
+**Flotte**
 
-Schiffe pro Welt, Bewegungen imperiumsweit. Orbitalwerft nötig. Missionen: Transport, Kolonisierung, Expedition, Angriff, Logistik. Ziele: Welten und Koordinaten. Navigation-Tech = mehr Slots.
+Mit deiner **Flotte** transportierst, erkundest, siedelst und kämpfst du. Schiffe gehören immer zu einem Planeten und starten von dort.
 
 
 ## GC-FLT-UX-01 — Actionable Fleet Block Reasons

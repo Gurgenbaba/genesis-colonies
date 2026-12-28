@@ -226,6 +226,7 @@ Feature is live for players **and**:
 ```yaml
 ---
 codex_id: pirates
+title: "Piraten"
 band: III
 difficulty: intermediate
 estimated_read: 5 min
@@ -252,24 +253,23 @@ teaser_key: codex_unlock_pirates_teaser
 
 ## Quick Help
 
-**Piraten** sind eine lebende Bedrohung in der Galaxie: Basen, Fraktions-KI und Heat. Du spionierst, greifst an und bergst wie gegen Spieler — über dieselbe Flotten- und Kampf-Pipeline.
+Greif Piratenbasen für Beute an und schütze deine Planeten vor Überfällen.
 
 ## Summary
 
-Das Pirate Ecosystem füllt dichtere Galaxien mit temporären **Piratenbasen**, Fraktions-Commandern im Ranking und Raids, die mit steigender **Galaxy Heat** eskalieren. Piraten nutzen Spy → Intel → Angriff wie echte Flotten; Kampf und Flugzeiten laufen kanonisch. Du kannst Basen zerstören, Bounty und Threat beobachten und in Krisen (`pirate_war`) geraten, wenn die Heat kritisch wird. Expositionen können Ambush und Infiltration nachziehen.
+**Piraten** bauen Basen in der Galaxie und greifen Spieler an. Sie fliegen mit echten Flotten, die du kommen siehst.
 
 ## Why
 
-Statt leerer Systeme entsteht ein lebendiger Gegnerdruck: Farm-Ziele, Risiko für Kolonien und eine Fairness-Linie (kein Cheat-Hangar, sichtbare ETAs, Kill-Switch nur Ops). Piraten halten die Galaxie „wach“, ohne Chat-Bots oder Fake-PMs.
+Piratenbasen sind Ziele mit Beute. Schlecht geschützte Planeten sind in Gefahr.
 
 ## How it works
 
-- **Galaxie:** Basen und KI-Welten erscheinen mit Status-Chips; Inspector zeigt Fraktion und deine Bounty gegenüber der Fraktion.
-- **Heat:** Aktivität in der Galaxie (Kampf, Expo, Asteroiden, World Boss, Kolonisierung) heizt Systeme auf — ab Schwellen starten Patrouillen, Raids und Krisen.
-- **Spieleraktionen:** Spy, Attack, Recycle gegen Basen über `/fleet` und Galaxy-Quick-Actions — gleiche Missionen wie PvP.
-- **Zerstörung:** Basis weg → Slot frei, ausgehende Raids der Basis werden zurückgerufen.
-- **KI-Commanders:** echte Konten im Ranking/PlayerCard (AI-Badge), bauen und forschen spielerähnlich; Homeworlds sind geschützt, Kolonien können unter harten Bedingungen fallen.
-- **Threat / Bounty:** wer Basen und KI hart trifft, wird bevorzugtes Vergeltungsziel.
+- Such in der **Galaxie** nach Piratenbasen.
+- Spioniere zuerst und greif dann mit einer starken Flotte an.
+- Wird eine Basis zerstört, bekommen alle Beteiligten einen Anteil.
+- Viele Kämpfe, Expeditionen und Asteroidenflüge in einer Galaxie locken mehr Piraten an.
+- Schütze deine Planeten mit **Verteidigung**.
 
 ## Related Systems
 
@@ -281,23 +281,23 @@ Statt leerer Systeme entsteht ein lebendiger Gegnerdruck: Farm-Ziele, Risiko fü
 
 ## Commander Tips
 
-- Vor dem Raid spionieren — Intel steuert, wie die KI zuschlägt, und du brauchst dieselbe Vorsicht.
-- Heat-Hotspots sind lukrativ und gefährlich; Kolonien dort absichern.
-- Debris und Basen teilen sich oft Systeme — Recycler und Raid-Flotten nicht vermischen ohne Plan.
+- Spioniere vor jedem Angriff.
+- Lass große Vorräte nicht ungeschützt liegen.
+- Greif große Basen zusammen mit anderen an.
 
 ## FAQ
 
 **Sind Piraten echte Spieler?**
-Fraktions-Bots sind KI-Konten mit Hangar und Planeten — sichtbare Flotten, kein Chat. Temporäre Basen sind Map-Instanzen, keine Expansion-Welten.
+Nein, das Spiel steuert sie. Einige ihrer Commander stehen im Ranking.
 
-**Kann meine Genesis Ark zerstört werden?**
-Nein. Homeworlds sind geschützt; nur Nicht-Heimat-Kolonien können unter Planet-Breaker-Bedingungen fallen.
+**Kann meine Heimatwelt zerstört werden?**
+Nein. Kolonien kannst du aber verlieren, wenn ein Gegner Schiffe und Verteidigung vernichtet und einen **Planetenbrecher** dabeihat.
 
-**Warum werde ich plötzlich geraidet?**
-Hohe Threat/Bounty oder heiße Galaxie — die KI bevorzugt lohnende Ziele mit sichtbarer Flugzeit.
+**Warum werde ich angegriffen?**
+In deiner Galaxie ist viel los oder du hast die Piraten hart getroffen.
 
 ## Discord Summary
 
-**Piraten — lebende Galaxy-Bedrohung**
+**Piraten**
 
-Basen + Fraktions-KI, Heat-Eskalation, Spy/Attack über kanonische Flotte. Ranking zeigt AI-Commanders. Homeworld sicher; Kolonien unter Risiko.
+**Piraten** bauen Basen in der Galaxie und greifen Spieler an. Sie fliegen mit echten Flotten, die du kommen siehst.

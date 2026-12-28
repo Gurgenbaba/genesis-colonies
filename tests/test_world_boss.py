@@ -175,7 +175,7 @@ def test_world_boss_galaxy_ui_contracts():
     assert "data-wb-encounter" in wb_page
 
     wb_block = Path("templates/partials/galaxy_world_boss_block.html").read_text(encoding="utf-8")
-    assert "encounter_path" in wb_block
+    assert "encounter_path" not in wb_block  # one arena button only, in the fleet actions (#582)
 
     hover_stack = Path("templates/partials/galaxy_ring_slot_hover_stack.html").read_text(encoding="utf-8")
     assert "galaxy-ring-slot-hover-stack" in hover_stack
@@ -190,8 +190,8 @@ def test_world_boss_galaxy_ui_contracts():
     boss_action = actions.split("{% if slot.has_world_boss %}", 1)[1].split("{% endif %}", 1)[0]
     assert "url_for('world_boss_view')" in boss_action
     assert "mission=attack" not in boss_action
+    assert "url_for('world_boss_view')" in marker
     for boss_markup in (marker, wb_block):
-        assert "url_for('world_boss_view')" in boss_markup
         assert "url_for('fleet_view')" not in boss_markup
         assert "mission=attack" not in boss_markup
 
@@ -718,6 +718,51 @@ def test_reward_outlook_payout_clarity(wb_db):
         assert "gc-world-boss-payout" in page
         assert "wb_your_rewards_title" in page
         commit(conn)
+    finally:
+        conn.close()
+
+
+def test_card_reads_every_list_once_and_rank_101_can_claim(wb_db):
+    """One read of the contributions per boss; places after the first hundred keep their reward."""
+    import game.world_boss as wb
+
+    last = _player("wb_last")
+    others = [_player(f"wb_many_{i}") for i in range(100)]
+    conn = db()
+    try:
+        begin_write_transaction(conn)
+        event_id = int(
+            spawn_world_boss("planet_eater", conn=conn, galaxy=1, system=1, position=1, announce=False)["event"]["id"]
+        )
+        now = time.time()
+        for i, pid in enumerate([*others, last]):
+            conn.execute(
+                """
+                INSERT INTO world_boss_contributions (
+                    event_id, player_id, alliance_id, damage, waves, last_attack_at, created_at, updated_at, alliance_xp
+                ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 0);
+                """,
+                (event_id, pid, 1000 - i, 1 + i, now, now, now),
+            )
+        conn.execute(
+            "UPDATE world_boss_events SET status = 'defeated', current_hp = 0, defeated_at = ?, "
+            "resonance_initiator_player_id = ?, finisher_player_id = ? WHERE id = ?;",
+            (now, others[1], others[2], event_id),
+        )
+        commit(conn)
+        sent = []
+        conn.set_trace_callback(sent.append)
+        card = wb.build_world_boss_payload(last, conn=conn)["events"][0]
+        conn.set_trace_callback(None)
+        assert sum("LEFT JOIN players p ON p.id = c.player_id" in q for q in sent) == 1
+        assert sum("SUM(c.damage)" in q for q in sent) == 1
+        assert card["player"]["can_claim"] and len(card["contributions"]) == 100
+        assert card["player"]["contribution"]["rank"] == card["reward_outlook"]["rank"] == 101
+        # what was handed on gives the same answer as reading again
+        event = wb.get_event_by_id(event_id, conn=conn)
+        assert card["recognition"] == wb.build_world_boss_recognition(event_id, conn=conn)
+        assert card["recognition"]["finisher"]["player_id"] == others[2]
+        assert card["reward_outlook"] == wb.build_player_reward_outlook(event, last, conn=conn)
     finally:
         conn.close()
 
@@ -2248,8 +2293,10 @@ def test_world_boss_galaxy_entry_is_navigation_not_an_attack():
     encounter = Path("templates/world_boss.html").read_text(encoding="utf-8")
 
     boss_action = actions.split("{% if slot.has_world_boss %}", 1)[1].split("{% endif %}", 1)[0]
-    for nav in (marker, inspector, boss_action):
+    for nav in (marker, boss_action):
         assert "galaxy_wb_open_arena" in nav
+    assert "galaxy_wb_open_arena" not in inspector  # no second button next to the fleet action (#582)
+    for nav in (marker, inspector, boss_action):
         assert "T('wb_attack', 'Angreifen')" not in nav
         assert "mission=attack" not in nav
     assert "galaxy_wb_open_hint" in inspector

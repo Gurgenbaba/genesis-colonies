@@ -159,14 +159,14 @@ def _sanitize_total_in_cold_start_mode(mode: str) -> dict:
     return json.loads(result.stdout.strip().splitlines()[-1])
 
 
-def test_liquid_wealth_leaves_progression_total_only_at_atomic_active_cutover():
+def test_liquid_wealth_never_counts_as_progression():
+    """docs/SCORE_SYSTEM.md: storage is a separate wealth value in every economy mode."""
     legacy = _sanitize_total_in_cold_start_mode("legacy")
     shadow = _sanitize_total_in_cold_start_mode("shadow")
     active = _sanitize_total_in_cold_start_mode("active")
     assert legacy["resolved"] == "legacy", legacy
     assert shadow["resolved"] == "shadow", shadow
     assert active["resolved"] == "active", active
-    assert legacy["scores"]["total_score"] == 6, legacy
-    assert shadow["scores"]["total_score"] == 6, shadow
-    assert active["scores"]["resource_score"] == 1, active
-    assert active["scores"]["total_score"] == 5, active
+    for run in (legacy, shadow, active):
+        assert run["scores"]["resource_score"] == 1, run
+        assert run["scores"]["total_score"] == 5, run

@@ -15,6 +15,8 @@ from tests.test_fleet import _extra_colonies, _fund_planet, _planet_coords, _pla
 from game.fleet import build_distribute_route
 from game.fleet_calc import build_collect_route, calculate_total_cargo
 
+MULE_CARGO = calculate_total_cargo({'mule_courier': 1})
+
 @pytest.fixture
 def logistics_db(tmp_path, monkeypatch):
     db_path = tmp_path / 'logistics_test.db'
@@ -394,14 +396,14 @@ def test_logistics_preview_api_collect(logistics_db):
 
 
 def test_logistics_preview_collect_full_cargo_storage_cap(logistics_db):
-    """700 mules + storage-capped stock must not false not_enough_resources (screenshot)."""
+    """Mules for 3.5M + storage-capped stock must not false not_enough_resources (screenshot)."""
     import app as app_mod
 
     conn = db()
     uid = _player(conn=conn)
     hub, sources = _hub_and_sources(uid, conn, sources=1)
     source = int(sources[0])
-    _seed_ships(source, uid, {'mule_courier': 700}, conn=conn)
+    _seed_ships(source, uid, {'mule_courier': 3_500_000 // MULE_CARGO}, conn=conn)
     # Exact stock like storage-capped UI (2.4M each) — cargo 3.5M fills metal then crystal.
     _fund_planet(conn.cursor(), source, metal=2_400_000, crystal=2_400_000, fuel_cells=2_400_000)
     conn.commit()
@@ -620,7 +622,7 @@ def test_logistics_preview_distribute_ships_only_shows_cargo_capacity(logistics_
     assert body['ok'] is True
     preview = body.get('data', {}).get('preview') or {}
     assert preview.get('mode') == 'distribute'
-    assert preview.get('cargo_total') == 20000
+    assert preview.get('cargo_total') == 4 * MULE_CARGO
     assert preview.get('cargo_used') == 0
     assert preview.get('can_launch') is False
     assert preview.get('block_reason') == 'no_resources'
@@ -661,7 +663,7 @@ def test_logistics_preview_distribute_cargo_sums_requested_resources(logistics_d
     assert body['ok'] is True
     preview = body.get('data', {}).get('preview') or {}
     assert preview.get('cargo_used') == 150000
-    assert preview.get('cargo_total') == 50000
+    assert preview.get('cargo_total') == 10 * MULE_CARGO
     leg = (preview.get('legs') or [])[0]
     assert leg.get('resources') == {'metal': 50000, 'crystal': 50000, 'fuel_cells': 50000}
     assert leg.get('resources_requested') == {'metal': 50000, 'crystal': 50000, 'fuel_cells': 50000}
@@ -964,7 +966,7 @@ def test_distribute_auto_cargo_clamps_when_not_enough_cargo(logistics_db):
     conn = db()
     uid = _player(conn=conn)
     hub, targets = _hub_and_sources(uid, conn, sources=1)
-    _fund_planet(conn.cursor(), hub, metal=500000, crystal=50000, fuel_cells=20000)
+    _fund_planet(conn.cursor(), hub, metal=2 * MULE_CARGO, crystal=50000, fuel_cells=20000)
     _seed_ships(hub, uid, {'mule_courier': 1}, conn=conn)
     conn.commit()
     ok, reason, payload = distribute_resources(
@@ -972,13 +974,13 @@ def test_distribute_auto_cargo_clamps_when_not_enough_cargo(logistics_db):
         origin_planet_id=hub,
         target_planet_ids=targets,
         ships={},
-        resources={'metal': 100000, 'crystal': 0, 'fuel_cells': 0},
+        resources={'metal': MULE_CARGO + 95000, 'crystal': 0, 'fuel_cells': 0},
         resources_mode='equal',
         ships_selection_mode='auto_cargo',
         conn=conn,
     )
     assert ok, reason
-    assert payload['delivered_total']['metal'] == 5000
+    assert payload['delivered_total']['metal'] == MULE_CARGO
     assert payload['delivered_total']['crystal'] == 0
     conn.close()
 
@@ -1248,15 +1250,16 @@ def test_distribute_resources_applies_galaxy_directive_cargo_bonus(logistics_db)
 
     Manual mode has no clamp_to_cargo — 'equal' requests a fixed amount that must
     fit under cargo cap or the send is rejected. Request an amount between the
-    unboosted cap (10 ships x 5000 = 50000) and the boosted cap (x1.5 = 75000) so
+    unboosted cap (10 ships) and the boosted cap (x1.5) so
     the fix is proven by unboosted failing and boosted succeeding, not just a ratio.
     """
+    requested = 12 * MULE_CARGO
     conn = db()
     uid = _player(conn=conn)
     hub = int(get_planets_by_player(uid, conn=conn)[0]["id"])
     _unlock_expansion_for_colonize(conn, uid, slots=1)
     target = _second_colony(uid, conn=conn)
-    _fund_planet(conn.cursor(), hub, metal=60_000, crystal=0, fuel_cells=1_000_000)
+    _fund_planet(conn.cursor(), hub, metal=requested, crystal=0, fuel_cells=1_000_000)
     _seed_ships(hub, uid, {"mule_courier": 10}, conn=conn)
     galaxy = _planet_coords(hub, conn=conn)[0]
     conn.commit()
@@ -1265,7 +1268,7 @@ def test_distribute_resources_applies_galaxy_directive_cargo_bonus(logistics_db)
     conn = db()
     ok, reason, payload = distribute_resources(
         player_id=uid, origin_planet_id=hub, target_planet_ids=[target],
-        ships={"mule_courier": 10}, resources={"metal": 60_000, "crystal": 0, "fuel_cells": 0},
+        ships={"mule_courier": 10}, resources={"metal": requested, "crystal": 0, "fuel_cells": 0},
         resources_mode="equal", ships_selection_mode="manual", conn=conn,
     )
     assert not ok
@@ -1277,7 +1280,7 @@ def test_distribute_resources_applies_galaxy_directive_cargo_bonus(logistics_db)
     conn = db()
     ok2, reason2, payload2 = distribute_resources(
         player_id=uid, origin_planet_id=hub, target_planet_ids=[target],
-        ships={"mule_courier": 10}, resources={"metal": 60_000, "crystal": 0, "fuel_cells": 0},
+        ships={"mule_courier": 10}, resources={"metal": requested, "crystal": 0, "fuel_cells": 0},
         resources_mode="equal", ships_selection_mode="manual", conn=conn,
     )
     assert ok2, reason2
@@ -1287,4 +1290,4 @@ def test_distribute_resources_applies_galaxy_directive_cargo_bonus(logistics_db)
     conn.commit()
     conn.close()
 
-    assert delivered_total == pytest.approx(60_000, rel=0.02)
+    assert delivered_total == pytest.approx(requested, rel=0.02)

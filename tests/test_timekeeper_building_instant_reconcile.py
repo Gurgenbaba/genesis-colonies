@@ -12,8 +12,8 @@ def _read(rel: str) -> str:
 
 def test_bridge_loads_after_existing_instant_feedback_layer():
     rail = _read("templates/partials/header_icon_rail.html")
-    instant = "filename='js/core/instant_feedback.js'"
-    bridge = "filename='js/core/timekeeper_building_instant_reconcile.js'"
+    instant = "asset('js/core/instant_feedback.js'"
+    bridge = "asset('js/core/timekeeper_building_instant_reconcile.js'"
     assert instant in rail
     assert bridge in rail
     assert rail.index(instant) < rail.index(bridge)

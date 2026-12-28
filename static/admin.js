@@ -5019,6 +5019,8 @@
     const res = await adminPost("/api/admin/messages/broadcast", {
       subject,
       body,
+      subject_en: (qs("#admin-messages-broadcast-subject-en")?.value || "").trim(),
+      body_en: (qs("#admin-messages-broadcast-body-en")?.value || "").trim(),
       confirm: true,
     });
     if (res.ok) {
@@ -5027,7 +5029,10 @@
         t("admin_messages_broadcast_ok", "System-Broadcast gesendet (%(count)s Spieler).").replace("%(count)s", String(count)),
         "success"
       );
-      if (qs("#admin-messages-broadcast-subject")) qs("#admin-messages-broadcast-subject").value = "";
+      for (const id of ["subject", "subject-en", "body-en"]) {
+        const field = qs(`#admin-messages-broadcast-${id}`);
+        if (field) field.value = "";
+      }
       if (qs("#admin-messages-broadcast-body")) qs("#admin-messages-broadcast-body").value = "";
       const confirmEl = qs("#admin-messages-broadcast-confirm");
       if (confirmEl) confirmEl.checked = false;

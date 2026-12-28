@@ -248,25 +248,26 @@ def test_battle_pass_op_success_skips_expensive_hud_live_state():
 
 def test_mine_evolution_pg_request_cache_batches_rank_reads(monkeypatch):
     from game import db as db_module
-    from game.mine_evolution import service
+    from game.mine_evolution import nodebuster, service
 
     app = Flask(__name__)
     monkeypatch.setattr(db_module, "get_db_backend", lambda: "postgres")
-    monkeypatch.setattr(service, "schema_ready", lambda _conn: True)
+    monkeypatch.setattr(nodebuster, "schema_ready", lambda _conn: True)
 
     class Cursor:
         def __init__(self):
-            self.calls = 0
+            self.tables = []
 
         def execute(self, sql, params=()):
-            assert "SELECT building_type, evolution_rank FROM planet_mine_evolution" in str(sql)
-            self.calls += 1
+            self.tables.append(str(sql).split("FROM", 1)[1].split()[0])
             return self
 
         def fetchall(self):
+            if self.tables[-1] != "planet_mine_ascension_state":
+                return []
             return [
-                {"building_type": "metal_mine", "evolution_rank": 2},
-                {"building_type": "crystal_mine", "evolution_rank": 1},
+                {"building_type": "metal_mine", "ascension_count": 2},
+                {"building_type": "crystal_mine", "ascension_count": 1},
             ]
 
     class Conn:
@@ -282,7 +283,8 @@ def test_mine_evolution_pg_request_cache_batches_rank_reads(monkeypatch):
         assert service.get_evolution_rank(7, "crystal_mine", conn=conn) == 1
         assert service.get_evolution_rank(7, "fuel_cell_plant", conn=conn) == 0
 
-    assert conn.cur.calls == 1
+    # One bulk snapshot (state + skills) for the whole request.
+    assert conn.cur.tables == ["planet_mine_ascension_state", "planet_mine_ascension_skills"]
 
 
 def test_pg_write_invalidator_clears_mine_rank_memo():

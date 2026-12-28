@@ -43,7 +43,7 @@ def evo_db(tmp_path, monkeypatch):
     gdb._DB_PATH = None
 
 
-def test_cumulative_planet_research_totals_match_level_costs():
+def test_cumulative_planet_research_totals_match_level_costs(evo_db):
     metal = crystal = 0
     for level in range(1, 3):
         m, c = compute_planet_research_cost("industry_t1_automation", level)
@@ -98,7 +98,7 @@ def test_planet_score_from_planet_research_levels(evo_db):
     conn.close()
 
 
-def test_ascension_cost_resources_machine_ascension():
+def test_ascension_cost_resources_machine_ascension(evo_db):
     cost = ascension_cost_resources("machine_ascension")
     assert cost == {"metal": 5_000_000, "crystal": 3_000_000, "fuel_cells": 0}
     assert score_from_cost_dict(cost) == 3333 + 3000

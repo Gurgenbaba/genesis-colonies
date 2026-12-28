@@ -791,7 +791,7 @@ def test_roll_preview_contains_real_reward(inventory_db, monkeypatch):
     assert winning["key"] in {str(r["reward_key"]) for r in rewards}
 
 
-def test_open_container_response_still_has_state_and_inventory(inventory_db, monkeypatch):
+def test_open_container_response_has_state_and_new_container_amounts(inventory_db, monkeypatch):
     client, uid, _ = _login_client(inventory_db, monkeypatch)
     conn = db()
     grant_inventory_item(uid, "container_rare", 1, conn=conn)
@@ -809,9 +809,12 @@ def test_open_container_response_still_has_state_and_inventory(inventory_db, mon
     data = res.get_json()
     assert data["ok"] is True
     assert "state" in data
-    assert "inventory" in data
-    assert isinstance(data["inventory"], dict)
-    assert "containers" in data["inventory"]
+    # Slim click response since #411; the full vault is loaded behind the loot animation.
+    assert "inventory" not in data
+    assert isinstance(data["containers"], list)
+    assert all(int(c["amount"]) == 0 for c in data["containers"] if c["item_key"] == "container_rare")
+    vault = client.get("/api/inventory/state").get_json()["inventory"]
+    assert "containers" in vault
 
 
 def test_roll_preview_does_not_change_reward_outcome(inventory_db):

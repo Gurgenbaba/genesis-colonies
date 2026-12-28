@@ -305,7 +305,7 @@ def test_v093_seed_idempotent_and_timeline_top(news_db):
     assert any("Secret Vault" in str(b) for b in bullets)
 
 
-def test_release_pack_localized_for_game_locale(news_db):
+def test_release_pack_localized_for_game_locale(news_db, monkeypatch):
     from game.i18n import set_request_locale
     from game.universe_news import news_page_payload
     from game.universe_news_packs import get_pack_locale
@@ -356,6 +356,7 @@ def test_release_pack_localized_for_game_locale(news_db):
     assert de_bullets != en_bullets
 
     set_request_locale("en")
+    monkeypatch.setattr("game.universe_news.WHATS_NEW_MAX_AGE_S", 10**9)  # the pack carries its old release date
     wn = whats_new_payload()
     assert wn.get("show") is True
     titles = [h.get("title") for h in wn.get("highlights") or []]
@@ -398,3 +399,34 @@ def test_publish_release_indexed_source_ref(news_db):
     assert "release:v9.8:added:0" in refs
     assert "release:v9.8:added:1" in refs
     assert "release:v9.8:changed:0" in refs
+
+
+def test_boss_news_read_all_events_at_once_and_keep_their_language(news_db):
+    """The news page asked for every boss on its own: 1.5 seconds with a few hundred entries."""
+    import game.world_boss as wb
+
+    conn = dbmod.db()
+    keys = [row["boss_key"] for row in conn.execute("SELECT boss_key FROM world_boss_definitions ORDER BY boss_key;").fetchall()]
+    assert len(keys) > 1
+    for i, key in enumerate(keys, start=1):
+        conn.execute(
+            """INSERT INTO world_boss_events (id, boss_key, status, galaxy, system, position, max_hp, current_hp, starts_at, ends_at, created_at, updated_at)
+               VALUES (?, ?, 'expired', 1, ?, 5, 100, 100, 1, 2, 1, 1);""",
+            (900 + i, key, i),
+        )
+        create_news(title="old", body="old", category="EVENT", badge="EVENT", source_ref=f"world_boss:spawn:{900 + i}", conn=conn)
+    create_news(title="gone", body="gone", category="EVENT", badge="EVENT", source_ref="world_boss:spawn:777", conn=conn)
+    conn.commit()
+
+    alone = {e["id"]: (e["title"], e["body"]) for e in (get_news_entry(row["id"], locale="de", conn=conn) for row in conn.execute("SELECT id FROM universe_news;").fetchall())}
+    asked = []
+    conn.set_trace_callback(lambda sql: asked.append(sql) if "FROM world_boss_events" in sql else None)
+    entries = list_news(limit=800, locale="de", conn=conn)
+    conn.set_trace_callback(None)
+    conn.close()
+    assert len(asked) == 1
+    assert {e["id"]: (e["title"], e["body"]) for e in entries} == alone
+    titles = {e["title"] for e in entries}
+    assert "gone" in titles and "old" not in titles
+    assert wb.world_boss_news_ref("world_boss:defeat:12") == ("defeat", 12)
+    assert wb.world_boss_news_ref("world_boss:tame:x")[1] == wb.world_boss_news_ref("release:1")[1] == 0

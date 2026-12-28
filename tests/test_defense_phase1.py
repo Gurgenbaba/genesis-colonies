@@ -206,15 +206,16 @@ def test_api_defense_build_returns_state(defense_db, monkeypatch):
     assert 'defenses' in data
     assert data['queue']['summary']['count'] >= 1
 
-def test_main_js_defense_uses_apply_action_state_and_cleanup():
+def test_defense_page_script_uses_apply_action_state_and_cleanup():
     from pathlib import Path
-    src = (Path(__file__).resolve().parents[1] / 'static' / 'main.js').read_text(encoding='utf-8')
-    assert 'GC.registerCleanup(stopDefenseTimers)' in src
+    src = (Path(__file__).resolve().parents[1] / 'static' / 'js' / 'pages' / 'defense.js').read_text(encoding='utf-8')
+    assert 'GC.registerCleanup(GC.stopDefenseTimers)' in src
     assert '"/api/defense/build"' in src
     assert '"/api/defense/cancel"' in src
-    assert 'applyActionState(res, "defense_build")' in src
+    assert 'applyActionState(buildRes, "defense_build")' in src
     assert 'applyActionState(res, "defense_cancel")' in src
     assert 'GC.modules.defense = initDefense' in src
+
 
 def test_locked_defense_catalog_exposes_requirements_items(defense_db):
     from game.defense_page import _locked_defense_catalog

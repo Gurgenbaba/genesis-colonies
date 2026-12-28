@@ -40,14 +40,15 @@ def test_shipyard_service_keeps_caller_owned_transaction_contract():
 
 def test_trader_exchange_input_preserves_large_decimal_amount_exactly():
     src = _read("static/main.js")
-    assert 'inp.maxLength = inp.id === "gc-exchange-amount" ? 96 : 20;' in src
-    assert 'if (inp.id === "gc-exchange-amount") {' in src
-    assert "formatNumber(BigInt(digits))" in src
-    assert 'const amountDigits = String(amountInput.value || "")' in src
-    assert "amount: amountDigits" in src
-
-
-def test_exchange_server_accepts_decimal_string_via_python_int_contract():
-    src = _read("app.py")
-    block = _block(src, '@app.route("/api/exchange", methods=["POST"])', "\n\n@app.route(")
-    assert 'amount = int(data.get("amount") or 0)' in block
+    # The shared number input keeps every digit (BigInt) and has no length cap.
+    assert "maxLength = 20" not in src
+    ensure = src.split("function ensureFormattedNumberInput", 1)[1].split("\n  }\n", 1)[0]
+    assert 'inp.removeAttribute("maxlength");' in ensure
+    clamp = src.split("function clampGameplayIntegerInput", 1)[1].split("\n  }\n", 1)[0]
+    assert "gameplayBigInt(value)" in clamp
+    assert "Number(" not in clamp and "parseInt" not in clamp
+    # The exchange form sends the exact digits.
+    panel = src.split("function initExchangePanel()", 1)[1]
+    submit = panel.split('form.addEventListener("submit"', 1)[1].split("setGameplayIntegerInput", 1)[0]
+    assert 'const amount = readGameplayIntegerInput(amountInput, "0");' in submit
+    assert "JSON.stringify({ direction: dir, from, to, amount })" in submit

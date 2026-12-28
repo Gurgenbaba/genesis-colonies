@@ -230,6 +230,7 @@ UI: countdown via `data-countdown-at` when idle; `event.ends_at` countdown when 
 ```yaml
 ---
 codex_id: world_boss
+title: "World Boss"
 band: III
 difficulty: intermediate
 estimated_read: 5 min
@@ -256,25 +257,23 @@ teaser_key: codex_unlock_world_boss_teaser
 
 ## Quick Help
 
-**World Boss**-Events sind serverweite PvE-Begegnungen: alle Commander teilen sich den Boss, treffen ihn in der Encounter-Stage und sammeln Beitrag für Meta-Belohnungen.
+Greif den Boss zusammen mit allen an. Deine Schiffe gehen dabei nicht verloren.
 
 ## Summary
 
-Unter `/world-boss` öffnet die **Encounter Stage**: ein aktiver Boss mit gemeinsamer Lebensleiste, Wellen-Angriffen aus deinem Hangar und Boards für persönlichen sowie Allianz-Beitrag. Bosse erscheinen in der Galaxie und bleiben nur für ein LiveOps-Fenster aktiv. Nach Sieg oder Ablauf kannst du Belohnungen claimen — Container und Meta-Items, keine Schiffe und keine Rohstoff-Stacks.
+Der **World Boss** ist ein riesiger Gegner, den alle Spieler gemeinsam bekämpfen. Wer Schaden macht, bekommt eine Belohnung.
 
 ## Why
 
-World Boss verbindet LiveOps, Community-DPS und Meta-Progression. Du kämpfst nicht allein um einen lokalen Slot — der Server teilt ein Event, und dein Beitrag zählt für Ränge, Allianz-XP und Claim-Tiers. Catch und Titan-Companions sind der Retention-Loop danach (eigener Codex-Eintrag).
+Du gewinnst Container, ohne Schiffe zu verlieren.
 
 ## How it works
 
-- Öffne **World Boss** in der Navigation oder folge dem Deep-Link aus der Galaxie, wenn ein Boss-Slot sichtbar ist.
-- **Angriff:** sofortiger Encounter-Schlag — Schiffe bleiben im Hangar (Community-DPS, keine Verluste auf diesem Pfad). Cooldown und Wellenlimit setzt der Server.
-- **Auto-Angriff:** optional serverseitig; der nächste Schlag folgt, wenn der Cooldown frei ist.
-- **Beitrag:** Schaden und Ränge pflegt nur der Server; Allianz-Mitglieder aggregieren gemeinsam.
-- **Phasen:** die Stage zeigt Phase und Aura — bei kritischer Phase wird **Zähmung** möglich (siehe Titans).
-- **Belohnungen:** nach `defeated` oder `expired` (mit Beitrag) claimen — Tiers für Teilnahme, Top-Beiträge, Allianz-Top und Entdecker. Die UI zeigt deine Outlook und den Katalog.
-- Idle-State: Countdown bis zum nächsten Spawn-Fenster; Hilfe-Modal erklärt die Stage ohne Formeln.
+- Öffne **World Boss** und schau, ob einer aktiv ist.
+- Wähle Kampfschiffe vom aktiven Planeten und greif an. Sie bleiben zu Hause und gehen nicht verloren.
+- Nach einem Angriff wartest du 5 Minuten. Pro Boss hast du bis zu 40 Angriffe.
+- Der **Auto-Angriff** übernimmt die Wiederholungen.
+- Ist der Kampf vorbei, hol deine Belohnung ab.
 
 ## Related Systems
 
@@ -286,34 +285,34 @@ World Boss verbindet LiveOps, Community-DPS und Meta-Progression. Du kämpfst ni
 
 ## Commander Tips
 
-- Aktiven Boss früh angreifen — Beitrag und Ränge bauen sich über das Fenster auf.
-- Allianz-Beitrag zählt für gemeinsame Tiers; koordiniert Waves, wenn ihr den Ally-Top wollt.
-- Entdecker-Bonus braucht Expedition-Fund **und** eigenen Schaden.
+- Fang früh an. Ein Boss bleibt normalerweise 48 Stunden.
+- Mehr Kampfschiffe machen mehr Schaden.
+- Greif zusammen mit deiner Allianz an, dafür gibt es Extra-Belohnungen.
 
 ## FAQ
 
-**Verliere ich Schiffe beim World-Boss-Angriff?**
-Nein — der Instant-Pfad zieht keine Hangar-Verluste. Schiffe werden nur für die Schlagkraft gelesen.
+**Verliere ich Schiffe?**
+Nein.
 
 **Wo finde ich den Boss?**
-Aktive Events erscheinen in der Galaxie und auf `/world-boss`. Deep-Links führen zur Encounter Stage.
+Unter **World Boss** und in der Galaxie.
 
-**Wann kann ich belohnen claimen?**
-Wenn das Event besiegt oder abgelaufen ist und du Beitrag geleistet hast — oder automatisch nach erfolgreicher Zähmung für alle Schaden-Teilnehmer.
+**Wann bekomme ich meine Belohnung?**
+Wenn der Boss besiegt oder seine Zeit um ist und du Schaden gemacht hast.
 
 ## Discord Summary
 
-**World Boss — serverweite Encounter Stage**
+**World Boss**
 
-`/world-boss`: gemeinsamer Boss, Instant-Angriffe ohne Hangar-Verlust, Beitragsboards, Claim-Tiers. Galaxie zeigt aktive Slots. Catch/Titans = eigener Codex.
+Der **World Boss** ist ein riesiger Gegner, den alle Spieler gemeinsam bekämpfen. Wer Schaden macht, bekommt eine Belohnung.
 
----
 
 ## Player Article
 
 ```yaml
 ---
 codex_id: titans
+title: "Titanen"
 band: III
 difficulty: intermediate
 estimated_read: 4 min
@@ -341,23 +340,23 @@ teaser_key: codex_unlock_titans_teaser
 
 ## Quick Help
 
-**Titans** (Boss-Companions) entstehen durch Zähmung in der World-Boss-Stage. Gezähmte Titans leben auf der Overview — Missionen bringen **Ark-Token** für den Free Shop.
+Zähme einen geschwächten World Boss und schick ihn auf Einsätze.
 
 ## Summary
 
-Wenn ein World Boss in die kritische Phase fällt, kannst du einen **Catch**-Versuch starten (Timekeeper-Kosten, Chance und Cooldown setzt der Server). Erfolg bindet den Titan an dich: Flavor-Companion ohne Kampf- oder Flottenboni. Auf der **Overview** erscheinen Hotspots und Klick-SFX nur für **deine eigenen** Titans; gesperrte Silhouetten markieren noch nicht gezähmte Bosse. Missionen (Patrouille, Strike, Void Run) laufen serverseitig und zahlen bei Erfolg Ark-Token (`story_scrap_token`) — dieselbe Währung wie Story/Free Shop.
+**Titanen** sind World Bosse, die du gezähmt hast. Sie leben bei dir und du schickst sie auf Einsätze.
 
 ## Why
 
-Titans verlängern den World-Boss-Loop: Fight → Catch → Overview-Präsenz → Mission → Meta-Währung. Sie sind Prestige und Side-Content, kein zweites Combat-System.
+Einsätze bringen **Ark-Token** für den Free Shop.
 
 ## How it works
 
-- **Catch:** nur bei aktivem Event in kritischer Phase, freier Companion-Kapazität und ohne bestehenden Besitz dieses Boss-Keys.
-- **Kapazität:** startet niedrig; Shop-SKU kann Slots erweitern (Deckel serverseitig).
-- **Overview:** Landschafts-Hotspots + Popover mit Flavor und drei Mission-Karten — Interaktion und SFX nur für **owned** Titans.
-- **Missionen:** Start/Claim über Overview oder API; eine Mission pro Companion; Erfolg → Ark-Token, Misserfolg → kein Token.
-- Keine Combat-/Fleet-Stat-Buffs durch Companions.
+- Warte, bis ein World Boss höchstens noch ein Viertel seines Lebens hat.
+- Versuch, ihn zu zähmen. Ein Versuch kostet 10 Stunden **Timekeeper**-Zeit und klappt in 10 Prozent der Fälle.
+- Nach einem Fehlversuch wartest du eine Stunde.
+- Schick deinen Titanen auf einen Einsatz. Längere Einsätze bringen mehr, gehen aber öfter schief.
+- In der **Titanenhalle** fliegst du Einsätze selbst und verbesserst deinen Titanen mit Splittern.
 
 ## Related Systems
 
@@ -368,23 +367,23 @@ Titans verlängern den World-Boss-Loop: Fight → Catch → Overview-Präsenz �
 
 ## Commander Tips
 
-- Catch erst planen, wenn Timekeeper und Kapazität reichen — Fehlversuche starten den Catch-Cooldown.
-- Mission-Varianten tauschen Dauer gegen Risiko; längere Runs lohnen sich nur, wenn du Claim-Zeiten einhalten kannst.
-- Overview-Hotspots sind kein Galaxie-Kampf — nur Companion-Missionen.
+- Spare genug Timekeeper-Zeit, bevor du es versuchst.
+- Halte einen Platz für einen neuen Titanen frei.
+- Wähle kurze Einsätze, wenn du sichergehen willst.
 
 ## FAQ
 
-**Geben Titans Kampfboni?**
-Nein. Flavor, Overview-Präsenz und Ark-Token-Missionen — keine Weapon-/Fleet-Mods.
+**Helfen Titanen in Flottenkämpfen?**
+Nein, sie machen deine Flotten nicht stärker.
 
-**Warum höre ich keinen Klick-SFX auf einem Hotspot?**
-SFX und Mission-Popover gelten nur für **gezähmte** Titans. Silhouetten ohne Besitz bleiben locked.
+**Wie viele Titanen kann ich haben?**
+Am Anfang einen. Im Shop gibt es weitere Plätze, bis zu vier.
 
-**Wohin mit Ark-Token?**
-Free-Shop-Tab unter `/shop` (Story-Owner) — nicht der EUR-Payment-Katalog.
+**Wofür sind Ark-Token?**
+Du löst sie im **Shop** unter **Free Shop** ein.
 
 ## Discord Summary
 
-**Titans — Companions, Overview, Ark-Token**
+**Titanen**
 
-World-Boss-Catch → eigener Titan. Overview-Hotspots/SFX nur für owned. Missionen → Ark-Token für Free Shop. Keine Combat-Buffs.
+**Titanen** sind World Bosse, die du gezähmt hast. Sie leben bei dir und du schickst sie auf Einsätze.

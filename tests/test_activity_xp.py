@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 import pytest
 
 from game.activity_xp import (
@@ -42,7 +43,7 @@ def _player(conn=None):
     own = conn is None
     if own:
         conn = db()
-    ok, err, user = create_user(f"axp_{id(conn)}", "test-pass-123")
+    ok, err, user = create_user(f"axp_{uuid.uuid4().hex[:7]}", "test-pass-123")
     assert ok, err
     uid = int(user["id"])
     ensure_player_and_homeworld(uid, player_name="AxpTester", conn=conn)

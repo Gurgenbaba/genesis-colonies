@@ -171,3 +171,83 @@ Der PR-Gate prüft insbesondere:
 - [COMBAT_SYSTEM.md](COMBAT_SYSTEM.md)
 - [ALLIANCE_SYSTEM.md](ALLIANCE_SYSTEM.md)
 - [GC-822_LIVE_ECONOMY_QA.md](GC-822_LIVE_ECONOMY_QA.md)
+
+## Player Article
+
+```yaml
+---
+codex_id: ranking
+title: "Ranking"
+band: III
+difficulty: beginner
+estimated_read: 3 min
+surfaces:
+  - quick_help
+  - codex
+  - faq
+  - commander_tips
+  - discord
+routes:
+  - ranking_view
+related_codex:
+  - resources
+  - buildings
+  - fleet
+  - defense
+  - world_boss
+  - alliance
+terminology: GENESIS_TERMINOLOGY
+unlock:
+  type: route_visit
+  route: ranking_view
+teaser_key: codex_unlock_ranking_teaser
+---
+```
+
+## Quick Help
+
+Punkte gibt es für alles, was du gebaut hast. Rohstoffe im Lager zählen nicht.
+
+## Summary
+
+Das **Ranking** vergleicht alle Spieler nach Punkten. Punkte bekommst du für das, was du gebaut hast.
+
+## Why
+
+Du siehst, wie stark du bist und mit wem du dich messen kannst.
+
+## How it works
+
+- Öffne **Ranking** und such deinen Platz.
+- Gebäude, Forschung, Schiffe, Verteidigung und Planetenentwicklung zählen.
+- Rohstoffe im Lager zählen nicht. Punkte gibt es erst, wenn du sie verbaust.
+- Andere Tabellen zeigen einzelne Bereiche, zum Beispiel Schaden am **World Boss** oder Allianzen.
+
+## Related Systems
+
+- resources
+- buildings
+- fleet
+- defense
+- world_boss
+- alliance
+
+## Commander Tips
+
+- Rohstoffe, die nur herumliegen, bringen keine Punkte.
+- Angreifen kannst du Spieler mit einem Fünftel bis zum Fünffachen deiner Punkte.
+- Wer 3 Tage nicht da war, gilt als inaktiv.
+
+## FAQ
+
+**Bekomme ich Punkte fürs Tauschen?**
+Nein. Es zählt nur, was du mit den Rohstoffen baust.
+
+**Warum habe ich Punkte verloren?**
+Du hast Schiffe oder Verteidigung verloren oder Schiffe verkauft.
+
+## Discord Summary
+
+**Ranking**
+
+Das **Ranking** vergleicht alle Spieler nach Punkten. Punkte bekommst du für das, was du gebaut hast.

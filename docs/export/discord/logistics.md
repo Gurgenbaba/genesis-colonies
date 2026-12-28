@@ -1,3 +1,3 @@
-**Logistik — Collect und Distribute**
+**Logistik**
 
-`/logistics`: Ressourcen zwischen eigenen Kolonien. Collect = Quellen → Hub; Distribute = Hub → Ziele. Cargo-only, auto_cargo, ein Slot pro Leg. Orbitalwerft-Freischaltung wie Fleet.
+Mit der **Logistik** bewegst du Rohstoffe zwischen deinen eigenen Planeten, auch bei mehreren auf einmal.

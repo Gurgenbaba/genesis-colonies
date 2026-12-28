@@ -128,6 +128,24 @@ def test_import_changelog_idempotent(timeline_db):
     assert second["skipped_versions"]
 
 
+def test_imported_changelog_is_readable_in_every_language(timeline_db):
+    """The changelog is German developer text; other languages get the written pack or only the version."""
+    from game.universe_news_packs import get_pack_locale
+
+    import_changelog_markdown(path=CHANGELOG)
+    intros = []
+    for locale in ("de", "en", "ru"):
+        pages = news_page_payload(locale=locale)["timeline"]
+        versions = {v["version_tag"]: v for year in pages for v in year["versions"]}
+        pack = get_pack_locale("v0.9.2", locale)
+        shown = {s["key"]: [e["display_title"] for e in s["entries"]] for s in versions["v0.9.2"]["sections"]}
+        assert len(shown["added"]) == len(pack["added"]) and versions["v0.9.2"]["intro"] == pack["intro"]
+        assert _sanitize_player_text(pack["added"][0]) in shown["added"]
+        assert bool(versions["v0.5"]["sections"]) is (locale == "de")
+        intros.append(versions["v0.5"]["intro"])
+    assert len(set(intros)) == 3 and all(intros)
+
+
 def test_whats_new_payload_latest_version(timeline_db):
     create_news(title="v0.8 — Alpha Polish", body="Major", version_tag="v0.8", is_major_release=True, badge="ALPHA")
     create_news(title="Fleet HUD", body="Fleet HUD", version_tag="v0.8", category="FEATURE")
@@ -498,3 +516,25 @@ def test_sidebar_template_has_release_fallback():
     assert "SIDEBAR_RELEASE is defined" in html
     assert "_release.href" in html
     assert "SIDEBAR_RELEASE.href" not in html
+
+
+def test_a_thousand_boss_messages_do_not_push_the_releases_off_the_page(timeline_db):
+    import time
+
+    now = int(time.time())
+    conn = dbmod.db()
+    conn.execute("DELETE FROM universe_news;")
+    conn.commit()
+    conn.close()
+    create_news(title="v0.9.3 — Release", body="Neu", version_tag="v0.9.3", is_major_release=True, published_at=now - 9_000_000)
+    conn = dbmod.db()
+    conn.executemany(
+        "INSERT INTO universe_news (title, body, published_at, created_at, category, source_ref, audience) "
+        "VALUES ('Boss', 'Boss', ?, ?, ?, ?, 'player');",
+        [(now - i, now - i, "EVENT" if i % 2 else "", f"world_boss:spawn:{i}") for i in range(1000)],
+    )
+    conn.commit()
+    conn.close()
+    assert [v["version_tag"] for year in news_page_payload(locale="de")["timeline"] for v in year["versions"]] == ["v0.9.3"]
+    assert whats_new_payload() == {"ok": True, "show": False}  # over three months old: on the page, not as a pop-up
+    assert all(str(e["source_ref"]).startswith("world_boss:") for e in list_news(limit=50))  # other lists keep them

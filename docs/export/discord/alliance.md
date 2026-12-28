@@ -1,3 +1,3 @@
-**Allianz — Hub, Pool, Projekte, Diplomatie**
+**Allianz**
 
-`/alliance`: Ränge, Spenden vom aktiven Planeten, ein Projekt, EffectResolver-Boni, NAP/Bündnis/Krieg mit Fleet-Hooks.
+Eine **Allianz** ist eine Gruppe von Spielern, die gemeinsam wächst. Ihr teilt euch eine Kasse, baut Projekte und klärt Frieden oder Krieg mit anderen Allianzen.

@@ -153,6 +153,7 @@ Stripe + PayPal Checkout set the **same** entitlement flag via `battle_pass.unlo
 ```yaml
 ---
 codex_id: liveops_retention
+title: "Season Pass & Login"
 band: II
 difficulty: beginner
 estimated_read: 4 min
@@ -179,24 +180,23 @@ teaser_key: codex_unlock_liveops_retention_teaser
 
 ## Quick Help
 
-**Login-Kalender** (`/login-rewards`) und **Battle Pass** (`/premium`) sind die Free-to-Play LiveOps-Schiene: tägliche Anwesenheit und Season-Ops für Meta-Belohnungen.
+Hol täglich dein Login-Geschenk ab und steige im **Season Pass** auf.
 
 ## Summary
 
-Der Login-Kalender ist eine rollierende Anwesenheits-Strecke: ein Claim pro UTC-Tag, streng sequentiell; Lücken setzen den Streak zurück. Meilenstein-Tage liefern stärkere Container und Timekeeper-nahe Rewards. Der **Battle Pass** hat Free- und Premium-Track, Season-Ops (täglich/wöchentlich) plus sanften Aktivitäts-Drip. Premium schaltet denselben Entitlement-Pfad frei wie der Shop — keine zweite Währung. Belohnungen bleiben Meta (Booster, Container, Cosmetics), keine Schiffe oder Ferronit-Stacks.
+Für jeden Tag, an dem du spielst, gibt es eine Login-Belohnung. Im **Season Pass** sammelst du Erfahrung und schaltest weitere Belohnungen frei.
 
 ## Why
 
-Retention ohne Pay-to-Win: High Command begrüßt dich täglich, die Season belohnt aktives Spielen. Paid ist Convenience und FOMO, Free bleibt wertvoll.
+Regelmäßiges Spielen wird belohnt.
 
 ## How it works
 
-- **`/login-rewards`:** Kalender mit claimed / claimable / locked; Server-Events können als Overlay erscheinen (read-only).
-- Claim nur für den nächsten fälligen Tag — kein Aufholen verpasster Tage.
-- **`/premium`:** horizontales Trackboard Free/Premium, Season-Ops-Karten, Claim für Level und Ops.
-- XP kommt aus Ops und begrenztem Aktivitäts-Drip — Anzeige und Caps setzt der Server.
-- Premium mitten in der Season: bereits erreichte Premium-Stufen werden claimbar.
-- Nav-Badges signalisieren claimbare Ops/Rewards.
+- Öffne einmal am Tag **Login-Belohnungen** und hol dein Geschenk ab. Der Kalender hat 30 Tage.
+- Verpasst du einen Tag, beginnt er wieder bei Tag 1.
+- Öffne den **Season Pass** und erfülle Tages- und Wochenaufgaben.
+- Hol dir für jede Stufe eine Belohnung ab. Es gibt eine kostenlose Reihe und eine Premium-Reihe.
+- Endet eine Season, beginnt eine neue.
 
 ## Related Systems
 
@@ -207,23 +207,23 @@ Retention ohne Pay-to-Win: High Command begrüßt dich täglich, die Season belo
 
 ## Commander Tips
 
-- Login-Streak schützen — eine verpasste UTC-Nacht setzt dich zurück.
-- Daily Ops vor dem Offline-Gang claimen; Weekly parallel mitlaufen lassen.
-- Premium nur kaufen, wenn du die Season noch aktiv spielst — Mid-Season holt erreichte Stufen nach.
+- Der Tag wechselt um Mitternacht UTC.
+- Kaufst du Premium später, bekommst du auch die schon erreichten Stufen.
+- Mach zuerst die drei Tagesaufgaben, sie bringen am meisten Erfahrung.
 
 ## FAQ
 
-**Ist Battle Pass Pay-to-Win?**
-Nein. Tracks geben Meta/QoL/Cosmetics — keine Schiffe, Defense oder Rohstoff-Stacks als Paid-Power.
+**Brauche ich Premium?**
+Nein. Die kostenlose Reihe hat Belohnungen für alle.
 
-**Unterschied zu Imperial Directives?**
-Directives = rotierende Kommando-Ops mit eigenem Loot. Login/BP = Anwesenheit + Season-Track. Beide dürfen parallel laufen.
+**Was ist der Unterschied zu Imperialen Direktiven?**
+Es sind eigene Aufgaben mit eigenen Belohnungen. Du kannst beides machen.
 
-**Wo schalte ich Premium frei?**
-Shop-SKU Season Pass oder Admin/LiveOps — derselbe Entitlement-Flag.
+**Wo bekomme ich Premium?**
+Im **Shop**. Es gilt für die laufende Season.
 
 ## Discord Summary
 
-**LiveOps — Login-Kalender & Battle Pass**
+**Season Pass & Login**
 
-`/login-rewards` + `/premium`: tägliche Streak, Free/Premium-Tracks, Season Ops. Meta-Rewards only. Premium = Shop-Entitlement.
+Für jeden Tag, an dem du spielst, gibt es eine Login-Belohnung. Im **Season Pass** sammelst du Erfahrung und schaltest weitere Belohnungen frei.

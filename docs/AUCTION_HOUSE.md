@@ -13,6 +13,7 @@ Timed lootbox auctions: Commanders bid context-planet resources; winners receive
 ```yaml
 ---
 codex_id: auction
+title: "Auktionshaus"
 band: III
 difficulty: beginner
 estimated_read: 3 min
@@ -38,23 +39,23 @@ teaser_key: codex_unlock_auction_teaser
 
 ## Quick Help
 
-Das **Auktionshaus** unter `/auction-house` listet rotierende Lootbox-Container. Biete mit Ressourcen vom **aktiven Planeten** — Gewinner erhalten Inventar-Container.
+Biete im **Auktionshaus** Rohstoffe für Container. Das höchste Gebot gewinnt.
 
 ## Summary
 
-Auktionen bieten eine Live-Rotation von Meta-Containern (keine Event-Boxen). Du bietest Ferronit, Crytite oder Brennzellen vom Kontext-Planeten. Listings laufen aus; das höchste gültige Gebot gewinnt und die Box landet im **Inventar**. Keine Schiffe und keine Rohstoff-Stacks als Auktionsloot.
+Im **Auktionshaus** bietest du Rohstoffe für Container. Wenn die Zeit abläuft, gewinnt das höchste Gebot.
 
 ## Why
 
-Auktionen ergänzen einen zeitlich begrenzten Markt für Meta-Loot ohne zweite Ökonomie. Ressourcen-Gebote sinken Vermögen in Container, die du später öffnest — dieselbe Inventar-Pipeline wie andere Belohnungen.
+So machst du aus übrigen Rohstoffen Booster und Sammelstücke.
 
 ## How it works
 
-- Öffne **`/auction-house`** — aktive Listings, deine Gebote und Rotations-Countdown.
-- Gebote vom **aktiven Planeten**-Wallet; Mindeststeigerung und Bid-Limits sind serverseitig.
-- Nach Ende erhält der Gewinner den Container im Inventar; Verlierer behalten Ressourcen (außer überbotene Einsätze gemäß Serverlogik).
-- Event-Boxen erscheinen nie in der Rotation.
-- Nav-Badge kann neue Listings nach dem letzten Besuch markieren.
+- Wähle einen Planeten mit vielen Rohstoffen. Von dort wird dein Gebot bezahlt.
+- Öffne das **Auktionshaus** und such dir einen Container aus.
+- Gib dein Gebot ab. Jedes neue Gebot muss mindestens 5 Prozent höher sein.
+- Wirst du überboten, bekommst du deine Rohstoffe zurück.
+- Gewinnst du, liegt der Container in deinem **Inventar**.
 
 ## Related Systems
 
@@ -64,20 +65,20 @@ Auktionen ergänzen einen zeitlich begrenzten Markt für Meta-Loot ohne zweite �
 
 ## Commander Tips
 
-- Vor dem Bieten auf einen Planeten mit genug Ressourcen wechseln.
-- Restzeit beobachten — Last-Second-Raises sind üblich.
-- Gewonnene Boxen landen im Inventar — dort öffnen, nicht auf der Auktionsseite.
+- Prüfe vor dem Bieten den ausgewählten Planeten.
+- Auktionen laufen 6 bis 12 Stunden. Schau kurz vor Schluss noch einmal rein.
+- Gewonnene Container öffnest du im **Inventar**.
 
 ## FAQ
 
-**Kann ich hier Schiffe kaufen?**
-Nein — nur Meta-Container ins Inventar.
+**Kann ich Schiffe ersteigern?**
+Nein, nur Container.
 
-**Woher kommen die Ressourcen?**
-Vom aktiven (Kontext-)Planeten — Header-Switcher prüfen.
+**Welcher Planet bezahlt?**
+Der, den du beim Bieten ausgewählt hast.
 
 ## Discord Summary
 
-**Auktionshaus — zeitlich begrenzte Container-Gebote**
+**Auktionshaus**
 
-`/auction-house`: Rotation, Gebote mit Aktiv-Planeten-Ressourcen, Gewinn → Inventar. Keine Event-Boxen. Freischaltung nach erstem Besuch.
+Im **Auktionshaus** bietest du Rohstoffe für Container. Wenn die Zeit abläuft, gewinnt das höchste Gebot.

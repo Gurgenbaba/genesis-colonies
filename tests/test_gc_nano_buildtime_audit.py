@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import math
 import pytest
 
 from game.effects import EffectResolver
@@ -77,8 +78,8 @@ class TestNanoDiminishingRuntime:
         """Player report: ~16s on an 8:00 display ≈ marginal Nano 25→26 (~2.7%), not −25%."""
         monkeypatch.setattr(
             "game.economy_balance.power_build_seconds",
-            lambda _btype, _level: 480
-            * EffectResolver.nanofactory_build_speed(25),  # so nano25 display ≈ 480s
+            # Base times are whole seconds; round up so nano 25 displays exactly 480 s.
+            lambda _btype, _level: math.ceil(480 * EffectResolver.nanofactory_build_speed(25)),
         )
         t25 = _er({"nanofactory": 25}).get_build_time_seconds("metal_mine", 11)
         t26 = _er({"nanofactory": 26}).get_build_time_seconds("metal_mine", 11)

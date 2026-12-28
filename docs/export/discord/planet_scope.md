@@ -1,3 +1,3 @@
-**Planet Scope — aktive Welt vs. Imperium**
+**Aktiver Planet**
 
-Spielaktionen auf Gebäude, Ressourcen und Werft laufen über die **aktive Welt** (Header-Switcher). Account-Forschung und Flottenübersicht sind imperiumsweit. Homeworld = Genesis Ark. Planet Evolution zeigt die aktive Welt.
+Du steuerst immer einen **aktiven Planeten**. Gebäude, Schiffe, Verteidigung und Lager gehören zu diesem Planeten.

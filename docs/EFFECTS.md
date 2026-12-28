@@ -228,3 +228,70 @@ Run: `python -m pytest tests/test_effects.py tests/test_game_state_live.py tests
 4. Energy hint CSS class (`overview-energy-ok` / `low` / `zero`) changes without navigation.
 
 `static/main.js` `patchOverviewTable` / `patchOverviewEnergyHint` no-op when the overview partial is not in the DOM (PJAX on other pages); next poll on Overview patches cleanly.
+
+## Player Article
+
+```yaml
+---
+codex_id: threat_net
+title: "Radar"
+band: III
+difficulty: intermediate
+estimated_read: 2 min
+surfaces:
+  - quick_help
+  - codex
+  - faq
+routes:
+  - buildings_view
+  - fleet_view
+related_codex:
+  - fleet
+  - buildings
+  - combat
+terminology: GENESIS_TERMINOLOGY
+unlock:
+  type: building
+  building: radar_array
+teaser_key: codex_unlock_threat_net_teaser
+---
+```
+
+## Quick Help
+
+Das **Deep-Space-Radar-Array** zeigt dir fremde Flotten in deiner Nähe.
+
+## Summary
+
+Das **Radar** zeigt dir fremde Flotten in der Nähe deiner Planeten. Je höher es ist, desto weiter siehst du.
+
+## Why
+
+Du erkennst Gefahr früh und kannst deine Flotte in Sicherheit bringen.
+
+## How it works
+
+- Baue das **Deep-Space-Radar-Array**.
+- Jede Stufe bringt 2 Sternensysteme mehr Reichweite.
+- Du siehst Angriffe, Spionage und Stationierungen in Reichweite, mit Ziel und Ankunftszeit.
+- Je näher die Flotte und je höher dein Radar, desto mehr erfährst du: erst den Besitzer, später die Schiffe.
+- Ab Stufe 5 siehst du auch in die Nachbargalaxien.
+
+## Related Systems
+
+- fleet
+- buildings
+- combat
+
+## Commander Tips
+
+- Baue Radar zuerst dort, wo du viele Nachbarn hast.
+- Kommt ein Angriff, schick Schiffe und Rohstoffe weg oder verstärke deine Verteidigung.
+
+## FAQ
+
+**Werde ich ohne Radar gewarnt?**
+Ja. Flotten, die direkt zu deinen Planeten fliegen, siehst du immer.
+
+**Was bringt ein höheres Radar?**
+Du siehst weiter und erfährst mehr über die Flotten.

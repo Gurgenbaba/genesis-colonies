@@ -578,7 +578,7 @@ def refresh_player_score(player_id: int, conn=None) -> Dict[str, int]:
 
     try:
         scores = compute_player_scores(int(player_id), conn=conn)
-        upsert_player_scores(int(player_id), scores, conn=conn)
+        upsert_player_scores(int(player_id), scores, conn=conn, keep_kills=True)
         invalidate_player_score_cache(int(player_id))
         return scores
     finally:
@@ -641,7 +641,7 @@ def repair_player_score_totals(player_id: int, conn=None) -> bool:
         stored_total = _safe_int(row["score_total"])
         if stored_total == computed["total_score"]:
             return False
-        upsert_player_scores(int(player_id), computed, conn=conn)
+        upsert_player_scores(int(player_id), computed, conn=conn, keep_kills=True)
         if owns_conn:
             conn.commit()
         return True
@@ -850,6 +850,9 @@ def _recalculate_ranks_postgres_set_based(conn) -> int:
     """
     _ensure_score_rows(conn)
     cur = conn.cursor()
+    # GC-COMBAT-ONCE-001: the UPDATE below visits the rows in join order; a fight locks two of them
+    # by ascending player id. Take them all in that order first.
+    cur.execute("SELECT player_id FROM player_scores ORDER BY player_id FOR NO KEY UPDATE;")
     cur.execute(
         """
         WITH scored AS (
@@ -1880,7 +1883,17 @@ def get_playercard_ranking_snapshot(
         owns_conn = True
     try:
         scores = format_scores_for_playercard(read_player_scores(int(player_id), conn=conn))
-        category_ranks = get_player_category_ranks(int(player_id), conn=conn)
+        try:
+            category_ranks = get_player_category_ranks(int(player_id), conn=conn)
+        except sqlite3.OperationalError:
+            # A busy database costs the card its ranks, not the whole card.
+            logger.debug(
+                "playercard category ranks unavailable (player_id=%s)",
+                player_id,
+                exc_info=True,
+            )
+            row = conn.execute("SELECT COUNT(*) AS cnt FROM player_scores").fetchone()
+            category_ranks = {"total_players": int(row["cnt"] or 0)}
         rank = category_ranks.get("total")
         total_players = int(category_ranks.get("total_players") or 0)
         if rank is None:
@@ -2490,8 +2503,14 @@ def _total_score_sql(conn) -> str:
     return "COALESCE(ps.score_total, '0')"
 
 
-def upsert_player_scores(player_id: int, scores: Dict[str, int], conn=None) -> None:
-    """Persist score fields as decimal TEXT without sqlite3 int64 bindings."""
+def upsert_player_scores(
+    player_id: int, scores: Dict[str, int], conn=None, *, keep_kills: bool = False
+) -> None:
+    """Persist score fields as decimal TEXT without sqlite3 int64 bindings.
+
+    ``keep_kills`` (GC-COMBAT-ONCE-002): an existing row keeps its ``score_destroyed_raw``. Only
+    fights add to it; a refresh that writes back what it read earlier erases the fights in between.
+    """
     owns_conn = False
     if conn is None:
         conn = db()
@@ -2516,7 +2535,13 @@ def upsert_player_scores(player_id: int, scores: Dict[str, int], conn=None) -> N
         params = [int(player_id)] + [stored[key] for _, key in active]
         insert_columns = ", ".join(["player_id", *columns, "updated_at"])
         placeholders = ", ".join(["?"] * (1 + len(columns)) + ["strftime('%s','now')"])
-        updates = ", ".join([f"{column}=excluded.{column}" for column in columns] + ["updated_at=excluded.updated_at"])
+        source = {column: f"excluded.{column}" for column in columns}
+        if keep_kills and "score_destroyed_raw" in source:
+            for column in ("score_destroyed_raw", "score_destroyed"):  # the score is the raw value
+                source[column] = "player_scores.score_destroyed_raw"
+        updates = ", ".join(
+            [f"{column}={source[column]}" for column in columns] + ["updated_at=excluded.updated_at"]
+        )
         conn.execute(
             f"INSERT INTO player_scores ({insert_columns}) VALUES ({placeholders}) "
             f"ON CONFLICT(player_id) DO UPDATE SET {updates}",
@@ -2615,12 +2640,74 @@ def get_sorted_ranking_entries(limit: int = 100, offset: int = 0, conn=None) -> 
             conn.close()
 
 
+def _player_rank_in_sql(player_id: int, conn) -> Tuple[Optional[int], int]:
+    """Same order as below, counted by PostgreSQL (NUMERIC is exact) instead of loading every player."""
+
+    def number(column: str) -> str:
+        if not column_exists(conn, "player_scores", column):
+            return "0"
+        return f"GREATEST(0, CAST(COALESCE(ps.{column}, '0') AS NUMERIC))"
+
+    hidden_sql, hidden = "", ()
+    from .pirates.accounts import PIRATE_BOT_USERNAMES
+    from .pirates.settings import is_pirates_ai_hard_disabled
+
+    if is_pirates_ai_hard_disabled() and PIRATE_BOT_USERNAMES:
+        hidden = tuple(sorted(str(name) for name in PIRATE_BOT_USERNAMES))
+        hidden_sql = (
+            "WHERE NOT EXISTS (SELECT 1 FROM users pu WHERE pu.id = p.id AND pu.username IN ("
+            + ",".join("?" for _ in hidden)
+            + "))"
+        )
+    row = conn.execute(
+        f"""
+        WITH parts AS (
+            SELECT p.id AS player_id,
+                   {number("score_buildings")} AS building,
+                   {number("score_research")} AS research,
+                   {number("score_fleet")} + {number("score_defense")} + {number("score_planet_evolution")} AS other
+            FROM players p
+            LEFT JOIN player_scores ps ON ps.player_id = p.id
+            {hidden_sql}
+        ), me AS (
+            SELECT * FROM parts WHERE player_id = ?
+        )
+        SELECT COUNT(*) AS total_players,
+               COUNT(me.player_id) AS found,
+               COALESCE(SUM(CASE
+                   WHEN a.building + a.research + a.other > me.building + me.research + me.other THEN 1
+                   WHEN a.building + a.research + a.other < me.building + me.research + me.other THEN 0
+                   WHEN a.building > me.building THEN 1
+                   WHEN a.building < me.building THEN 0
+                   WHEN a.research > me.research THEN 1
+                   WHEN a.research < me.research THEN 0
+                   WHEN a.player_id < me.player_id THEN 1
+                   ELSE 0
+               END), 0) AS better
+        FROM parts a
+        LEFT JOIN me ON 1 = 1;
+        """,
+        (*hidden, int(player_id)),
+    ).fetchone()
+    return (int(row["better"]) + 1 if int(row["found"]) else None), int(row["total_players"])
+
+
 def get_player_rank_from_snapshot(player_id: int, conn=None) -> Tuple[Optional[int], int]:
     owns_conn = False
     if conn is None:
         conn = db()
         owns_conn = True
     try:
+        if get_db_backend() == "postgres":
+            conn.execute("SAVEPOINT gc_rank")
+            try:
+                found = _player_rank_in_sql(int(player_id), conn)
+                conn.execute("RELEASE SAVEPOINT gc_rank")
+                return found
+            except Exception:  # e.g. a score that is no number: the slow way skips it
+                logger.warning("rank in SQL failed, reading all scores", exc_info=True)
+                conn.execute("ROLLBACK TO SAVEPOINT gc_rank")
+                conn.execute("RELEASE SAVEPOINT gc_rank")
         rows = _all_score_rows_exact(conn)
         rows.sort(key=lambda r: (-r["total_score"], -r["building_score"], -r["research_score"], r["player_id"]))
         pid = int(player_id)

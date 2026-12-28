@@ -65,6 +65,10 @@ Knowledge Generator (scripts/generate_knowledge.py)
 Surfaces (UI + Export)
 ```
 
+**Sprachen:** Deutsch kommt aus den Player Blocks, Englisch aus `scripts/codex_en_content.py`. Die übrigen sechs Sprachen sind von Hand geschrieben und stehen nur in `locales/*.json`; ein normaler Generatorlauf lässt sie in Ruhe. Nur `--translate` ersetzt sie durch maschinelle Übersetzungen.
+
+**Ton:** Spielertexte sind kurz, duzen und enthalten keine Entwicklersprache (`tests/test_codex_player_texts.py` prüft das).
+
 **Reihenfolge der Tickets:** Informationsarchitektur **vor** Generator **vor** Surfaces **vor** Inhalt in großer Menge.
 
 | Schicht | Inhalt | Wer pflegt |

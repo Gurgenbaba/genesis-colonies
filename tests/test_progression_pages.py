@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import re
 import uuid
 from pathlib import Path
 
@@ -63,6 +64,15 @@ def _login_client(temp_db, monkeypatch):
     return client
 
 
+def test_storage_tech_text_states_the_real_bonus_in_every_language():
+    from game.effects.effect_resolver import STORAGE_TECH_PER_LEVEL
+
+    pct = str(round(STORAGE_TECH_PER_LEVEL * 100))
+    for path in sorted((ROOT / "locales").glob("*.json")):
+        text = json.loads(path.read_text(encoding="utf-8"))["desc_storage_tech"]
+        assert re.findall(r"\d+", text) == [pct], path.name
+
+
 def test_locale_mechanics_descriptions():
     de = json.loads((ROOT / "locales" / "de.json").read_text(encoding="utf-8"))
     en = json.loads((ROOT / "locales" / "en.json").read_text(encoding="utf-8"))
@@ -84,7 +94,7 @@ def test_locale_mechanics_descriptions():
             assert "diminishing" in locale["desc_nanofactory"].lower() and "build" in locale["desc_nanofactory"].lower()
             assert "3%" in locale["desc_mining_tech"] and "Ferronite" in locale["desc_mining_tech"]
             assert "3%" in locale["desc_crystal_tech"] and "Crytite" in locale["desc_crystal_tech"]
-            assert "15%" in locale["desc_storage_tech"] and "storage" in locale["desc_storage_tech"].lower()
+            assert "10%" in locale["desc_storage_tech"] and "storage" in locale["desc_storage_tech"].lower()
 
         for key in BUILDING_ORDER:
             desc_key = f"desc_{key}"

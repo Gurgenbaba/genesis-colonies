@@ -40,7 +40,7 @@ def _player(conn=None):
     own = conn is None
     if own:
         conn = db()
-    ok, err, user = create_user(f"pe_dash_{id(conn)}", "test-pass-123")
+    ok, err, user = create_user("pe_dash_pilot", "test-pass-123")
     assert ok, err
     uid = int(user["id"])
     ensure_player_and_homeworld(uid, player_name="DashTester", conn=conn)
@@ -48,6 +48,65 @@ def _player(conn=None):
         conn.commit()
         conn.close()
     return uid
+
+
+def test_trait_gates_cannot_be_probed_before_dna_reveal(evo_db):
+    from game.planet_evolution.requirements import check_requirements
+    from game.planet_evolution.mechanics import compile_planet_mechanics
+    from game.planet_evolution.repository import get_planet_dna, save_planet_dna
+
+    conn = db()
+    try:
+        uid = _player(conn=conn)
+        pid = int(get_planets_by_player(uid, conn=conn)[0]["id"])
+        ensure_planet_evolution(pid, conn)
+        dna = get_planet_dna(pid, conn=conn) or {}
+        dna["anomaly_traits"] = ["ancient_ruins"]
+        save_planet_dna(pid, dna, conn)
+        conn.execute("UPDATE planets SET dna_reveal_tier = 0 WHERE id = ?;", (pid,))
+        conn.commit()
+
+        ok, missing = check_requirements(pid, {"traits_any": ["ancient_ruins"]}, conn)
+        assert ok is False
+        assert any(entry.startswith("traits_any:") for entry in missing)
+        assert "ancient_ruins" not in compile_planet_mechanics(pid, conn)["flags"]["trait_keys"]
+
+        conn.execute("UPDATE planets SET dna_reveal_tier = 1 WHERE id = ?;", (pid,))
+        ok, missing = check_requirements(pid, {"traits_any": ["ancient_ruins"]}, conn)
+        assert ok is True
+        assert missing == []
+        assert "ancient_ruins" in compile_planet_mechanics(pid, conn)["flags"]["trait_keys"]
+    finally:
+        conn.close()
+
+
+def test_pre_establishment_state_does_not_expose_trait_identity(evo_db):
+    from game.planet_evolution.service import get_planet_state_payload
+
+    conn = db()
+    try:
+        uid = _player(conn=conn)
+        planet = get_planets_by_player(uid, conn=conn)[0]
+        pid = int(planet["id"])
+        ensure_planet_evolution(pid, conn)
+        conn.execute("UPDATE planets SET dna_reveal_tier = 0 WHERE id = ?;", (pid,))
+        conn.commit()
+
+        payload = get_planet_state_payload(pid, player_id=uid, conn=conn)
+        summary = payload["dna_summary"]
+        assert summary["reveal_tier"] == 0
+        assert summary["revealed_traits"] == []
+        assert summary["affinities"] == {}
+        assert summary["rarity"] is None
+        assert payload["dashboard"]["traits"] == []
+        assert payload["dashboard"]["trait_atlas"]["on_current"] == 0
+        assert payload["dashboard"]["trait_atlas"]["unknown_on_current"] is None
+        for option in payload["specialization_options"]:
+            assert option["synergy_score"] == 0
+            assert not option["synergy_traits"]
+            assert not option["synergy_trait_labels"]
+    finally:
+        conn.close()
 
 
 def test_next_action_event_includes_cta_fields():
@@ -366,18 +425,48 @@ def test_overview_planet_teaser_integration(evo_db):
     assert "planet_level" in teaser
 
 
-def test_humanize_requirement_lines_renders_translated_text_not_raw_dict():
+def test_humanize_requirement_lines_renders_translated_text_not_raw_dict(evo_db):
     lines = humanize_requirement_lines(
-        ["traits_any:['mantle_rich']", "planet_level>=5"],
+        ["traits_any:['ancient_ruins']", "planet_level>=5"],
         planet_level=3,
         locale="de",
     )
     assert len(lines) == 2
-    assert lines[0] == "Benötigt passende Planet-Eigenschaft"
+    assert lines[0].startswith("Benötigt passende Planet-Eigenschaft: Uralte Ruinen.")
+    assert "kolonisiere" in lines[0].lower()
     assert lines[1] == "Planet muss Stufe 5 erreichen (aktuell: Stufe 3)"
     for line in lines:
         assert "label_key" not in line
         assert "fallback" not in line
+
+
+def test_trait_requirement_lists_allowed_traits_and_explains_source_in_english(evo_db):
+    lines = humanize_requirement_lines(
+        ["traits_any:['ancient_ruins', 'dark_matter_residue']"],
+        locale="en",
+    )
+    assert len(lines) == 1
+    assert "Ancient ruins" in lines[0]
+    assert "Dark matter residue" in lines[0]
+    assert " or " in lines[0]
+    assert "colonize a new world" in lines[0]
+    assert "['" not in lines[0]
+
+
+def test_trait_requirement_malformed_list_degrades_without_crash():
+    lines = humanize_requirement_lines(["traits_any:[broken"], locale="en")
+    assert lines == ["Requires a matching planet trait"]
+
+
+def test_planet_dna_trait_names_and_effects_are_visible_in_hero():
+    tpl = (Path(__file__).resolve().parents[1] / "templates" / "planet_evolution.html").read_text(
+        encoding="utf-8"
+    )
+    hero = tpl.split('id="pe-section-traits"', 1)[1].split("</aside>", 1)[0]
+    assert "pe-theater-trait-chips" in hero
+    assert "T(trait.label_key, trait.key)" in hero
+    assert "pe_trait_play_card(trait)" in hero
+    assert "if traits" in hero
 
 
 def test_pe_ssr_boot_history_limit_and_locked_card_template():

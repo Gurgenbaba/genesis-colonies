@@ -1,3 +1,3 @@
-**Piraten — lebende Galaxy-Bedrohung**
+**Piraten**
 
-Basen + Fraktions-KI, Heat-Eskalation, Spy/Attack über kanonische Flotte. Ranking zeigt AI-Commanders. Homeworld sicher; Kolonien unter Risiko.
+**Piraten** bauen Basen in der Galaxie und greifen Spieler an. Sie fliegen mit echten Flotten, die du kommen siehst.

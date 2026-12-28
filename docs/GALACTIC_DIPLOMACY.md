@@ -635,6 +635,7 @@ GC-720 (Directives live) ──► GC-721A (dieses Doc)
 ```yaml
 ---
 codex_id: diplomacy
+title: "Diplomatie"
 band: IV
 difficulty: advanced
 estimated_read: 5 min
@@ -662,25 +663,22 @@ teaser_key: codex_unlock_diplomacy_teaser
 
 ## Quick Help
 
-**Galactic Diplomacy** formt den Charakter deiner Galaxie: Allianz-Blöcke, Resolutionen, Krisen und langfristige Personality — Oberfläche unter `/galactic-politics`.
+Stimme in **Galaktische Politik** über Vorschläge ab und präge deine Galaxie.
 
 ## Summary
 
-Diplomatie ist die **Makro-Politik-Schicht** über Galactic Directives. Directives steuern, *was* die Galaxie im Zyklus betont; Diplomacy steuert, *wer* sie formt: Scientific, Military, Industrial, Frontier oder Neutral-Blöcke, Abstimmungen, Emergency-Sessions und dauerhafte Traits. Spieler-Oberfläche: **`/galactic-politics`**.
+**Diplomatie** ist die große Politik deiner Galaxie. Allianzen wählen eine Richtung, und alle mit einem Planeten dort stimmen über Vorschläge ab.
 
 ## Why
 
-Galaxien sollen politisch erzählbar sein — nicht nur ein Buff. Bloc-Lage und Traits beeinflussen, wo Forschung, Krieg, Expansion oder Logistik langfristig stark wirken. Das ist Community-Ebene, kein 1:1-Kriegssystem zwischen einzelnen Commandern.
+Die Ergebnisse bringen allen in der Galaxie Boni oder Nachteile.
 
 ## How it works
 
-- Seite **`/galactic-politics`**: Bloc-Landschaft, offene Resolutionen, aktive Personality, Emergency-Banner.
-- **Alliance Blocs** pro Galaxie (Officer setzt Bloc): Scientific, Military, Industrial, Frontier, Neutral.
-- **Directive-Vote** und **Resolutionen** (JA/NEIN, Vorschläge durch Officers) neben dem monatlichen Directive-Zyklus.
-- **Galaxy Personality** entsteht aus Historie und Bloc-Dominanz — langsame, dauerhafte Ausrichtung.
-- **Emergency Directives** sind zeitlich begrenzte Krisen-Overlays.
-- Mechanische Boni laufen über den **EffectResolver** — UI zeigt Serverzustand, keine Client-Math.
-- Nicht verwechseln mit **Imperial Directives** (persönliche High-Command-Befehle) oder Allianz-Chat.
+- Öffne **Galaktische Politik** und wähle eine Galaxie, in der du einen Planeten hast.
+- Schau, welche Richtung die Allianzen gewählt haben: Wissenschaft, Militär, Industrie, Grenzland oder neutral.
+- Stimme bei offenen Vorschlägen mit Ja oder Nein. Eine Abstimmung läuft meist 72 Stunden.
+- Offiziere einer Allianz können Vorschläge machen und die Richtung ihrer Allianz festlegen.
 
 ## Related Systems
 
@@ -693,20 +691,20 @@ Galaxien sollen politisch erzählbar sein — nicht nur ein Buff. Bloc-Lage und 
 
 ## Commander Tips
 
-- Vor großen Investitionsentscheidungen Bloc und Trait der Galaxie checken.
-- Imperial Directives ≠ Galactic Diplomacy — persönlich vs. Galaxie-Politik.
-- Bloc-Wechsel hat Cooldown; während offener Resolution oft gesperrt.
+- Schau dir die Boni deiner Galaxie an, bevor du etwas Großes planst.
+- Eine Allianz kann ihre Richtung nur alle 30 Tage ändern.
+- Sprecht euch in der Allianz ab, wie ihr stimmt.
 
 ## FAQ
 
-**Was ist der Unterschied zu Imperial Directives?**
-Imperial = deine persönlichen Daily/Weekly-Befehle. Diplomacy/Directives = Galaxie-weite Politik und Community-Ausrichtung.
+**Was ist der Unterschied zu Imperialen Direktiven?**
+**Imperiale Direktiven** sind deine persönlichen Aufgaben. Diplomatie betrifft die ganze Galaxie.
 
-**Muss ich in einer Allianz sein?**
-Bloc-Zuordnung läuft über die Allianz. Unzugeordnet zählt als Neutral — Resolutionen und Directives bleiben galaktisch sichtbar.
+**Brauche ich eine Allianz?**
+Zum Abstimmen nicht. Vorschläge machen nur Offiziere einer Allianz.
 
 ## Discord Summary
 
-**Diplomatie — Blöcke, Resolutionen, Galaxie-Charakter**
+**Diplomatie**
 
-`/galactic-politics`: Allianz-Blöcke, Votes, Resolutionen, Personality, Emergencies. Ergänzt Galactic Directives. ≠ Imperial Directives. Freischaltung nach erstem Besuch.
+**Diplomatie** ist die große Politik deiner Galaxie. Allianzen wählen eine Richtung, und alle mit einem Planeten dort stimmen über Vorschläge ab.

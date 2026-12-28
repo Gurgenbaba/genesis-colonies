@@ -1,1 +1,3 @@
 *.sh text eol=lf
+# downloaded libraries stay byte for byte
+static/vendor/** -text

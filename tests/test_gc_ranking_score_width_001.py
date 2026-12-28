@@ -27,7 +27,8 @@ def test_total_score_ends_at_right_edge_without_visible_scrollbar():
 
 def test_exact_score_number_keeps_normal_reading_direction_and_full_width():
     css = (ROOT / "static" / "ranking.css").read_text(encoding="utf-8")
-    number_block = css.split(".ranking-page .gc-ranking-my-strip .gc-ranking-num-full", 1)[1].split("}", 1)[0]
+    # The strip also shares an earlier selector list; its own (last) rule is the one that decides.
+    number_block = css.rsplit(".ranking-page .gc-ranking-my-strip .gc-ranking-num-full", 1)[1].split("}", 1)[0]
     assert "min-width: max-content" in number_block
     assert "white-space: nowrap" in number_block
     assert "direction: ltr" in number_block

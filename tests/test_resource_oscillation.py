@@ -25,6 +25,9 @@ def resource_db(tmp_path, monkeypatch):
     monkeypatch.setattr(dbmod, "DB_PATH", db_file)
     monkeypatch.setattr(models, "DB_PATH", db_file)
     init_db()
+    import migrate
+
+    migrate.main()
     ok, err, user = create_user(f"res_{uuid.uuid4().hex[:8]}", "test-pass-123")
     assert ok, err
     uid = int(user["id"])

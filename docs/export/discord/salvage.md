@@ -1,3 +1,3 @@
-**Bergung — Wrackfelder auf der Map**
+**Bergung**
 
-Command Map → Expedition mit World-Key → Bergungsbericht. Debris/Asteroiden bleiben Recycle. Keine zweite Fleet-Engine.
+Mit einer **Bergung** holst du Beute aus Wrackfeldern auf der Weltkarte.

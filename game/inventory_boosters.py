@@ -296,11 +296,12 @@ def list_active_boosters(user_id: int, *, conn, now: Optional[float] = None) -> 
         """
         SELECT effect_key, multiplier, expires_at, source_item_key, activated_at
         FROM player_active_boosters
-        WHERE user_id = ? AND expires_at > ?
+        WHERE user_id = ?
         ORDER BY effect_key ASC;
         """,
-        (int(user_id), ts),
+        (int(user_id),),
     )
+    # The clock is compared here: without it in the statement one read serves the whole request.
     return [
         {
             "effect_key": str(row["effect_key"]),
@@ -310,6 +311,7 @@ def list_active_boosters(user_id: int, *, conn, now: Optional[float] = None) -> 
             "activated_at": float(row["activated_at"] or 0),
         }
         for row in cur.fetchall()
+        if float(row["expires_at"] or 0) > ts
     ]
 
 

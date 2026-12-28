@@ -14,6 +14,7 @@ import math
 import os
 from dataclasses import dataclass, field
 from decimal import Decimal, localcontext
+from functools import lru_cache
 from typing import Any, Dict, List, Mapping, Optional, TYPE_CHECKING
 
 from .exact_math import decimal_value
@@ -238,7 +239,16 @@ def endgame_tail_mine_output_decimal(
     power = max(Decimal(1), decimal_value(raw_power, str(ENDGAME_PRODUCTION_TAIL_POWER)))
     if lvl <= pivot:
         return legacy_mine_output_decimal(key, lvl)
+    return _tail_output(key, lvl, pivot, str(power), LEVEL_GROWTH[key]["multiplier"], LEVEL_GROWTH_RATE)
 
+
+@lru_cache(maxsize=4096)
+def _tail_output(key: str, lvl: int, pivot: int, power_text: str, _multiplier: Any, _growth_rate: Any) -> Decimal:
+    """The curve itself. A power with a fraction costs 0.5 ms, and one building panel asks for 36 of them.
+
+    Everything the result depends on is part of the key, also the two balance values that are only read below.
+    """
+    power = Decimal(power_text)
     with localcontext() as ctx:
         pivot_prec = _legacy_production_decimal_precision(pivot)
         power_guard = max(1, int(power) + 3)

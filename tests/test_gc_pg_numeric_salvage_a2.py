@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 import time
 from decimal import Decimal, ROUND_FLOOR, localcontext
 from pathlib import Path
@@ -164,7 +165,7 @@ def test_live_postgres_salvage_roundtrip_above_i64(pg_parity_db):
     from game.db import db
     from game.models import create_user
 
-    username = f"PgNumericA2{int(time.time() * 1000) % 10_000_000}"
+    username = f"PgNumericA2{uuid.uuid4().hex[:7]}"
     ok, reason, user = create_user(username, "Pass!NumericA2xx99")
     assert ok and user, reason
     player_id = int(user["id"])

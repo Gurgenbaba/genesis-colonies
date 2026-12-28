@@ -102,10 +102,10 @@ def test_ranking_uses_fullwidth_exact_score_layer():
     script = (ROOT / "static" / "js" / "ranking_page.js").read_text(encoding="utf-8")
     css = (ROOT / "static" / "ranking.css").read_text(encoding="utf-8")
 
-    assert "filename='ranking.css'" in template
-    assert "filename='ranking.css'" in shell
-    assert "filename='js/ranking_page.js'" in shell
-    assert "filename='js/ranking_page.js'" not in template
+    assert "asset('ranking.css')" in template
+    assert "asset('ranking.css')" in shell
+    assert "asset('js/ranking_page.js')" in shell
+    assert "asset('js/ranking_page.js')" not in template
     assert '.gc-ranking-score [title]' in script
     assert '.gc-ranking-mobile-score-inline [title]' in script
     assert '.gc-ranking-my-strip [title]' in script

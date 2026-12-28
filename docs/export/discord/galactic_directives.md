@@ -1,3 +1,3 @@
-**Galactic Directives — Makro-Politik**
+**Galaktische Direktiven**
 
-`/galactic-politics`: Monatsvote pro Galaxie, Primary+Secondary Mandate, EffectResolver. Komplementär zu Planet Policies.
+**Galaktische Direktiven** sind monatliche Abstimmungen in jeder Galaxie. Die Gewinner bringen im nächsten Monat allen Planeten dort Boni.

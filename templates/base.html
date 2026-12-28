@@ -25,35 +25,26 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Orbitron:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
 
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ GC_ASSET_VERSION }}">
+  <link rel="stylesheet" href="{{ asset('style.css') }}">
   {# Vote Center is PJAX-routed; its minimal UI CSS must survive shell swaps. #}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/vote_center_compact.css') }}?v={{ GC_ASSET_VERSION }}-sharp1">
+  <link rel="stylesheet" href="{{ asset('css/vote_center_compact.css') }}">
   {# GC-PE-UX-02: shell-owned so Planet Evolution stays styled across PJAX navigation. #}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/planet_evolution_clarity.css') }}?v={{ GC_ASSET_VERSION }}">
+  <link rel="stylesheet" href="{{ asset('css/planet_evolution_clarity.css') }}">
   {# GC-ASC-PJAX-001: Ascension tree is a PJAX page; keep its styling in the persistent shell. #}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/nodebuster_ascension.css') }}?v={{ GC_ASSET_VERSION }}">
+  <link rel="stylesheet" href="{{ asset('css/nodebuster_ascension.css') }}">
   {# GC-FLIP-PJAX-003: progression cards are PJAX-reachable; flip geometry must live in the persistent shell. #}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/progression_disclosure.css') }}?v={{ GC_ASSET_VERSION }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/voidfall.css') }}?v={{ GC_ASSET_VERSION }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/mando_exact_numbers.css') }}?v={{ GC_ASSET_VERSION }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/empire_resource_relay.css') }}?v={{ GC_ASSET_VERSION }}">
+  <link rel="stylesheet" href="{{ asset('css/progression_disclosure.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/voidfall.css') }}">
+  {% if comeback_entry() %}<link rel="stylesheet" href="{{ asset('css/comeback.css') }}">{% endif %}
+  <link rel="stylesheet" href="{{ asset('css/mando_exact_numbers.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/empire_resource_relay.css') }}">
 
   {# GC-INSTANT-LANDSCAPE-001: start planet surface fetch before first paint (shell + stage). #}
-  {% if current_planet_landscape_webp_url is defined and current_planet_landscape_webp_url %}
-  <link id="gc-planet-landscape-preload"
-        rel="preload"
-        as="image"
-        type="image/webp"
-        href="{{ current_planet_landscape_webp_url }}"
-        fetchpriority="high"
-        data-gc-landscape-preload="1">
-  {% elif current_planet_landscape_url is defined and current_planet_landscape_url %}
-  <link id="gc-planet-landscape-preload"
-        rel="preload"
-        as="image"
-        href="{{ current_planet_landscape_url }}"
-        fetchpriority="high"
-        data-gc-landscape-preload="1">
+  {% set _landscape_webp = current_planet_landscape_webp_url if current_planet_landscape_webp_url is defined else '' %}
+  {% set _landscape_href = _landscape_webp or (current_planet_landscape_url if current_planet_landscape_url is defined else '') %}
+  {% set _landscape_type = 'type="image/webp"'|safe if _landscape_webp else '' %}
+  {% if _landscape_href %}
+  <link id="gc-planet-landscape-preload" rel="preload" as="image" href="{{ _landscape_href }}" {{ _landscape_type }} fetchpriority="high" data-gc-landscape-preload="1">
   {% endif %}
 
   {# GC-INSTANT-IDENTITY-FOUC-001: theme tokens before first paint (avoid cyan :root flash). #}
@@ -242,6 +233,10 @@
                 <span class="gc-admin-badge" aria-label="Administrator">ADMIN</span>
               {% endif %}
             </div>
+            {% if V2_WORLD_ON %}
+              <a href="{{ url_for('v2_world_view') }}" target="_top" data-no-pjax
+                 class="gc-btn gc-btn-primary gc-btn-sm">{{ T('v2_to_world') }}</a>
+            {% endif %}
             <a href="{{ url_for('logout') }}"
                class="gc-btn gc-btn-outline gc-btn-sm logout-btn"
                aria-label="{{ T('nav_logout', 'Abmelden') }}">
@@ -552,8 +547,9 @@
   {% endif %}
 
   {% if not SIMPLE_LAYOUT and AUTH_USER and AUTH_USER.id %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/mail_updates.css') }}?v={{ GC_ASSET_VERSION }}">
+  <link rel="stylesheet" href="{{ asset('css/mail_updates.css') }}">
   {% include "partials/mail_updates_prompt.html" %}
+  {% include "partials/discord_ask.html" %}
   {% include "partials/chat.html" %}
   {% include "partials/player_card_modal.html" %}
   {% include "partials/ship_detail_modal.html" %}
@@ -561,7 +557,7 @@
   {% include "partials/planet_manage_modal.html" %}
   {% include "partials/building_technical_modal.html" %}
   {% include "partials/messages_compose_dialog.html" %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}?v={{ GC_ASSET_VERSION }}">
+  <link rel="stylesheet" href="{{ asset('css/chat.css') }}">
   {% endif %}
 
   {% if not SIMPLE_LAYOUT %}
@@ -753,21 +749,8 @@
   {% endif %}
 
   <!-- Locale JSON für Frontend-JS -->
-  <script id="gc-locale" type="application/json">
-    {{ T_DATA | tojson | safe }}
-  </script>
-
-  <script>
-    (function () {
-      try {
-        const el = document.getElementById('gc-locale');
-        window.GC_LOCALE = el ? JSON.parse(el.textContent) : {};
-      } catch (e) {
-        console.error('GC_LOCALE parse error', e);
-        window.GC_LOCALE = {};
-      }
-    })();
-  </script>
+  <script id="gc-locale" src="{{ texts_url(GC_LOCALE) }}"></script>
+  <script>window.GC_LOCALE = window.GC_LOCALE || {};</script>
 
   <script id="gc-client-config" type="application/json">{{ GC_CLIENT_CONFIG | tojson }}</script>
   <script id="gc-sidebar-nav-config" type="application/json">{{ SIDEBAR_NAV_CLIENT | default({}) | tojson }}</script>
@@ -805,21 +788,22 @@
 
   {% include "partials/cookie_notice.html" %}
 
-  <script src="{{ url_for('static', filename='main.js') }}?v={{ GC_ASSET_VERSION }}-wbattackui20261116"></script>
-  <script src="{{ url_for('static', filename='js/voidfall_claim.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/card_flip.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/core/gc.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/core/state.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/core/lifecycle.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/pages/mine_nodebuster.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/empire_resource_relay.js') }}?v={{ GC_ASSET_VERSION }}"></script>
+  <script src="{{ asset('main.js') }}"></script>
+  <script src="{{ asset('js/voidfall_claim.js') }}"></script>
+  {% if comeback_entry() %}<script src="{{ asset('js/comeback.js') }}"></script>{% endif %}
+  <script src="{{ asset('js/card_flip.js') }}"></script>
+  <script src="{{ asset('js/core/gc.js') }}"></script>
+  <script src="{{ asset('js/core/state.js') }}"></script>
+  <script src="{{ asset('js/core/lifecycle.js') }}"></script>
+  <script src="{{ asset('js/pages/mine_nodebuster.js') }}"></script>
+  <script src="{{ asset('js/empire_resource_relay.js') }}"></script>
   {% if not SIMPLE_LAYOUT and AUTH_USER and AUTH_USER.id %}
   {# GC-PERF-JS-002: shipyard/defense/galaxy-QA/battle-lab via page extra_scripts #}
-  <script src="{{ url_for('static', filename='js/combat_theater.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/chat.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/messages.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/options.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-  <script src="{{ url_for('static', filename='js/mail_updates_prompt.js') }}?v={{ GC_ASSET_VERSION }}"></script>
+  <script src="{{ asset('js/combat_theater.js') }}"></script>
+  <script src="{{ asset('js/chat.js') }}"></script>
+  <script src="{{ asset('js/messages.js') }}"></script>
+  <script src="{{ asset('js/options.js') }}"></script>
+  <script src="{{ asset('js/mail_updates_prompt.js') }}"></script>
   {% endif %}
   {% block extra_scripts %}{% endblock %}
 </body>

@@ -1,3 +1,3 @@
-**Referrals — Einladungs-Code und Tiers**
+**Empfehlungen**
 
-`/referrals`: einzigartiger Code, aktivitätsgegate Tiers, Inventar-Belohnungen. Freischaltung nach erstem Besuch.
+Mit **Empfehlungen** lädst du Freunde ein. Wenn sie wirklich spielen, bekommt ihr beide Belohnungen.

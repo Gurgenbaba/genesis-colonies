@@ -123,7 +123,7 @@ def test_deep_vault_ark_not_expedition_loot_ship():
 
 
 def test_deep_vault_ark_cargo_and_slow_preview(save_ship_db):
-    assert calculate_total_cargo({"deep_vault_ark": 2}) == 200000
+    assert calculate_total_cargo({"deep_vault_ark": 2}) == 2 * int(SHIPS["deep_vault_ark"]["cargo"])
     atlas = int(SHIPS["atlas_hauler"]["speed"])
     ark = int(SHIPS["deep_vault_ark"]["speed"])
     assert ark < atlas
@@ -156,7 +156,7 @@ def test_deep_vault_ark_cargo_and_slow_preview(save_ship_db):
             conn=conn,
         )
         assert int(preview["flight_seconds"]) > 0
-        assert int(preview["cargo_total"]) == 100000
+        assert int(preview["cargo_total"]) == int(SHIPS["deep_vault_ark"]["cargo"])
         assert int(preview["fuel_cost"]) == calculate_fuel_cost(
             {"deep_vault_ark": 1},
             int(preview["distance"]),

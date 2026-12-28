@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from .config import combat_types_enabled
 from .fleet_defs import get_ship
 from .galaxy import format_coordinates
 
@@ -500,4 +501,21 @@ def _build_spy_report_body_impl(
         "energy": intel["energy"],
         "activity": intel["activity"],
     }
+    # GC-COMBAT-TYPES-001: needs the same number of probes as the defence section.
+    if tiers["defense"] and combat_types_enabled():
+        from .combat_types import spy_block, spy_lines
+
+        types_block = spy_block(
+            int(snapshot.get("planet_id") or 0),
+            int(snapshot.get("owner_id") or 0),
+            viewer_id=int(viewer_id),
+            conn=conn,
+        )
+        if types_block:
+            metadata["combat_types"] = types_block
+            body_lines.append(
+                _format_kv_section(
+                    _t("combat_types_title", "Weapon and shield types"), spy_lines(types_block, _t)
+                )
+            )
     return "\n\n".join(line for line in body_lines if line), metadata

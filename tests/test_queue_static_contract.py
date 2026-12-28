@@ -74,6 +74,9 @@ def test_single_game_state_poll_entrypoint_in_static():
         "static/admin.js",
         "static/js/core/gc.js",
         "static/js/core/timekeeper_building_instant_reconcile.js",
+        # GC-V2-WORLD-001: standalone page /v2, never loaded together with main.js
+        # (tests/test_gc_v2_world_001.py::test_page_has_exactly_one_state_poller).
+        "static/v2/live.js",
     }
     for path in sorted((ROOT / "static").rglob("*.js")):
         rel = path.relative_to(ROOT).as_posix()

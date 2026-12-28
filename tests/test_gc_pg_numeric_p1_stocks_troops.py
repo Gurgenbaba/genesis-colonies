@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 import time
 from pathlib import Path
 
@@ -110,7 +111,7 @@ def test_live_postgres_p1_stock_and_troop_snapshot_roundtrip(pg_parity_db):
     )
     from game.troops import cancel_troop_job
 
-    username = f"PgNumericP1B{int(time.time() * 1000) % 10_000_000}"
+    username = f"PgNumericP1B{uuid.uuid4().hex[:7]}"
     ok, reason, user = create_user(username, "Pass!NumericP1Bxx99")
     assert ok and user, reason
     player_id = int(user["id"])

@@ -360,6 +360,11 @@ def init_db() -> None:
         ("discord_username", "TEXT"),
         ("discord_avatar", "TEXT"),
         ("discord_email", "TEXT"),
+        # create_user() writes these (migration 131), so a fresh DB needs them.
+        ("notify_attack_sound", "TEXT NOT NULL DEFAULT '0.1'"),
+        ("notify_message_sound", "TEXT NOT NULL DEFAULT '0.1'"),
+        ("sfx_ui_sound", "TEXT NOT NULL DEFAULT '0.1'"),
+        ("sfx_combat_sound", "TEXT NOT NULL DEFAULT '0.1'"),
     ):
         try:
             cur.execute(f"ALTER TABLE users ADD COLUMN {col} {typedef};")
@@ -379,6 +384,15 @@ def init_db() -> None:
             FOREIGN KEY(id) REFERENCES users(id) ON DELETE CASCADE
         );
     """)
+    # Older players tables: migration 159 reads last_seen.
+    for col, typedef in (
+        ("banned_until", "INTEGER DEFAULT NULL"),
+        ("last_seen", "INTEGER NOT NULL DEFAULT 0"),
+    ):
+        try:
+            cur.execute(f"ALTER TABLE players ADD COLUMN {col} {typedef};")
+        except sqlite3.OperationalError:
+            pass
 
     # ------------------------------------------------------------
     # PLANETS
@@ -825,8 +839,10 @@ def create_user(username: str, password: str, is_admin: int = 0, email: str | No
         )
 
         from .ranking import ensure_player_score_row
+        from .referrals import set_user_registration_meta
 
         ensure_player_score_row(int(user_id), conn=conn)
+        set_user_registration_meta(int(user_id), registration_ip=None, conn=conn)
 
         commit(conn)
         return True, None, {"id": user_id, "username": uname, "is_admin": bool(is_admin)}
@@ -973,6 +989,12 @@ def touch_player_online(player_id: int) -> None:
                 conn.execute("SET LOCAL lock_timeout = '250ms'")
         except Exception:
             pass
+        try:
+            from .comeback_event import note_return
+
+            note_return(conn, pid, last_seen, on_roster=need_roster, now=now)
+        except Exception:
+            logger.warning("comeback note_return failed player=%s", pid, exc_info=True)
         cur = conn.cursor()
         cur.execute(
             "UPDATE players SET last_seen = ? WHERE id = ? AND (last_seen IS NULL OR last_seen < ?)",
@@ -1132,31 +1154,22 @@ def get_player_stats(*, conn: sqlite3.Connection | None = None) -> dict:
     try:
         cur = c.cursor()
 
-        total_players = get_registered_player_count(conn=c)
-
         from .presence_store import effective_last_seen_scalar_sql
 
         last_seen_expr = effective_last_seen_scalar_sql(player_alias="p")
+        # One pass over the players for all four numbers.
         cur.execute(
-            f"SELECT COUNT(*) AS c FROM players p WHERE {last_seen_expr} >= ?",
-            (day_ago,),
+            f"""
+            SELECT COUNT(*) AS total_players,
+                   COALESCE(SUM(CASE WHEN s.seen >= ? THEN 1 ELSE 0 END), 0) AS active_24h,
+                   COALESCE(SUM(CASE WHEN s.seen >= ? THEN 1 ELSE 0 END), 0) AS active_7d,
+                   COALESCE(SUM(CASE WHEN s.seen >= ? THEN 1 ELSE 0 END), 0) AS online_now
+            FROM (SELECT {last_seen_expr} AS seen FROM players p) s
+            """,
+            (day_ago, week_ago, now - ONLINE_WINDOW_SEC),
         )
-        active_24h = int(cur.fetchone()["c"])
-
-        cur.execute(
-            f"SELECT COUNT(*) AS c FROM players p WHERE {last_seen_expr} >= ?",
-            (week_ago,),
-        )
-        active_7d = int(cur.fetchone()["c"])
-
-        online_now = get_online_player_count(conn=c, now=now)
-
-        return {
-            "total_players": total_players,
-            "active_24h": active_24h,
-            "active_7d": active_7d,
-            "online_now": online_now,
-        }
+        row = cur.fetchone()
+        return {key: int(row[key]) for key in ("total_players", "active_24h", "active_7d", "online_now")}
     finally:
         if own_conn:
             c.close()
@@ -1825,6 +1838,10 @@ def _request_pg_planet_buildings_cache() -> Optional[Dict[int, Dict[str, int]]]:
         return None
 
 
+PLANET_BUILDINGS_SQL = "SELECT * FROM planet_buildings WHERE planet_id = ?;"
+PLANET_DEFENSE_SQL = "SELECT defense_key, amount FROM planet_defense WHERE planet_id = ? AND amount > 0;"
+
+
 def get_planet_buildings(planet_id: int, conn: sqlite3.Connection | None = None) -> Dict[str, int]:
     pid = int(planet_id)
     cache = _request_pg_planet_buildings_cache()
@@ -1837,7 +1854,7 @@ def get_planet_buildings(planet_id: int, conn: sqlite3.Connection | None = None)
         own_conn = True
 
     cur = conn.cursor()
-    cur.execute("SELECT * FROM planet_buildings WHERE planet_id = ?;", (pid,))
+    cur.execute(PLANET_BUILDINGS_SQL, (pid,))
     row = cur.fetchone()
 
     if not row:
@@ -2538,10 +2555,7 @@ def get_planet_defense(
         if not defense_schema_ready(conn):
             return {}
         cur = conn.cursor()
-        cur.execute(
-            "SELECT defense_key, amount FROM planet_defense WHERE planet_id = ? AND amount > 0;",
-            (int(planet_id),),
-        )
+        cur.execute(PLANET_DEFENSE_SQL, (int(planet_id),))
         return {str(r["defense_key"]): int(r["amount"]) for r in cur.fetchall()}
     finally:
         if own_conn:

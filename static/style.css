@@ -926,7 +926,7 @@ body.gc-has-open-popover .admin-card:has(.gc-hud-select.is-open){
   justify-content: flex-start;
 }
 
-/* Sidebar ? GC-621C accordion + Genesis cyan glow */
+/* Sidebar - GC-621C accordion + Genesis cyan glow */
 .gc-sidebar{
   position: sticky;
   top: var(--gc-sidebar-top, 136px);
@@ -2973,7 +2973,7 @@ body.gc-body-simple .gc-toast-stack{
   font-size: 0.92rem;
 }
 .gc-whats-new-list li::before{
-  content: "?";
+  content: "\2713";
   position: absolute;
   left: 0;
   color: #7dffb2;
@@ -10537,6 +10537,75 @@ a.gc-bld-head-action-btn--go:focus-visible{
   border-color: rgba(120, 190, 255, 0.24);
   color: rgba(160, 190, 220, 0.88);
   cursor: not-allowed;
+}
+
+/* GC-RESERVE-001: reserve the next building (square, same chrome as the other head actions) */
+.gc-bld-head-action-btn--reserve{
+  border-color: rgba(120, 190, 255, 0.55);
+  color: rgba(170, 215, 255, 0.96);
+  cursor: pointer;
+  margin-left: 6px;
+}
+
+.gc-bld-head-action-btn--reserve:hover,
+.gc-bld-head-action-btn--reserve:focus-visible{
+  border-color: rgba(127, 255, 217, 0.85);
+  color: rgba(255, 255, 255, 1);
+}
+
+.gc-build-reservation{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border: 1px solid rgba(120, 190, 255, 0.4);
+  border-radius: var(--gc-radius-xs);
+  background: rgba(10, 24, 44, 0.72);
+  color: rgba(214, 232, 255, 0.96);
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.gc-build-reservation[hidden]{
+  display: none;
+}
+
+.gc-build-reservation__label{
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(127, 255, 217, 0.95);
+}
+
+.gc-build-reservation__body{
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.gc-build-reservation__meta{
+  display: block;
+  margin-top: 2px;
+  color: rgba(160, 190, 220, 0.88);
+  font-size: 0.82rem;
+}
+
+.gc-build-reservation__cancel{
+  appearance: none;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  border-radius: var(--gc-radius-xs);
+  background: transparent;
+  color: rgba(251, 191, 36, 0.96);
+  font: inherit;
+  cursor: pointer;
+}
+
+.gc-build-reservation__cancel:hover,
+.gc-build-reservation__cancel:focus-visible{
+  background: rgba(251, 191, 36, 0.14);
 }
 
 .gc-bld-head-action-btn--afford{
@@ -24020,7 +24089,7 @@ body.gc-body-ingame .gc-layout{
 }
 
 .gc-fleet-hud-ships::before{
-  content: "?";
+  content: "\2301";
   margin-right: 3px;
   opacity: 0.45;
   font-size: 0.62rem;
@@ -31243,7 +31312,7 @@ button.pe-hero-planet-hint:focus-visible {
   box-shadow: 0 0 10px rgba(95, 214, 122, 0.25);
 }
 .planet-evolution-page .pe-rail-step--done .pe-rail-step-node::after {
-  content: "?";
+  content: "\2713";
   display: flex;
   align-items: center;
   justify-content: center;
@@ -36599,7 +36668,7 @@ a.gc-galaxy-coord-link:focus-visible {
 }
 
 .gc-options-form-kicker::before {
-  content: "?";
+  content: "\25b8";
   color: var(--gc-neon-cyan);
   font-size: 0.62rem;
 }
@@ -45030,7 +45099,7 @@ body.gc-reduced-motion .gc-loot-tile.is-winning {
   background: rgba(0, 0, 0, 0.15);
 }
 .alliance-hub-project-affects-tag::before {
-  content: "? ";
+  content: "\2714  ";
   opacity: 0.75;
 }
 .alliance-hub-project-card--highlight {
@@ -49675,7 +49744,7 @@ body > #login-rewards-hover-tip.login-rewards-hover-tip[hidden] {
   color: var(--gc-text-muted, #8aa);
   margin-left: 0.35rem;
 }
-.story-ops-page .story-lore[open] > .story-lore__summary::after { content: "?"; }
+.story-ops-page .story-lore[open] > .story-lore__summary::after { content: "\2212"; }
 .story-ops-page .story-lore__meta {
   font-size: 0.68rem;
   color: var(--gc-text-muted, #8aa);

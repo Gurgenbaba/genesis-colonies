@@ -343,6 +343,7 @@ python -m pytest tests/test_defense_detail_modal.py tests/test_ranking.py tests/
 ```yaml
 ---
 codex_id: defense
+title: "Verteidigung"
 band: III
 difficulty: intermediate
 estimated_read: 4 min
@@ -367,24 +368,22 @@ teaser_key: codex_unlock_defense_teaser
 
 ## Quick Help
 
-Planetare **Verteidigung** schützt die aktive Welt: stationäre Geschütze und Barrieren aus der Verteidigungsfabrik — nicht Flotten im Orbit.
+Baue unter **Verteidigung** Geschütze und Schilde. Sie schützen den ausgewählten Planeten.
 
 ## Summary
 
-Defense verwaltet **stationäre Einheiten pro Kolonie**: Bau über die Verteidigungsfabrik und Defense-Queue, Bestand am Planeten. Live-UI unter `/defense`. Bei **Angriff** kämpfen Hangar-Schiffe und stationäre Verteidigung gemeinsam. Empire-weiter **Defense Score** fürs Ranking.
+Zur **Verteidigung** gehören Geschütze und Schilde, die fest auf einem Planeten stehen. Sie kämpfen zusammen mit den Schiffen, die dort parken.
 
 ## Why
 
-Flotten allein reichen nicht — Kolonien brauchen lokale Abwehr. Defense trennt **stationär** (Planet) von **mobil** (Fleet) und speist direkt in Combat und Spy-Intel (ab höherer Spionage-Stufe).
+Sie schützt deine Rohstoffe, auch wenn deine Flotte unterwegs ist.
 
 ## How it works
 
-- Baue **Verteidigungsfabrik** auf der zu schützenden Welt.
-- Öffne **Defense** — Einheiten bauen (Queue wie Werft), Requirements aus Gebäuden und Account-Forschung.
-- Einheiten: Türme und Barrieren (z. B. Slug Launcher, Sentinel Turret, Plasma Arc, Flak Array, Orbital Shield) — Freischaltung über Fabrik-Stufe und Techs.
-- Bestand ist **planetengebunden** — wie `planet_ships`.
-- Planetwechsel im Header wechselt die Defense-Ansicht.
-- Kampfwerte in Defense-Detail / Technische Daten — nicht Codex.
+- Baue die **Verteidigungsfabrik** auf dem Planeten, den du schützen willst.
+- Öffne **Verteidigung** und wähle aus, was du bauen möchtest.
+- Stärkere Anlagen brauchen eine höhere Fabrikstufe und Forschung.
+- Verteidigung bleibt auf ihrem Planeten. Jeder Planet braucht seine eigene.
 
 ## Related Systems
 
@@ -396,20 +395,20 @@ Flotten allein reichen nicht — Kolonien brauchen lokale Abwehr. Defense trennt
 
 ## Commander Tips
 
-- Outposts und Mining-Kolonien nicht ohne Defense im PvP-Raum lassen.
-- `shield_tech` und `weapon_tech` stärken auch Verteidigung in Combat.
-- Defense-Queue parallel zur Werft auf derselben Welt planen.
+- Lass junge Kolonien nicht ungeschützt.
+- **Waffenentwicklung**, **Panzerungstechnik** und **Schildtechnologie** stärken auch deine Verteidigung.
+- Schütze zuerst den Planeten mit den meisten Rohstoffen.
 
 ## FAQ
 
-**Defense vs. Flotte am Planeten?**
-Defense = stationär am Planeten. Hangar-Schiffe sind mobil und fliegen mit — beide kämpfen bei Angriff.
+**Was ist der Unterschied zu Schiffen?**
+Schiffe können wegfliegen, Verteidigung bleibt immer da. Bei einem Angriff kämpfen beide.
 
-**Warum kann ich nichts bauen?**
-Fehlende Fabrik-Stufe, Research oder Ressourcen auf der aktiven Welt.
+**Warum kann ich etwas nicht bauen?**
+Es fehlt an Fabrikstufe, Forschung oder Rohstoffen auf diesem Planeten.
 
 ## Discord Summary
 
-**Verteidigung — stationär pro Welt**
+**Verteidigung**
 
-Verteidigungsfabrik + Queue + Bestand pro Kolonie. Kämpft bei Angriff mit Hangar. Defense Score im Ranking. Planet Scope beachten.
+Zur **Verteidigung** gehören Geschütze und Schilde, die fest auf einem Planeten stehen. Sie kämpfen zusammen mit den Schiffen, die dort parken.

@@ -165,7 +165,10 @@ from game.network_auth import (
 
 install_network_auth(app)
 
+from game import pg_request_reads
 from game.db import DbPoolTimeout
+from game.http_gzip import compress_response
+from game.static_assets import PageSession, apply_asset_cache_header, asset, texts_answer, texts_url
 
 
 @app.teardown_request
@@ -229,7 +232,7 @@ def get_asset_version() -> str:
 def versioned_static_url(endpoint: str, **values):
     """``url_for`` for static assets with cache-busting ``v=`` (immutable Cache-Control)."""
     if endpoint == "static" and "v" not in values:
-        values["v"] = get_asset_version()
+        values["v"] = GC_ASSET_VERSION
     return url_for(endpoint, **values)
 
 
@@ -252,6 +255,9 @@ def template_url_for(endpoint: str, **values):
 
 # Keep Python callers on Flask url_for; only Jinja gets canonical image URLs.
 app.jinja_env.globals["url_for"] = template_url_for
+app.jinja_env.globals["asset"] = asset
+app.jinja_env.globals["texts_url"] = texts_url
+app.session_interface = PageSession()
 
 
 @app.get("/gc-image-cache-sw.js")
@@ -469,6 +475,23 @@ def _current_player_id() -> int | None:
 # BACKGROUND-ROTATION PRO SESSION
 # --------------------------------------------------------------------------
 
+@app.route("/texts/<locale>.js")
+def locale_texts(locale: str):
+    """All texts of one language for the classic pages; the browser keeps them until a text changes."""
+    return texts_answer(locale)
+
+
+@app.before_request
+def lead_into_the_3d_world():
+    """With the 3D world on, old page addresses only open for players who ask for the classic view."""
+    from game.v2_world import world_target
+
+    hall = world_target(str(request.endpoint or ""))
+    if hall is not None:
+        return redirect(url_for("v2_world_view") + (f"#{hall}" if hall else ""))
+    return None
+
+
 @app.before_request
 def choose_background():
     from game.live_state import start_request_perf
@@ -481,6 +504,8 @@ def choose_background():
         )
     except Exception:
         pass
+    if request.endpoint in ("static", "locale_texts"):
+        return  # a file is the same for everybody: no session, no cookie, no language
     if "bg_class" not in session:
         session["bg_class"] = f"bg-{random.randint(1, 4)}"
     try:
@@ -497,6 +522,7 @@ def choose_background():
 _FLEET_TICK_SKIP_ENDPOINTS = frozenset(
     {
         "static",
+        "locale_texts",
         "api_game_state",
         "api_notifications_summary",
         # GC-PERF-FLEET-SEND: mutation RTT must not wait on global fleet tick
@@ -631,6 +657,10 @@ def _is_landing_request() -> bool:
     return str(request.endpoint or "") == "landing"
 
 
+def _is_v2_world_request() -> bool:
+    return str(request.endpoint or "") == "v2_world_view"
+
+
 @app.context_processor
 def inject_globals():
     auth_user = None
@@ -655,7 +685,8 @@ def inject_globals():
     # shell keeps GAME_SETTINGS from the full page. Avoid two redundant pool
     # checkouts before the lightweight-layout guards below.
     pjax_layout = _is_pjax_request()
-    simple_layout = _is_lightweight_layout_request()
+    # The V2 page brings its own data: the shell of the classic view (rank, HUD, codex, news) cost 45 reads for nothing.
+    simple_layout = _is_lightweight_layout_request() or _is_v2_world_request()
 
     # current user (safe)
     try:
@@ -1096,10 +1127,13 @@ def inject_globals():
     except Exception:
         header_prod_per_hour = {}
 
+    from game.v2_world import home_endpoint
+
     return dict(
         T=T,
         T_DATA=get_locale_dict(active_locale),
         GC_LOCALE=active_locale,
+        V2_WORLD_ON=home_endpoint(session.get("user_id")) == "v2_world_view",
         SUPPORTED_LANGUAGES=SUPPORTED_LANGUAGES,
         GC_ASSET_VERSION=get_asset_version(),
         GC_CLIENT_CONFIG=client_runtime_config,
@@ -1259,13 +1293,14 @@ def _gc_security_headers(response):
     secure = _session_cookie_secure() or bool(request.is_secure)
     response = apply_security_headers(response, secure=secure)
     response = apply_static_image_cache_headers(response)
+    response = apply_asset_cache_header(response)
     try:
         from game.live_state import finish_request_perf_after
 
         response = finish_request_perf_after(response)
     except Exception:
         pass
-    return response
+    return compress_response(request, response)
 
 
 def _auth_form_error_key() -> Optional[str]:
@@ -1412,6 +1447,8 @@ _FINISH_SOURCE_PANEL_PAGE: Dict[str, str] = {
     "api_shipyard_queue_cancel": "shipyard",
     "api_buildings_upgrade": "buildings",
     "api_buildings_cancel": "buildings",
+    "api_buildings_reserve": "buildings",
+    "api_buildings_reserve_cancel": "buildings",
     "api_buildings_mine_evolve": "buildings",
     "api_research_start": "research",
     "api_research_ascend_lab": "research",
@@ -1894,6 +1931,8 @@ _POST_MUTATION_READ_ONLY_LIVE_SOURCES = frozenset(
     {
         "api_buildings_upgrade",
         "api_buildings_cancel",
+        "api_buildings_reserve",
+        "api_buildings_reserve_cancel",
         "api_research_start",
         "api_research_ascend_lab",
         "api_research_cancel",
@@ -1919,6 +1958,50 @@ def _use_poll_live_path(finish_source: str) -> bool:
 # AUTH ROUTES
 # --------------------------------------------------------------------------
 
+def _home_url() -> str:
+    from game.v2_world import home_endpoint
+
+    return url_for(home_endpoint(session.get("user_id")))
+
+
+@app.context_processor
+def inject_comeback_event():
+    """GC-COMEBACK-001: ``comeback_entry()`` is only evaluated where a full page draws the entry point."""
+
+    def comeback_entry():
+        from game.comeback_event import pending
+
+        return pending(session.get("user_id"))
+
+    return {"comeback_entry": comeback_entry}
+
+
+@app.context_processor
+def inject_discord_ask():
+    """GC-DISCORD-ASK-001: after signing in, ask once per page load until linked or declined."""
+    user_id = session.get("user_id")
+    if not user_id or session.get("discord_ask_done") == int(user_id) or request.endpoint in ("discord_welcome", "options_view"):
+        return {"DISCORD_ASK": False}
+    try:
+        ask = discord_auth_logic.discord_ask_needed(int(user_id))
+    except Exception:
+        logger.exception("discord ask check failed")
+        return {"DISCORD_ASK": False}
+    if not ask and discord_auth_logic.discord_oauth_configured():
+        session["discord_ask_done"] = int(user_id)
+    return {"DISCORD_ASK": generate_csrf_token() if ask else ""}
+
+
+@app.context_processor
+def inject_v2_shell():
+    """Signed-out pages (login, register, legal, ...) sit in the 3D scene once the world is on for everyone."""
+    from game.v2_world import v2_world_mode
+
+    if v2_world_mode() == "on" and (not session.get("user_id") or request.endpoint in ("discord_welcome", "verify_email", "shop_return_view")):
+        return {"gc_shell": "v2_gate.html"}
+    return {"gc_shell": "base.html"}
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     error = None
@@ -1940,7 +2023,7 @@ def login():
             if user:
                 login_user(user)
                 flash(T("msg_login_success"), "success")
-                return redirect(url_for("overview"))
+                return redirect(_home_url())
 
             error = T("msg_login_failed") or "Ungültiger Benutzername oder falsches Passwort."
 
@@ -1986,12 +2069,18 @@ def auth_discord_link_start():
         return redirect(url_for("options_view"))
 
     state = discord_auth_logic.start_oauth_session(session, link=True)
+    # The sign-in reminder sends the player back to the game instead of the options page.
+    session["discord_link_home"] = str(request.args.get("back") or "") == "game"
     return redirect(discord_auth_logic.build_authorize_url(state))
+
+
+def _discord_link_done_url() -> str:
+    return _home_url() if session.pop("discord_link_home", False) else url_for("options_view")
 
 
 def _discord_callback_redirect_on_error(is_link: bool, target: str = ""):
     if is_link and session.get("user_id"):
-        return redirect(url_for("options_view"))
+        return redirect(_discord_link_done_url())
     return redirect(url_for("login", network_target=target) if target else url_for("login"))
 
 
@@ -2029,13 +2118,13 @@ def auth_discord_callback():
         if not ok:
             msg = T(err_key) if err_key and T(err_key) != err_key else T("discord_link_failed")
             flash(msg, "error")
-            return redirect(url_for("options_view"))
+            return redirect(_discord_link_done_url())
 
         if err_key == "discord_already_linked":
             flash(T("discord_already_linked"), "info")
         else:
             flash(T("msg_discord_link_success"), "success")
-        return redirect(url_for("options_view"))
+        return redirect(_discord_link_done_url())
 
     ok, err_key, user = discord_auth_logic.complete_discord_callback(
         code,
@@ -2073,7 +2162,7 @@ def auth_discord_callback():
         )
         return finish_authority_login(redirect(welcome))
     flash(T("msg_discord_login_success"), "success")
-    return finish_authority_login(redirect(url_for("overview")), oauth_target)
+    return finish_authority_login(redirect(_home_url()), oauth_target)
 
 
 @app.route("/welcome/discord")
@@ -2167,7 +2256,7 @@ def register():
                         except Exception:
                             logger.exception("mail hub opt-in request failed after register user_id=%s", uid)
                     flash(T("msg_register_success_verify") or T("msg_register_success"), "success")
-                    return redirect(url_for("overview"))
+                    return redirect(_home_url())
 
     prefilled_referral = (
         request.args.get("ref")
@@ -2278,9 +2367,13 @@ def reset_password(token: str):
 def landing():
     user = get_current_user()
     if user and user.get("id"):
-        return redirect(url_for("overview"))
+        return redirect(_home_url())
     from game.landing_media import resolve_landing_media
 
+    from game.v2_world import v2_world_mode
+
+    if v2_world_mode() == "on":
+        return render_template("v2_landing.html", landing_media=resolve_landing_media())
     return render_template("landing.html", landing_media=resolve_landing_media())
 
 
@@ -2490,9 +2583,13 @@ def buildings_view():
     finally:
         conn.close()
 
+    from game.config import is_reserve_next_purchase_enabled_for
+
     tpl_t0 = time.perf_counter()
     resp = render_template(
         "buildings.html",
+        # GC-RESERVE-001: env-only check (no query). Flag off -> the page carries no reservation markup at all.
+        reserve_next_enabled=bool(is_reserve_next_purchase_enabled_for(int(session["user_id"]))),
         player=ctx["player_view"],
         active_planet_id=int(planet["id"]),
         active_planet_name=str(planet.get("name") or ""),
@@ -2581,6 +2678,115 @@ def research_view():
         active_planet_id=int(planet["id"]),
         active_planet_name=str(planet.get("name") or ""),
     )
+
+
+@app.route("/v2")
+@require_login
+def v2_world_view():
+    """GC-V2-WORLD-001: 3D world on the live game APIs. Flag off -> 404."""
+    from game.titan_missions import is_titan_missions_enabled_for
+    from game.v2_world import build_v2_duel, build_v2_levels, build_v2_pages, build_v2_texts, is_v2_world_enabled_for
+
+    user_id = int(session["user_id"])
+    if not is_v2_world_enabled_for(user_id):
+        abort(404)
+    session.pop("v2_classic", None)
+    from game.comeback_event import pending as comeback_pending
+    from game.options import get_notify_sound_settings
+
+    comeback = comeback_pending(user_id)
+    try:  # the first page of a new player starts the opening tasks
+        from game.live_state import initiation_for_game_state
+
+        conn = db()
+        try:
+            initiation_for_game_state(user_id, conn=conn)
+        finally:
+            conn.close()
+    except Exception:
+        app.logger.exception("initiation start failed on /v2")
+
+    return render_template(
+        "v2_world.html",
+        v2_mail_ask=mail_hub_logic.ask_state(get_current_user() or {}),
+        v2_boot={"csrf": generate_csrf_token(), "player_id": user_id, "text": build_v2_texts(), "pages": build_v2_pages(), "levels": build_v2_levels(user_id), "duel": build_v2_duel(user_id), "alarm": get_notify_sound_settings(user_id).get("notify_attack_sound", 0), "titans": is_titan_missions_enabled_for(user_id), "comeback": comeback and {**comeback, "label": T("comeback_title")}},
+    )
+
+
+@app.route("/api/v2/page/<key>")
+@require_login_api
+def api_v2_page(key: str):
+    from game.v2_pages import load_v2_page, note_v2_visit, v2_page_texts
+    from game.v2_world import is_v2_world_enabled_for
+
+    user_id = int(session["user_id"])
+    data = load_v2_page(key, user_id) if is_v2_world_enabled_for(user_id) else None
+    if data is None:
+        abort(404)
+    note_v2_visit(key, user_id)
+    return jsonify({"ok": True, "data": data, "text": v2_page_texts(key)})
+
+
+@app.route("/api/v2/planet", methods=["POST"])
+@require_login_api
+def api_v2_planet():
+    """GC-V2-SPEED-001: switch the active planet and answer with everything the 3D colony shows, in one trip."""
+    from game.galaxy import sync_galaxy_view_session_for_planet
+    from game.planet_evolution.repository import get_context_planet
+    from game.planet_evolution.service import list_player_planets_for_switcher, set_active_planet
+    from game.planet_visuals import apply_herocard_urls_to_switcher_planets
+    from game.v2_world import build_v2_levels, is_v2_world_enabled_for
+
+    user_id = int(session["user_id"])
+    if not is_v2_world_enabled_for(user_id):
+        abort(404)
+    data = request.get_json(silent=True)
+    try:
+        planet_id = int((data if isinstance(data, dict) else {}).get("planet_id") or 0)
+    except (TypeError, ValueError):
+        planet_id = 0
+    if planet_id <= 0:
+        return jsonify({"ok": False, "reason": "missing_planet_id"}), 400
+    ok, reason = set_active_planet(user_id, planet_id)
+    if not ok:
+        return jsonify({"ok": False, "reason": reason, "retry": reason == "lock_busy"}), 409 if reason == "lock_busy" else 400
+    state, _ = _build_game_state_payload(
+        include_panel=True, finish_source="game_state_panel", force_include_panel=True, panel_page="buildings", slim=True
+    )
+    conn = db()
+    try:
+        sync_galaxy_view_session_for_planet(session, get_context_planet(user_id, conn=conn))
+        planets = state.get("planets") or apply_herocard_urls_to_switcher_planets(
+            list_player_planets_for_switcher(user_id, conn=conn), versioned_static_url
+        )
+        levels = build_v2_levels(user_id, conn=conn)
+    finally:
+        conn.close()
+    return jsonify({"ok": True, "state": state, "planets": planets, "levels": levels})
+
+
+@app.route("/api/v2/visit/<key>", methods=["POST"])
+@require_login_api
+def api_v2_visit(key: str):
+    """Places the 3D world shows without loading a page of their own, such as the star system."""
+    from game.v2_pages import note_v2_visit
+    from game.v2_world import V2_PAGES, is_v2_world_enabled_for
+
+    user_id = int(session["user_id"])
+    if not is_v2_world_enabled_for(user_id) or key not in {page[1] for page in V2_PAGES}:
+        abort(404)
+    return jsonify({"ok": True, "done": note_v2_visit(key, user_id)})
+
+
+@app.route("/api/v2/research")
+@require_login_api
+def api_v2_research():
+    from game.v2_world import build_v2_research, is_v2_world_enabled_for
+
+    user_id = int(session["user_id"])
+    if not is_v2_world_enabled_for(user_id):
+        abort(404)
+    return jsonify({"ok": True, **build_v2_research(user_id)})
 
 
 @app.route("/research_start/<tech_key>")
@@ -3920,6 +4126,8 @@ def api_alliance_broadcast():
         )
 
     resp = _run_alliance_mutation(user_id, "api_alliance_broadcast", mutate)
+    if isinstance(resp, tuple):  # refused: answer and status code
+        return resp
     payload = resp.get_json()
     if payload and payload.get("ok"):
         payload["broadcast_count"] = sent_holder["count"]
@@ -5481,6 +5689,21 @@ def api_vote_provider_postback(provider_key: str):
     return _vote_postback_response(str(provider_key or "").strip().lower())
 
 
+@app.route("/api/discord/interactions", methods=["POST"])
+def api_discord_interactions():
+    """Signed requests from Discord (slash commands and buttons); no session."""
+    from game.discord_interactions import handle_request
+
+    if request.content_length is None or request.content_length > 65536:
+        return jsonify({"error": "too large"}), 413
+    payload, status = handle_request(
+        request.get_data(cache=False),
+        request.headers.get("X-Signature-Ed25519", ""),
+        request.headers.get("X-Signature-Timestamp", ""),
+    )
+    return jsonify(payload), status
+
+
 @app.route("/api/vote/arcavote/callback", methods=["POST"])
 def api_vote_arcavote_callback():
     """Signed ARCAVOTE webhook; no session, link-click credit or JSON fallback."""
@@ -6431,6 +6654,75 @@ def api_login_rewards_claim():
 
 
 
+@app.route("/comeback")
+@require_login
+def comeback_view():
+    """GC-COMEBACK-001: gifts of the comeback event. Off or over -> 404."""
+    from game.comeback_event import is_running_for
+
+    user_id = int(session["user_id"])
+    if not is_running_for(user_id):
+        abort(404)
+    ctx = _load_page_live_context(finish_source="login_rewards")
+    if ctx is None:
+        return redirect(url_for("login"))
+    state = _comeback_state(user_id)
+    if not state["on"]:
+        abort(404)
+    return render_template("comeback.html", player=ctx["player_view"], storage_caps=ctx["storage_caps"], comeback=state)
+
+
+def _comeback_state(user_id: int) -> dict:
+    """Read only: loaders may create missing rows, which a read must not keep."""
+    from game.comeback_event import build_state
+
+    conn = db()
+    try:
+        begin_write_transaction(conn)
+        return build_state(user_id, conn=conn)
+    finally:
+        rollback(conn)
+        conn.close()
+
+
+@app.route("/api/comeback/state")
+@require_login_api
+def api_comeback_state():
+    from game.comeback_event import is_running_for
+
+    user_id = int(session["user_id"])
+    if not is_running_for(user_id):
+        abort(404)
+    return jsonify({"ok": True, "comeback": _comeback_state(user_id)})
+
+
+@app.route("/api/comeback/claim", methods=["POST"])
+@require_login_api
+def api_comeback_claim():
+    from game.comeback_event import claim, comeback_mode, pending
+
+    user_id = int(session["user_id"])
+    if comeback_mode() == "off":
+        abort(404)
+    data = request.get_json(silent=True)
+    gift = str((data if isinstance(data, dict) else {}).get("gift") or "")[:32]
+    conn = db()
+    try:
+        begin_write_transaction(conn)
+        ok, reason, result = claim(user_id, gift, conn=conn)
+        (commit if ok else rollback)(conn)
+    except Exception:
+        rollback(conn)
+        logger.exception("comeback claim failed user_id=%s", user_id)
+        return jsonify({"ok": False, "reason": "comeback_failed", "message": T("comeback_failed")}), 500
+    finally:
+        conn.close()
+    if not ok:
+        return jsonify({"ok": False, "reason": reason, "message": T(reason)}), 409
+    left = pending(user_id)
+    return jsonify({"ok": True, **result, "count": left["count"] if left else 0, "state": _hud_only_game_state("api_login_rewards_claim")})
+
+
 @app.route("/voidfall/claim", methods=["POST"])
 @require_login
 def voidfall_claim_view():
@@ -6585,6 +6877,34 @@ def api_battle_pass_claim():
     return jsonify(resp)
 
 
+@app.route("/api/battle-pass/claim-previous", methods=["POST"])
+@require_login
+def api_battle_pass_claim_previous():
+    """Everything earned in the last season but not collected yet."""
+    from game.battle_pass import claim_leftovers
+
+    user_id = int(session.get("user_id") or 0)
+    conn = db()
+    try:
+        begin_write_transaction(conn)
+        ok, reason, result = claim_leftovers(user_id, conn=conn)
+        if ok:
+            commit(conn)
+        else:
+            rollback(conn)
+    except Exception:
+        rollback(conn)
+        logger.exception("battle pass claim-previous failed user_id=%s", user_id)
+        ok, reason, result = False, "claim_failed", None
+    finally:
+        conn.close()
+    from game.i18n import current_locale, get_locale_dict
+    from game.v2_pages import with_texts
+
+    result = with_texts(result or {}, get_locale_dict(current_locale()))
+    return jsonify({"ok": bool(ok), "reason": reason, **result, "state": _hud_only_game_state("api_battle_pass_claim_previous")})
+
+
 @app.route("/api/battle-pass/claim-op", methods=["POST"])
 @require_login
 def api_battle_pass_claim_op():
@@ -6731,6 +7051,16 @@ def shop_view():
 
     from game.shop import serialize_catalog_for_client
     from game.story.free_shop import get_free_shop_state
+    from game.v2_world import is_v2_world_enabled_for
+
+    # Shared promo links and a cancelled payment land in the 3D shop hall when the 3D world is on.
+    if (request.args.get("promo") or request.args.get("cancelled")) and request.headers.get("Sec-Fetch-Dest") != "iframe":
+        if is_v2_world_enabled_for(int(session["user_id"])):
+            if request.args.get("promo"):
+                _set_shop_promo_sticky(str(request.args["promo"]).strip())
+            if request.args.get("cancelled"):
+                flash(T("shop_cancelled"), "info")
+            return redirect(url_for("v2_world_view") + ("#shop" if request.args.get("promo") else "#shop/cart"))
 
     shop_state = {"ready": False, "enabled": False, "products": [], "providers": []}
     free_shop_state: Dict[str, Any] = {
@@ -8667,6 +8997,7 @@ def api_world_boss_claim():
         return jsonify({"ok": False, "error": "invalid_event"}), 400
 
     from game.db import begin_write_transaction, commit, rollback
+    from game.inventory_catalog import container_image_path
     from game.world_boss import claim_world_boss_rewards
 
     conn = db()
@@ -8677,6 +9008,8 @@ def api_world_boss_claim():
             result = claim_world_boss_rewards(int(player_id), event_id, conn=conn)
             if result.get("ok"):
                 commit(conn)
+                for reward in result.get("rewards") or []:
+                    reward["image"] = container_image_path(str(reward.get("item_key") or ""))
             else:
                 rollback(conn)
         except Exception:
@@ -8687,7 +9020,7 @@ def api_world_boss_claim():
     finally:
         conn.close()
     status = 200 if result.get("ok") else 400
-    return jsonify({"ok": bool(result.get("ok")), "claim": result}), status
+    return jsonify({"ok": bool(result.get("ok")), "error": result.get("error"), "claim": result}), status
 
 
 @app.route("/api/world-boss/catch", methods=["POST"])
@@ -8840,6 +9173,67 @@ def api_world_boss_companion_mission():
         if snapshot is not None:
             body["companions"] = snapshot
     return jsonify(body), status
+
+
+def _titan_write(work) -> Dict[str, Any]:
+    """Run one titan step in its own write transaction; anything but ``ok`` is rolled back."""
+    from game.db import begin_write_transaction, commit, rollback
+
+    conn = db()
+    try:
+        begin_write_transaction(conn)
+        try:
+            result = work(conn)
+            (commit if result.get("ok") else rollback)(conn)
+            return result
+        except Exception:
+            rollback(conn)
+            raise
+    finally:
+        conn.close()
+
+
+@app.route("/api/titan/<action>", methods=["POST"])
+@require_login_api
+def api_titan(action: str):
+    """GC-TITAN-001: start a steerable mission, finish it, or work on the titan."""
+    from game import titan_missions as titan
+
+    player_id = int(session["user_id"])
+    if action not in ("start", "finish", "workshop") or not titan.is_titan_missions_enabled_for(player_id):
+        abort(404)
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    boss_key = str(data.get("boss_key") or "")
+    try:
+        if action == "start":
+            tier = data.get("tier", 1)
+            if type(tier) is not int:
+                return jsonify({"ok": False, "error": "titan_invalid_mission"}), 400
+            result = _titan_write(lambda conn: titan.start_run(player_id, boss_key, str(data.get("mission") or ""), tier, conn=conn))
+        elif action == "workshop":
+            result = _titan_write(lambda conn: titan.change_titan(player_id, boss_key, str(data.get("do") or ""), str(data.get("key") or ""), conn=conn))
+        else:
+            log = titan.clean_log(data.get("log"))
+            if log is None:
+                return jsonify({"ok": False, "error": "titan_invalid_log"}), 400
+            result = _titan_write(lambda conn: titan.take_run(player_id, str(data.get("run_id") or ""), conn=conn))
+            if result.get("done"):
+                result = result["done"]
+            elif result.get("ok"):
+                run = result["run"]
+                verdict = titan.judge(run, log)  # no database connection is held while the flight is calculated
+                if verdict["ok"]:
+                    result = _titan_write(lambda conn: titan.settle_run(player_id, run, verdict, conn=conn))
+                else:
+                    _titan_write(lambda conn: titan.drop_run(run["id"], conn=conn) or {"ok": True})
+                    result = verdict
+    except Exception:
+        app.logger.exception("titan %s failed player_id=%s", action, player_id)
+        return jsonify({"ok": False, "error": "titan_failed"}), 500
+    if not result.get("ok"):
+        return jsonify({**result, "error": f"titan_{result.get('error')}"}), 400
+    return jsonify(result)
 
 
 @app.route("/api/admin/world-boss", methods=["GET"])
@@ -10461,6 +10855,12 @@ def api_admin_messages_broadcast():
     )
 
 
+@app.route("/api/admin/mail-hub/import", methods=["POST"])
+@require_admin_api
+def api_admin_mail_hub_import():
+    return _admin_json(admin_api_logic.api_import_mail_hub_contacts(_admin_actor_id()))
+
+
 def _options_request_meta() -> Dict[str, Optional[str]]:
     return {
         "ip": (request.headers.get("X-Forwarded-For") or request.remote_addr or "")[:64] or None,
@@ -10943,6 +11343,17 @@ def api_options_account_reset():
     return _options_api_response(True, err, data)
 
 
+@app.route("/api/account/discord-ask-off", methods=["POST"])
+@require_login_api
+def api_account_discord_ask_off():
+    pid = _current_player_id()
+    if not pid:
+        return _options_api_response(False, "not_logged_in", None, 401)
+    discord_auth_logic.set_discord_ask_off(int(pid))
+    session["discord_ask_done"] = int(session["user_id"])
+    return jsonify({"ok": True})
+
+
 @app.route("/api/account/unlink-discord", methods=["POST"])
 @require_login_api
 def api_account_unlink_discord():
@@ -11255,6 +11666,7 @@ def _payload_from_live_context(
     panel_page: str = "",
     panel_tab: Optional[str] = None,
     timekeeper_snapshot: Optional[Dict[str, Any]] = None,
+    slim: bool = False,
     conn=None,
 ) -> Dict[str, Any]:
     """Build JSON payload from an already-refreshed live context."""
@@ -11361,7 +11773,7 @@ def _payload_from_live_context(
         except Exception:
             payload["timekeeper"] = {"ready": False, "balance_sec": 0, "label": "0min"}
 
-    if not timekeeper_partial:
+    if not timekeeper_partial and not slim:
         try:
             from game.commander_classes import serialize_for_client as serialize_commander
 
@@ -11611,18 +12023,19 @@ def _payload_from_live_context(
     server_event_rows = None
     active_booster_rows = None
     if not timekeeper_partial:
-        try:
-            from game.battle_pass import serialize_for_client as bp_serialize
+        if not slim:  # slim: the nav badge counts for itself
+            try:
+                from game.battle_pass import serialize_for_client as bp_serialize
 
-            # Build once per game-state request. The same state feeds the premium payload
-            # and the nav claimable badge.
-            battle_pass_state = bp_serialize(
-                int(user_id),
-                conn=conn,
-                include_tracks=not lightweight and not action_slim,
-            )
-        except Exception:
-            battle_pass_state = {"ready": False}
+                # Build once per game-state request. The same state feeds the premium payload
+                # and the nav claimable badge.
+                battle_pass_state = bp_serialize(
+                    int(user_id),
+                    conn=conn,
+                    include_tracks=not lightweight and not action_slim,
+                )
+            except Exception:
+                battle_pass_state = {"ready": False}
 
         with perf_span("payload.nav_badges"):
             try:
@@ -11822,7 +12235,8 @@ def _payload_from_live_context(
         except Exception:
             payload["login_rewards"] = {"ready": False, "available": False}
 
-        payload["battle_pass"] = battle_pass_state
+        if not slim:
+            payload["battle_pass"] = battle_pass_state
 
     if include_panel:
         try:
@@ -11845,7 +12259,10 @@ def _payload_from_live_context(
 
     # GC-PERF-NAV-007: diet + mutation action states both discard
     # player_stats. Do not run universe-wide presence counts just to pop them.
+    full_extras = False
     if not lightweight and not action_slim:
+        full_extras = not slim  # nothing of the 3D world shows them
+    if full_extras:
         try:
             from game.models import get_player_stats
 
@@ -12000,7 +12417,7 @@ def _payload_from_live_context(
     except Exception:
         pass
 
-    if not lightweight and not action_slim:
+    if full_extras:
         try:
             from game.planet_evolution.teaser import get_overview_planet_teaser
 
@@ -12020,7 +12437,7 @@ def _payload_from_live_context(
         except Exception:
             payload["planet_teaser"] = {"visible": False}
 
-    if not lightweight and not action_slim:
+    if full_extras:
         try:
             from game.codex import codex_for_game_state
 
@@ -12061,10 +12478,14 @@ def _build_game_state_payload(
     conn=None,
     authenticated_user_id: Optional[int] = None,
     timekeeper_snapshot: Optional[Dict[str, Any]] = None,
+    slim: bool = False,
 ) -> Tuple[dict, int]:
     """
     Zentraler Spielzustand für Polling + AJAX-Refresh (kein Page-Reload).
     Returns (payload, player_id).
+
+    slim: without codex, battle_pass, commander, player_stats and planet_teaser (not even built);
+    a panel answer then carries poll_version for the next ?since= poll.
     """
     if authenticated_user_id is not None:
         user_id = int(authenticated_user_id or 0)
@@ -12092,6 +12513,7 @@ def _build_game_state_payload(
     own_conn = conn is None
     if own_conn:
         conn = db()
+    pg_request_reads.enable_for_request(conn)  # the same read is sent once while the answer is built
     try:
         ctx_t0 = time.perf_counter()
         ctx = _load_page_live_context(
@@ -12117,6 +12539,7 @@ def _build_game_state_payload(
             panel_page=page,
             panel_tab=panel_tab,
             timekeeper_snapshot=timekeeper_snapshot,
+            slim=slim,
             conn=conn,
         )
         from game.live_state import current_action_perf
@@ -12134,6 +12557,10 @@ def _build_game_state_payload(
                 clear_diet_poll_fingerprint(user_id)
             except Exception:
                 pass
+            if slim:
+                from game.live_state import attach_poll_version
+
+                attach_poll_version(payload)
         return payload, user_id
     finally:
         try:
@@ -12178,6 +12605,8 @@ def _uses_action_state_diet(finish_source: str) -> bool:
     return str(finish_source or "") in (
         "api_buildings_upgrade",
         "api_buildings_cancel",
+        "api_buildings_reserve",
+        "api_buildings_reserve_cancel",
         "api_buildings_mine_evolve",
         "api_research_start",
         "api_research_ascend_lab",
@@ -12193,6 +12622,7 @@ def _uses_action_state_diet(finish_source: str) -> bool:
         "api_login_rewards_claim",
         "api_battle_pass_claim",
         "api_battle_pass_claim_op",
+        "api_battle_pass_claim_previous",
         "api_vote_rewards_claim",
         "api_vote_rewards_claim_all",
         "api_galactic_politics_vote",
@@ -12303,6 +12733,8 @@ def _is_buildings_queue_action_source(finish_source: str) -> bool:
     return str(finish_source or "") in (
         "api_buildings_upgrade",
         "api_buildings_cancel",
+        "api_buildings_reserve",
+        "api_buildings_reserve_cancel",
         "game_state_buildings_finish",
     )
 
@@ -12420,6 +12852,7 @@ def api_game_state():
     since_raw = request.args.get("since", "").strip()
     delta_raw = os.environ.get("GC_STATE_DELTA", "1").strip().lower()
     delta_enabled = delta_raw not in ("0", "false", "no", "off")
+    slim = request.args.get("slim", "").lower() in ("1", "true", "yes")
 
     # GC-PERF-STATE-004: idle diet short-circuit before expensive payload build.
     if delta_enabled and since_raw.isdigit() and not want_panel and not delta_keys:
@@ -12452,11 +12885,13 @@ def api_game_state():
             force_include_panel=True,
             panel_page=panel_page,
             panel_tab=panel_tab,
+            slim=slim,
         )
     else:
         payload, _player_id = _build_game_state_payload(
             include_panel=False,
             finish_source="game_state",
+            slim=slim,
         )
     if not payload.get("ok"):
         return jsonify({"ok": False, "error": "not_logged_in"}), 401
@@ -12771,6 +13206,10 @@ def api_fleet_preview():
             target_world_y=target_req.get("target_world_y"),
             expedition_hours=int(data["expedition_hours"]) if data.get("expedition_hours") not in (None, "") else None,
         )
+        if mission_type == "attack":
+            from game.troop_defs import fleet_troop_berth_capacity
+
+            preview["troop_berths"] = fleet_troop_berth_capacity(ships)
         return jsonify(fleet_ok({"preview": preview}, message_key="fleet_preview_ok"))
     except Exception as exc:
         from game.db import is_db_lock_error
@@ -13049,6 +13488,8 @@ def api_fleet_send():
             expedition_hours=int(data["expedition_hours"]) if data.get("expedition_hours") not in (None, "") else None,
             troops=send_troops,
             conn=conn,
+            combat_weapon=data.get("combat_weapon"),
+            combat_shield=data.get("combat_shield"),
         )
         if ok and result and quick_spy_meta:
             merged = dict(result)
@@ -13433,6 +13874,8 @@ def api_ship_detail(ship_key: str):
             ),
             404,
         )
+    if request.args.get("format") == "json":  # 3D world draws the card itself
+        return jsonify({"ok": True, "data": {**card, "text": T(card.get("description_key", ""), "")}})
     return render_template("partials/ship_detail_view.html", card=card)
 
 
@@ -13475,6 +13918,8 @@ def api_defense_detail(defense_key: str):
             ),
             404,
         )
+    if request.args.get("format") == "json":  # 3D world draws the card itself
+        return jsonify({"ok": True, "data": {**card, "text": T(card.get("description_key", ""), "")}})
     return render_template("partials/defense_detail_view.html", card=card)
 
 
@@ -13505,6 +13950,8 @@ def api_troop_detail(troop_key: str):
             ),
             404,
         )
+    if request.args.get("format") == "json":  # 3D world draws the card itself
+        return jsonify({"ok": True, "data": {**card, "text": T(card.get("description_key", ""), "")}})
     return render_template("partials/troop_detail_view.html", card=card)
 
 
@@ -13926,6 +14373,189 @@ def api_combat_simulator_import_spy_report():
         return jsonify({"ok": True, "import": imported})
     finally:
         conn.close()
+
+
+def _combat_types_request(planet_raw):
+    """Shared entry of the combat type routes: ``(user_id, planet_id, error_response)``."""
+    from game.config import combat_types_enabled
+    from game.fleet_api import fleet_err
+
+    user_id = int(session.get("user_id") or 0)
+    if not user_id:
+        return 0, 0, (jsonify(fleet_err("not_logged_in")), 401)
+    if not combat_types_enabled():
+        return user_id, 0, (jsonify(fleet_err("combat_types_disabled", message_key="combat_types_disabled")), 404)
+    try:
+        planet_id = int(planet_raw or 0)
+    except (TypeError, ValueError):
+        planet_id = 0
+    if planet_id <= 0:
+        return user_id, 0, (jsonify(fleet_err("planet_not_found", message_key="combat_types_planet_not_found")), 400)
+    return user_id, planet_id, None
+
+
+_COMBAT_TYPES_ERROR_KEYS = {
+    "planet_not_found": "combat_types_planet_not_found",
+    "invalid_combat_type": "fleet_error_invalid_combat_type",
+}
+
+
+@app.route("/api/combat-types", methods=["GET"])
+@require_login_api
+def api_combat_types():
+    """GC-COMBAT-TYPES-001: the counter circle and the setting of one own planet."""
+    from game import combat_types as ct
+    from game.fleet_api import fleet_err, fleet_ok
+
+    user_id, planet_id, error = _combat_types_request(request.args.get("planet_id"))
+    if error:
+        return error
+    conn = db()
+    try:
+        if not ct.schema_ready(conn):
+            return jsonify(fleet_err("combat_types_unavailable", message_key="combat_types_unavailable")), 503
+        owned = conn.execute(
+            "SELECT id FROM planets WHERE id = ? AND player_id = ? LIMIT 1;", (planet_id, user_id)
+        ).fetchone()
+        if not owned:
+            return jsonify(fleet_err("planet_not_found", message_key="combat_types_planet_not_found")), 404
+        planet = ct.get_planet_types(planet_id, user_id, conn=conn)
+    finally:
+        conn.close()
+    return jsonify(fleet_ok({**ct.types_catalog(), "planet": planet}, message_key="combat_types_ok"))
+
+
+@app.route("/api/combat-types/planet", methods=["POST"])
+@require_login_api
+def api_combat_types_planet():
+    """GC-COMBAT-TYPES-001: set weapon and shield type of an own planet (both fields required)."""
+    from game.combat_types import set_planet_types
+    from game.fleet_api import fleet_err, fleet_ok
+
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    user_id, planet_id, error = _combat_types_request(data.get("planet_id"))
+    if error:
+        return error
+    if "weapon" not in data or "shield" not in data:
+        return jsonify(fleet_err("invalid_combat_type")), 400
+    ok, reason, planet = _fleet_write_transaction(
+        lambda conn: set_planet_types(user_id, planet_id, data["weapon"], data["shield"], conn=conn)
+    )
+    if ok:
+        return jsonify(fleet_ok({"planet": planet}, message_key="combat_types_saved"))
+    status = {"lock_busy": 409, "combat_types_cooldown": 409, "planet_not_found": 404}.get(reason, 400)
+    body = fleet_err(
+        reason,
+        message_key=_COMBAT_TYPES_ERROR_KEYS.get(reason, reason if reason != "lock_busy" else None),
+        data={"planet": planet} if reason == "combat_types_cooldown" else None,
+    )
+    return jsonify(body), status
+
+
+@app.route("/api/combat-types/target", methods=["GET"])
+@require_login_api
+def api_combat_types_target():
+    """GC-COMBAT-TYPES-001: an opponent's types while planning, only with weak-point intel."""
+    from game import combat_types as ct
+    from game.fleet_api import fleet_err, fleet_ok
+
+    user_id, planet_id, error = _combat_types_request(request.args.get("planet_id"))
+    if error:
+        return error
+    conn = db()
+    try:
+        if not ct.schema_ready(conn):
+            return jsonify(fleet_err("combat_types_unavailable", message_key="combat_types_unavailable")), 503
+        view = ct.target_view(user_id, planet_id, conn=conn)
+    finally:
+        conn.close()
+    return jsonify(fleet_ok(view, message_key="combat_types_ok"))
+
+
+@app.route("/api/combat-honor", methods=["GET"])
+@require_login_api
+def api_combat_honor():
+    """GC-COMBAT-HONOR-001: own honour points and the rules (never those of others)."""
+    from game.combat_honor import own_status
+    from game.fleet_api import fleet_err, fleet_ok
+
+    user_id = int(session.get("user_id") or 0)
+    if not user_id:
+        return jsonify(fleet_err("not_logged_in")), 401
+    conn = db()
+    try:
+        status = own_status(user_id, conn=conn)
+    finally:
+        conn.close()
+    if status is None:
+        return jsonify(fleet_err("combat_honor_disabled", message_key="combat_honor_disabled")), 404
+    return jsonify(fleet_ok(status, message_key="combat_honor_ok"))
+
+
+def _fleet_evade_request(planet_raw):
+    """Shared entry of the fleet evade routes: ``(user_id, planet_id, error_response)``."""
+    from game.config import is_fleet_evade_enabled_for
+    from game.fleet_api import fleet_err
+
+    user_id = int(session.get("user_id") or 0)
+    if not user_id:
+        return 0, 0, (jsonify(fleet_err("not_logged_in")), 401)
+    if not is_fleet_evade_enabled_for(user_id):
+        return user_id, 0, (jsonify(fleet_err("fleet_evade_disabled", message_key="fleet_evade_disabled")), 404)
+    try:
+        planet_id = int(planet_raw or 0)
+    except (TypeError, ValueError):
+        planet_id = 0
+    if planet_id <= 0:
+        return user_id, 0, (jsonify(fleet_err("planet_not_found", message_key="fleet_evade_planet_not_found")), 400)
+    return user_id, planet_id, None
+
+
+@app.route("/api/fleet-evade", methods=["GET"])
+@require_login_api
+def api_fleet_evade():
+    """GC-FLEET-EVADE-001: mode of one own planet and what an emergency start would cost right now."""
+    from game import fleet_evade as fe
+    from game.fleet_api import fleet_err, fleet_ok
+
+    user_id, planet_id, error = _fleet_evade_request(request.args.get("planet_id"))
+    if error:
+        return error
+    conn = db()
+    try:
+        if not fe.schema_ready(conn):
+            return jsonify(fleet_err("fleet_evade_disabled", message_key="fleet_evade_disabled")), 404
+        planet = fe.planet_view(user_id, planet_id, conn=conn)
+    finally:
+        conn.close()
+    if planet is None:
+        return jsonify(fleet_err("planet_not_found", message_key="fleet_evade_planet_not_found")), 404
+    return jsonify(fleet_ok({**fe.catalog(), "planet": planet}, message_key="fleet_evade_ok"))
+
+
+@app.route("/api/fleet-evade/planet", methods=["POST"])
+@require_login_api
+def api_fleet_evade_planet():
+    """GC-FLEET-EVADE-001: set the mode of an own planet."""
+    from game.fleet_api import fleet_err, fleet_ok
+    from game.fleet_evade import set_mode
+
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    user_id, planet_id, error = _fleet_evade_request(data.get("planet_id"))
+    if error:
+        return error
+    ok, reason, planet = _fleet_write_transaction(
+        lambda conn: set_mode(user_id, planet_id, data.get("mode"), conn=conn)
+    )
+    if ok:
+        return jsonify(fleet_ok({"planet": planet}, message_key="fleet_evade_saved"))
+    status = {"lock_busy": 409, "planet_not_found": 404, "fleet_evade_disabled": 404}.get(reason, 400)
+    key = {"planet_not_found": "fleet_evade_planet_not_found", "lock_busy": None}.get(reason, reason)
+    if reason == "invalid_evade_mode":
+        key = "fleet_evade_invalid_mode"
+    return jsonify(fleet_err(reason, message_key=key)), status
 
 
 @app.route("/api/vault/state", methods=["GET"])
@@ -15264,6 +15894,83 @@ def api_buildings_cancel():
     )
 
 
+@app.route("/api/buildings/reserve", methods=["POST"])
+@require_login
+def api_buildings_reserve():
+    """GC-RESERVE-001: remember the next building; the server starts it when funds + a queue slot exist."""
+    from game.build_reservations import arm_reservation
+
+    data = request.get_json(silent=True) or {}
+    building_type = (data.get("building_type") or "").strip()
+    if not building_type:
+        return jsonify({"ok": False, "reason": "missing_building_type"}), 400
+    user_id = int(session.get("user_id") or 0)
+    if not user_id:
+        return jsonify({"ok": False, "error": "not_logged_in"}), 401
+    request_id = _extract_request_id(data)
+    if request_id:
+        cached = get_idempotent_action(user_id, request_id)
+        if cached is not None:
+            return jsonify(cached)
+    try:
+        planet_id = int(data["planet_id"]) if data.get("planet_id") not in (None, "") else None
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "reason": "invalid_planet"}), 400
+
+    ok, reason, extra = arm_reservation(
+        user_id,
+        building_type,
+        planet_id=planet_id,
+        request_id=request_id or None,
+        replace=bool(data.get("replace")),
+    )
+    resp = _action_json_response(
+        ok,
+        reason,
+        payload=extra if not ok else None,
+        job=extra if ok else None,
+        finish_source="api_buildings_reserve",
+        include_panel=False,
+        panel_delta_keys=[building_type],
+    )
+    response_obj = resp.get_json()
+    if request_id and isinstance(response_obj, dict):
+        save_idempotent_action(user_id, request_id, response_obj)
+    return resp
+
+
+@app.route("/api/buildings/reserve/cancel", methods=["POST"])
+@require_login
+def api_buildings_reserve_cancel():
+    """GC-RESERVE-001: drop an armed reservation (free; a started one is cancelled through its job)."""
+    from game.build_reservations import cancel_reservation
+
+    data = request.get_json(silent=True) or {}
+    try:
+        reservation_id = int(data.get("reservation_id") or 0)
+    except (TypeError, ValueError):
+        reservation_id = 0
+    if reservation_id <= 0:
+        return jsonify({"ok": False, "reason": "missing_reservation_id"}), 400
+    user_id = int(session.get("user_id") or 0)
+    if not user_id:
+        return jsonify({"ok": False, "error": "not_logged_in"}), 401
+
+    ok, reason, extra = cancel_reservation(user_id, reservation_id)
+    building_type = ""
+    if isinstance(extra, dict) and isinstance(extra.get("reservation"), dict):
+        building_type = str(extra["reservation"].get("building_type") or "")
+    return _action_json_response(
+        ok,
+        reason,
+        payload=extra if not ok else None,
+        job=extra if ok else None,
+        finish_source="api_buildings_reserve_cancel",
+        include_panel=False,
+        panel_delta_keys=[building_type] if building_type else None,
+    )
+
+
 @app.route("/api/research/ascend-lab", methods=["POST"])
 @require_login
 def api_research_ascend_lab():
@@ -15490,6 +16197,20 @@ def api_planet_state(planet_id: int):
     if payload.get("error"):
         return jsonify({"ok": False, "reason": payload["error"]}), 403
     return jsonify({"ok": True, "planet": payload})
+
+
+@app.route("/api/planets/<int:planet_id>/dna-analysis", methods=["POST"])
+@require_login
+def api_planet_dna_analysis(planet_id: int):
+    """GC-TRAIT-R2C: one atomic resource-priced DNA study per colony/24h."""
+    from game.planet_evolution.dna_analysis import perform_scan
+
+    user_id = int(session["user_id"])
+    ok, reason, data = perform_scan(int(planet_id), player_id=user_id)
+    if not ok:
+        status = 403 if reason == "not_owner" else 409 if reason == "cooldown" else 400
+        return jsonify({"ok": False, "reason": reason, "data": data}), status
+    return jsonify({"ok": True, "reason": "ok", "data": data})
 
 
 @app.route("/api/planets/<int:planet_id>/research")

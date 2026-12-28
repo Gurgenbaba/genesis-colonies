@@ -482,7 +482,13 @@ def test_calculate_debris_from_ship_losses():
     assert c2 == int(falcon_crystal * DEBRIS_CRYSTAL_FRACTION) + int(sentinel_crystal * 3 * DEBRIS_CRYSTAL_FRACTION)
 
 
-def test_build_combat_report_includes_debris_metadata():
+@pytest.fixture()
+def no_player_research(monkeypatch):
+    """The report tests use made-up player ids; never look them up in the default database."""
+    monkeypatch.setattr("game.combat.combat_research_snapshot_for_player", lambda *_a, **_k: {})
+
+
+def test_build_combat_report_includes_debris_metadata(no_player_research):
     from game.combat import (
         DEBRIS_FIELD_TTL_SECONDS,
         build_combat_debris_metadata,
@@ -531,7 +537,7 @@ def test_build_combat_report_includes_debris_metadata():
     assert "sentinel_turret" not in body
 
 
-def test_build_combat_report_omits_debris_when_none():
+def test_build_combat_report_omits_debris_when_none(no_player_research):
     from game.combat import build_combat_report
     from game.combat_models import CombatResult
 
@@ -555,7 +561,7 @@ def test_build_combat_report_omits_debris_when_none():
     assert "Trümmerfeld" not in body and "Debris field" not in body
 
 
-def test_build_combat_report_expo_pirate_shows_attacker_tech_npc_na():
+def test_build_combat_report_expo_pirate_shows_attacker_tech_npc_na(no_player_research):
     """Expo pirate real battles: player tech applies; NPC side is N/A (not fake L0)."""
     from game.combat import build_combat_report
     from game.combat_models import CombatResult
@@ -587,7 +593,7 @@ def test_build_combat_report_expo_pirate_shows_attacker_tech_npc_na():
     assert "Ratio skirmish" not in body
 
 
-def test_expo_pirate_combat_report_accepts_npc_research_override():
+def test_expo_pirate_combat_report_accepts_npc_research_override(no_player_research):
     from game.combat import build_combat_report
     from game.combat_models import CombatResult
 

@@ -22,6 +22,17 @@
     </p>
   </header>
 
+  {% if bp.ready and season.number is defined %}
+  <section class="gc-panel" data-bp-season>
+    <p><strong>{{ T("bp_season_name", "Season {n}", n=season.number) }}</strong> ·
+      {% if season.ended %}{{ T("bp_season_switching" if season.auto_next else "bp_season_pause", "", n=season.number, next=season.number + 1) }}
+      {% else %}{{ T("bp_season_rule" if season.auto_next else "bp_season_open_end", "", n=season.number, next=season.number + 1, date=season.ends_date) }}{% endif %}</p>
+    {% if bp.previous %}
+    <button type="button" class="gc-btn gc-btn-sm gc-btn-primary" data-bp-claim-previous>{{ T("bp_season_rest", "", n=bp.previous.number, count=bp.previous.count) }}</button>
+    {% endif %}
+  </section>
+  {% endif %}
+
   {% if not bp.ready %}
   <section class="gc-panel">
     <p>{{ T("bp_unavailable", "Season Pass ist derzeit nicht verfügbar.") }}</p>

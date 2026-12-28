@@ -696,6 +696,15 @@ def test_patrol_spy_dispatch_at_heat_150(pirate_db):
         conn.close()
 
 
+def _same_score(conn, *player_ids: int) -> None:
+    """Raids respect the newcomer protection (score gap) like every other attack."""
+    from game.ranking import ensure_player_score_row
+
+    for pid in player_ids:
+        ensure_player_score_row(pid, conn=conn)
+        conn.execute("UPDATE player_scores SET score_total = 100000 WHERE player_id = ?;", (pid,))
+
+
 def test_home_raid_without_base_at_heat_300(pirate_db):
     from game.db import begin_write_transaction, commit
     from game.models import create_user, ensure_player_and_homeworld, get_planets_by_player
@@ -738,6 +747,7 @@ def test_home_raid_without_base_at_heat_300(pirate_db):
         hangar["falcon_interceptor"] = max(int(hangar.get("falcon_interceptor") or 0), 20)
         hangar["ironclad_frigate"] = max(int(hangar.get("ironclad_frigate") or 0), 8)
         set_planet_ships(int(bot["planet_id"]), int(bot["player_id"]), hangar, conn=conn)
+        _same_score(conn, uid, int(bot["player_id"]))
         # No pirate base — home raid only.
         res = dispatch_raid_from_home(conn, bot, now=time.time(), force_playtime=True)
         assert res.get("ok"), res
@@ -1517,6 +1527,7 @@ def test_raid_does_not_overwrite_hangar_template(pirate_db):
         hangar["spark_drone"] = 30
         set_planet_ships(int(bot["planet_id"]), int(bot["player_id"]), hangar, conn=conn)
         before = get_planet_ships(int(bot["planet_id"]), conn=conn)
+        _same_score(conn, uid, int(bot["player_id"]))
         res = dispatch_raid_from_home(conn, bot, now=time.time(), force_playtime=True)
         assert res.get("ok"), res
         after = get_planet_ships(int(bot["planet_id"]), conn=conn)

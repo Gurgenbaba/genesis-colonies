@@ -31,7 +31,20 @@ def _first_resources_cards(html: str, n: int = 4) -> list[str]:
 
 @pytest.fixture()
 def buildings_resources_html(game_client):
+    """Default view: Retro cards (since #442)."""
     client, _pid = game_client
+    resp = client.get("/buildings?tab=resources")
+    assert resp.status_code == 200
+    return resp.get_data(as_text=True)
+
+
+@pytest.fixture()
+def stage_resources_html(game_client):
+    """Optional Colony Stage view: cards are only hidden sources for the popup."""
+    from game.options import update_buildings_ui_settings
+
+    client, pid = game_client
+    assert update_buildings_ui_settings(int(pid), buildings_ui_mode="stage")[0]
     resp = client.get("/buildings?tab=resources")
     assert resp.status_code == 200
     return resp.get_data(as_text=True)
@@ -47,10 +60,17 @@ def test_gc859_first_hero_uses_webp_with_png_fallback(buildings_resources_html):
 
 
 def test_gc859_first_card_high_priority_eager(buildings_resources_html):
-    # Stage default: hidden card sources are intentionally non-LCP (all lazy).
-    # Landscape owns first paint via base.html preload.
-    assert 'data-gc-landscape-preload="1"' in buildings_resources_html or "gc-planet-landscape-preload" in buildings_resources_html
     card = _first_resources_cards(buildings_resources_html, 1)[0]
+    hero = card.split("gc-bld-card-hero", 1)[1].split("gc-bld-card-meta", 1)[0]
+    assert 'fetchpriority="high"' in hero
+    assert 'loading="eager"' in hero
+    assert 'data-gc-lcp-hero="1"' in hero
+
+
+def test_gc859_stage_card_sources_stay_lazy(stage_resources_html):
+    # Stage view: cards are hidden sources, landscape owns first paint.
+    assert "gc-planet-landscape-preload" in stage_resources_html
+    card = _first_resources_cards(stage_resources_html, 1)[0]
     hero = card.split("gc-bld-card-hero", 1)[1].split("gc-bld-card-meta", 1)[0]
     assert 'fetchpriority="high"' not in hero
     assert 'loading="lazy"' in hero

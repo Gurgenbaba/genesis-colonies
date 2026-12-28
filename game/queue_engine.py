@@ -750,10 +750,10 @@ def _claim_with_retry(claim, wait_s: float) -> bool:
         time.sleep(_FINISH_CLAIM_POLL_S)
 
 
-def _planets_with_queue_rows(conn, planet_ids: List[int]) -> Set[int]:
-    """Planets with any queue row. Idle planets are never locked by a finish pass (PostgreSQL)."""
+def _queue_tables_by_planet(conn, planet_ids: List[int]) -> Dict[int, Set[str]]:
+    """Queue tables with a row, per planet. Idle planets are never locked by a finish pass (PostgreSQL)."""
     if not planet_ids:
-        return set()
+        return {}
     from .queue_poll import _optional_due_queue_readiness
 
     evolution_ready, shipyard_ready, defense_ready, troop_ready = _optional_due_queue_readiness(conn)
@@ -766,15 +766,16 @@ def _planets_with_queue_rows(conn, planet_ids: List[int]) -> Set[int]:
         tables.append("defense_queue")
     if troop_ready:
         tables.append("troop_queue")
-    found: Set[int] = set()
+    found: Dict[int, Set[str]] = {}
     for offset in range(0, len(planet_ids), 500):
         chunk = [int(pid) for pid in planet_ids[offset : offset + 500]]
         marks = ",".join("?" for _ in chunk)
         rows = conn.execute(
-            " UNION ".join(f"SELECT planet_id FROM {t} WHERE planet_id IN ({marks})" for t in tables) + ";",
+            " UNION ".join(f"SELECT planet_id, '{t}' AS queue_table FROM {t} WHERE planet_id IN ({marks})" for t in tables) + ";",
             tuple(chunk * len(tables)),
         ).fetchall()
-        found.update(int(r["planet_id"]) for r in rows)
+        for r in rows:
+            found.setdefault(int(r["planet_id"]), set()).add(str(r["queue_table"]))
     return found
 
 
@@ -951,9 +952,14 @@ def finish_due_work(
                 )
             return player_claims[uid]
 
+        pending: Optional[Dict[int, Set[str]]] = None
         if on_postgres and planet_targets:
-            pending = _planets_with_queue_rows(conn, [p for p, _ in planet_targets])
+            pending = _queue_tables_by_planet(conn, [p for p, _ in planet_targets])
             planet_targets = [t for t in planet_targets if t[0] in pending]
+
+        def _has_rows(pid: int, *tables: str) -> bool:
+            # A job added after this look can not be due yet; the next pass sees it.
+            return pending is None or not pending[pid].isdisjoint(tables)
 
         for pid_planet, pid_player in planet_targets:
             if on_postgres or skip_locked_planets:
@@ -970,7 +976,7 @@ def finish_due_work(
 
                 n = (
                     _run_finish_step(conn, f"build:{pid_planet}", _build)
-                    if run_build
+                    if run_build and _has_rows(pid_planet, "build_queue")
                     else 0
                 )
                 if n > 0:
@@ -1005,7 +1011,9 @@ def finish_due_work(
                             affected_players.add(pid_player)
                             affected_planets.add(pid_planet)
 
-                if run_planet_research or run_ascension:
+                if (run_planet_research or run_ascension) and _has_rows(
+                    pid_planet, "planet_research_queue", "planet_ascension_queue"
+                ):
                     _run_finish_step(conn, f"pe:{pid_planet}", _pe)
             except Exception as exc:
                 result["ok"] = False
@@ -1021,7 +1029,7 @@ def finish_due_work(
 
                 n_sy = (
                     _run_finish_step(conn, f"sy:{pid_planet}", _sy)
-                    if run_shipyard
+                    if run_shipyard and _has_rows(pid_planet, "shipyard_queue")
                     else 0
                 )
                 if n_sy > 0:
@@ -1042,7 +1050,7 @@ def finish_due_work(
 
                 n_def = (
                     _run_finish_step(conn, f"def:{pid_planet}", _df)
-                    if run_defense
+                    if run_defense and _has_rows(pid_planet, "defense_queue")
                     else 0
                 )
                 if n_def > 0:
@@ -1061,7 +1069,7 @@ def finish_due_work(
 
                 n_tr = (
                     _run_finish_step(conn, f"troops:{pid_planet}", _tr)
-                    if run_troops
+                    if run_troops and _has_rows(pid_planet, "troop_queue")
                     else 0
                 )
                 if n_tr > 0:
