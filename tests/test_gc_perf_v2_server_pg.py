@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import re
 import time
 import uuid
 
@@ -100,6 +101,59 @@ def test_answers_are_equal_with_and_without_the_store(client, monkeypatch):
             if found:
                 wrong[path] = found[:5]
     assert wrong == {}
+
+
+def _page(client, path):
+    response = client.get(path)
+    assert response.status_code == 200, (path, response.status_code)
+    text = re.sub(r"[A-Za-z0-9_\-]{40,}(\.[A-Za-z0-9_\-]+)*", "TOKEN", response.get_data(as_text=True))
+    text = re.sub(r'"(request_id|server_ms|duration_ms|elapsed_ms)":\s*("[^"]*"|[\d.]+)', "", text)
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
+@requires_postgres
+def test_classic_pages_are_equal_with_and_without_the_store(client, monkeypatch):
+    from game.pg_request_reads import PAGES
+
+    pages = [f"{page}?classic=1" for page in sorted(PAGES)]  # without it the V2 page answers
+    pages = [page for page in pages if client.get(page).status_code == 200]  # some send a new player elsewhere
+    assert len(pages) >= 30, pages
+    now = time.time() + 2
+    monkeypatch.setattr(time, "time", lambda: now)
+    wrong = {}
+    for path in pages:
+        monkeypatch.setenv("GC_PG_REQUEST_READS", "off")
+        _page(client, path)
+        plain = _page(client, path)
+        if plain != _page(client, path):  # differs by itself (random tip, news time)
+            wrong[path] = "not stable"
+            continue
+        monkeypatch.setenv("GC_PG_REQUEST_READS", "on")
+        for _ in range(4):
+            found = [pair for pair in zip(plain, _page(client, path)) if pair[0] != pair[1]]
+            if found:
+                wrong[path] = [(a[:120], b[:120]) for a, b in found[:3]]
+    assert wrong == {}
+
+
+@requires_postgres
+def test_classic_research_needs_far_fewer_round_trips(client, monkeypatch):
+    from game import db_pg, pg_request_reads
+    import psycopg
+
+    sent, bundled = [], []
+    execute, ahead = psycopg.Cursor.execute, db_pg.PgConnection.read_ahead
+    monkeypatch.setattr(psycopg.Cursor, "execute", lambda self, *a, **k: (sent.append(1), execute(self, *a, **k))[1])
+    monkeypatch.setattr(db_pg.PgConnection, "read_ahead", lambda self, keys, store: (bundled.append(len(keys)), ahead(self, keys, store))[1])
+    trips = {}
+    for mode in ("off", "on"):
+        monkeypatch.setenv("GC_PG_REQUEST_READS", mode)
+        for _ in range(4):
+            sent.clear()
+            bundled.clear()
+            assert client.get("/research?classic=1").status_code == 200
+        trips[mode] = len(sent) - sum(bundled) + len(bundled)
+    assert trips["on"] < trips["off"] * 0.4, trips
 
 
 @requires_postgres

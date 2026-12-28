@@ -149,8 +149,21 @@ def enable_for_request(conn: Any) -> None:
     conn._gc_saves_round_trips = True
 
 
+# Classic pages that only show something. They load the same live state as ``/api/game-state``, once per colony and
+# once more for the head of the page: hundreds of statements. Addresses that act when they are opened
+# (``/upgrade/..``, ``/research_start/..``, ``/shop/return``, sign-in, ``/admin``) stay out.
+PAGES = frozenset({
+    "/overview", "/empire", "/trader-hub", "/buildings", "/research", "/techtree", "/galaxy", "/shipyard", "/defense",
+    "/combat-simulator", "/logistics", "/fleet", "/alliance", "/inventory", "/space-lottery", "/auction-house",
+    "/vote-center", "/galactic-politics", "/skilltree", "/login-rewards", "/comeback", "/premium", "/shop", "/creator",
+    "/referrals", "/imperial-directives", "/initiation", "/story", "/ranking", "/search", "/records",
+    "/banned-players", "/news", "/devlog", "/hall-of-fame", "/world-boss", "/chronicles", "/options", "/messages",
+    "/planet-evolution",
+})
+
+
 def wanted_for_request() -> bool:
-    """Read-only API calls use it from the first statement on. Everything else has to ask for it."""
+    """Read-only API calls and pages use it from the first statement on. Everything else has to ask for it."""
     try:
         from flask import has_request_context, request
 
@@ -159,7 +172,7 @@ def wanted_for_request() -> bool:
         if request.headers.get("Upgrade"):  # a WebSocket request lives for hours
             return False
         path = str(request.path or "")
-        return path == "/v2" or path.startswith("/api/") and not path.startswith("/api/admin/")
+        return path == "/v2" or path in PAGES or path.startswith("/api/") and not path.startswith("/api/admin/")
     except Exception:
         return False
 
@@ -194,7 +207,7 @@ def prime(conn: Any, sql: str, ids: Any) -> None:
 # (player, address) -> one dict per wave: read -> number of calls in a row that needed it
 _HABITS: "OrderedDict[Any, List[Dict[Any, int]]]" = OrderedDict()
 _HABITS_LOCK = threading.Lock()
-MAX_HABITS = 64  # per process, about 20 KB each
+MAX_HABITS = 96  # per process, about 20 KB each
 MAX_AHEAD = 120
 MIN_AHEAD = 4
 WARM_UP = 2  # an idle poll ends after its first read and must stay that cheap
