@@ -141,10 +141,11 @@ def test_playercard_rank_survives_operational_error(temp_db, monkeypatch):
     pid = _create_player("pc_lock")
     other = _create_player("pc_lock_viewer")
 
-    def _locked(_player_id, conn=None):
+    def _locked(*_args, **_kwargs):
         raise sqlite3.OperationalError("database is locked")
 
-    monkeypatch.setattr(ranking_mod, "get_player_rank_from_snapshot", _locked)
+    # Every rank is computed from these rows (exact score engine).
+    monkeypatch.setattr(ranking_mod, "_all_score_rows_exact", _locked)
     card, err = build_public_card(pid, viewer_id=other)
     assert err is None and card is not None
     assert int(card.get("score_total", 0) or 0) >= 0
