@@ -12039,7 +12039,10 @@ def _payload_from_live_context(
 
     # GC-PERF-NAV-007: diet + mutation action states both discard
     # player_stats. Do not run universe-wide presence counts just to pop them.
-    if not lightweight and not action_slim and not slim:
+    full_extras = False
+    if not lightweight and not action_slim:
+        full_extras = not slim  # nothing of the 3D world shows them
+    if full_extras:
         try:
             from game.models import get_player_stats
 
@@ -12194,7 +12197,7 @@ def _payload_from_live_context(
     except Exception:
         pass
 
-    if not lightweight and not action_slim and not slim:
+    if full_extras:
         try:
             from game.planet_evolution.teaser import get_overview_planet_teaser
 
@@ -12214,7 +12217,7 @@ def _payload_from_live_context(
         except Exception:
             payload["planet_teaser"] = {"visible": False}
 
-    if not lightweight and not action_slim and not slim:
+    if full_extras:
         try:
             from game.codex import codex_for_game_state
 
