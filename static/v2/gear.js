@@ -34,8 +34,11 @@ const Gear = (() => {
     const o = Mesh.make(k, 2, false), P = Object.entries(o.userData.parts).filter(([n]) => MOVE[n]); P.forEach(([, e]) => { e.userData.y = e.position.y; }); o.userData.tick = t => P.forEach(([n, e]) => MOVE[n](e, t)); return o;
   }
   // Bild aus dem Modell, sobald es geladen ist; sonst das alte Bild
-  const shot = url => { const k = of(url); if (!ready(k)) return /^model:/.test(url) ? 'data:,' : url; return k[0] === '#' ? World.thumb('ship', k.slice(1)) : k[0] === '@' ? World.thumb('b', k.slice(1)) : k[0] === '!' ? World.thumb('titan', k.slice(1)) : World.thumb('gear', k); };
+  const what = k => k[0] === '#' ? ['ship', k.slice(1)] : k[0] === '@' ? ['b', k.slice(1)] : k[0] === '!' ? ['titan', k.slice(1)] : ['gear', k];
+  const shot = url => { const k = of(url); if (!ready(k)) return /^model:/.test(url) ? 'data:,' : url; return World.thumb(...what(k)); };
+  const pic = url => { const k = of(url); return k ? ready(k) && World.pic(...what(k)) || '' : url; };
+  const soon = async url => { const k = of(url); if (ready(k)) await World.thumbSoon(...what(k)); };
   // Breites Fensterbild: ganze Figur, nichts abgeschnitten
   const art = url => { const k = of(url); return own(k) && ready(k) ? World.thumb('gear', k, 480, 206) : shot(url); };
-  return { art, of, need, ready, make, shot, MAP, pack };
+  return { art, of, need, ready, make, shot, pic, soon, MAP, pack };
 })();
