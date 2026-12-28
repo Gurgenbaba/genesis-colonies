@@ -575,3 +575,14 @@ def test_admin_tab_and_docs_exist():
 def test_perf_intel_owner_in_core_architecture():
     src = _read("docs/CORE_ARCHITECTURE.md")
     assert "perf_intel" in src
+
+
+def test_process_metrics_are_read_once_for_many_requests(monkeypatch):
+    from game import perf_intel as pi
+
+    reads = []
+    monkeypatch.setattr(pi, "_metrics_seen", (0.0, {}))
+    monkeypatch.setattr(pi, "collect_process_metrics", lambda: reads.append(1) or {"cpu_percent": 1.0})
+    for _ in range(50):
+        assert pi.recent_process_metrics()["cpu_percent"] == 1.0
+    assert len(reads) == 1

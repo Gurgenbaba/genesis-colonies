@@ -248,3 +248,15 @@ class TestEffectResolverIntegration:
         # Without DB directive state overlay is 1.0 — compare rates scale with metal_prod_factor
         base_ph = base_er.get_building_production_per_hour(1.0)["metal_mine"]
         assert base_ph > 0
+
+
+def test_remembered_tail_curve_follows_changed_balance_values(monkeypatch):
+    import game.production_formula as formula
+
+    ask = lambda: formula.endgame_tail_mine_output_decimal("metal", 400, tail_power="5.25")
+    first = ask()
+    before = formula._tail_output.cache_info().hits
+    assert ask() == first
+    assert formula._tail_output.cache_info().hits == before + 1
+    monkeypatch.setitem(formula.LEVEL_GROWTH, "metal", {**formula.LEVEL_GROWTH["metal"], "multiplier": formula.LEVEL_GROWTH["metal"]["multiplier"] * 2})
+    assert abs(ask() / first - 2) < 1e-9
