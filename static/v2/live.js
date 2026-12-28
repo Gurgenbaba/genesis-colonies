@@ -37,7 +37,7 @@ function take(gs) { // Antwort des Servers uebernehmen
   if (gs.buildings_panel_delta?.rows) for (const r of [].concat(gs.buildings_panel_delta.rows)) if (r?.key) G.rows[r.key] = r;
   if (gs.resources) { stock = { t: now() }; for (const [k] of RES) stock[k] = Number(gs.resources[k]) || 0; }
 }
-async function full() { const r = await api('/api/game-state?include_panel=1&panel_page=buildings'); if (r.ok) take(r); return r.ok; }
+async function full() { const r = await api('/api/game-state?include_panel=1&panel_page=buildings&slim=1'); if (r.ok) take(r); return r.ok; }
 async function fleetState() { const run = era, r = await api('/api/fleet/state'); if (r.ok && run === era) G.ships = r.data.ships || {}; }
 async function planets() { const r = await api('/api/planets'); if (r.ok) G.planets = r.planets; }
 async function loadSys(g, s, still) { const r = await api(`/api/galaxy/system?galaxy=${g}&system=${s}`); if (still && !still()) return false; if (r.ok) { G.sys = r.data; G.at = [r.data.galaxy, r.data.system]; } return r.ok; }
@@ -115,7 +115,7 @@ function tick() {
 }
 async function refresh(all) {
   if (G.busy || Pages.on) return; G.busy = true;
-  try { if (all) { await full(); if (G.view === 'orbit' || G.q.orbital_shipyard?.jobs.length) await fleetState(); await queues(); if (room) await loadYard(room.key, true); } else { const r = await api('/api/game-state?since=' + since); if (r.ok) take(r); if (boss && !boss.wait) { const e = await loadBoss(); if (boss && e) boss.e = e; else if (boss && e === null && !boss.wait) bossGone(boss); } } } finally { G.busy = false; }
+  try { if (all) { await full(); if (G.view === 'orbit' || G.q.orbital_shipyard?.jobs.length) await fleetState(); await queues(); if (room) await loadYard(room.key, true); } else { const r = await api('/api/game-state?slim=1&since=' + since); if (r.ok) take(r); if (boss && !boss.wait) { const e = await loadBoss(); if (boss && e) boss.e = e; else if (boss && e === null && !boss.wait) bossGone(boss); } } } finally { G.busy = false; }
   if (!G.gs) return; draw(); if (room && !$('.amt input:focus')) drawRoom();
 }
 // Nach einem Auftrag: was die Antwort schon enthaelt, steht sofort da; der grosse Abgleich folgt einmal, auch wenn man schnell hintereinander baut
