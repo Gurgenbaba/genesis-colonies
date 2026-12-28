@@ -483,6 +483,9 @@
   "admin_maint_mode_off": "OFF",
   "admin_maint_mode_sidecar": "Sidecar",
   "admin_messages_broadcast_btn": "Enviar transmissão",
+  "admin_messages_broadcast_en_hint": "Opcional: versão inglesa para quem não joga em alemão.",
+  "admin_messages_broadcast_subject_en": "Assunto (inglês)",
+  "admin_messages_broadcast_body_en": "Mensagem (inglês)",
   "admin_messages_broadcast_confirm": "Envie transmissão do sistema para todos os jogadores",
   "admin_messages_broadcast_confirm_required": "Caixa de seleção de confirmação necessária.",
   "admin_messages_broadcast_hint": "Aparece na caixa de entrada na categoria Sistema (não MOTD).",
@@ -9687,5 +9690,14 @@
   "v2_titan_too_fast": "O voo não pôde ser avaliado",
   "v2_titan_busy": "O voo está a ser avaliado",
   "v2_titan_failed": "Não funcionou, tenta outra vez",
-  "v2_titan_max_level": "Nível máximo atingido"
+  "v2_titan_max_level": "Nível máximo atingido",
+  "discord_ask_title": "Liga o teu Discord",
+  "discord_ask_lead": "Com um clique fazes parte de tudo o que acontece em Genesis Colonies.",
+  "discord_ask_news": "Sabe primeiro das novas versões e eventos",
+  "discord_ask_games": "Ganha Timekeeper no Discord todos os dias na beta",
+  "discord_ask_help": "Ajuda rápida e contacto direto com a equipa",
+  "discord_ask_link": "Ligar Discord",
+  "discord_ask_none": "Não tenho Discord ou não o quero ligar",
+  "discord_ask_continue": "Continuar",
+  "discord_ask_error": "Não funcionou. Tenta novamente."
 }
