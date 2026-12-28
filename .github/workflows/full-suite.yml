@@ -17,6 +17,11 @@ concurrency:
   group: full-suite-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # A stalled download gives up after 30 s and checkout tries again, instead of hanging until the job times out.
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
+
 jobs:
   full-suite:
     name: full-suite (${{ matrix.part }})

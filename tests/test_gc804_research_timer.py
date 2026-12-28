@@ -100,8 +100,10 @@ def test_api_game_state_research_queue_consistent_on_panel_poll(research_timer_d
     client = app_module.app.test_client()
     client.post("/login", data={"username": uname, "password": "test-pass-123"})
 
+    asked = time.time()
     r_panel = client.get("/api/game-state?include_panel=1")
     r_poll = client.get("/api/game-state")
+    waited = time.time() - asked  # a slow machine may count down during the requests
     assert r_panel.status_code == 200
     assert r_poll.status_code == 200
 
@@ -112,7 +114,7 @@ def test_api_game_state_research_queue_consistent_on_panel_poll(research_timer_d
 
     assert p_job["finish_at"] == pytest.approx(l_job["finish_at"], abs=0.01)
     assert p_job["total_seconds"] == l_job["total_seconds"]
-    assert abs(p_job["remaining"] - l_job["remaining"]) <= 2
+    assert abs(p_job["remaining"] - l_job["remaining"]) <= 2 + waited
 
 
 def test_research_pjax_page_queue_subtitle_matches_status(research_timer_db, monkeypatch):
@@ -138,11 +140,13 @@ def test_research_pjax_page_queue_subtitle_matches_status(research_timer_db, mon
     client = app_module.app.test_client()
     client.post("/login", data={"username": uname, "password": "test-pass-123"})
 
+    asked = time.time()
     res = client.get("/research", headers={"X-PJAX": "true", "X-Requested-With": "XMLHttpRequest"})
     assert res.status_code == 200
     html = res.get_data(as_text=True)
     status = get_research_status(pid, skip_finish=True)
     expected_remaining = int(status["summary"]["first_finish_in"])
+    waited = time.time() - asked  # a slow machine may count down while the page is built
     assert "gc-mini-queue-card__timer" in html
     assert 'data-timer-kind="research"' in html
     import re
@@ -150,5 +154,5 @@ def test_research_pjax_page_queue_subtitle_matches_status(research_timer_db, mon
     timer_match = re.search(r'gc-mini-queue-card__timer[^>]*data-timer-kind="research"[^>]*>(\d+)s</span>', html)
     assert timer_match, "research queue timer SSR contract missing"
     rendered_remaining = int(timer_match.group(1))
-    assert abs(rendered_remaining - expected_remaining) <= 2
+    assert abs(rendered_remaining - expected_remaining) <= 2 + waited
     assert "data-server-remaining=" in html
