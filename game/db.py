@@ -82,6 +82,20 @@ def is_db_lock_error(exc: BaseException) -> bool:
     )
 
 
+def is_retryable_db_error(exc: Optional[BaseException]) -> bool:
+    """Deadlock, lock timeout or serialization failure, also as the cause of ``exc``.
+
+    The transaction was rolled back as a whole, so doing it again later is safe.
+    """
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        if is_db_lock_error(exc) or type(exc).__name__ == "SerializationFailure":
+            return True
+        seen.add(id(exc))
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
 def is_sqlite_lock_error(exc: BaseException) -> bool:
     """Public alias — includes Postgres lock timeout/deadlock (dual-backend)."""
     return is_db_lock_error(exc)

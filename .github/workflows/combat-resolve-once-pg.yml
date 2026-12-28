@@ -20,7 +20,9 @@ on:
       - "game/vault_raid.py"
       - "game/world_boss.py"
       - "tests/pg_fixtures.py"
+      - "game/world_boss_companions.py"
       - "tests/test_gc_pg_combat_resolve_once.py"
+      - "tests/test_gc_pg_combat_followups.py"
       - ".github/workflows/combat-resolve-once-pg.yml"
   workflow_dispatch:
 
@@ -75,3 +77,5 @@ jobs:
         run: python migrate.py
       - name: One result per attack, no deadlock between two players
         run: python -m pytest -q -rs --tb=short tests/test_gc_pg_combat_resolve_once.py
+      - name: Retry, kept kills, one box per lot, no lost damage
+        run: python -m pytest -q -rs --tb=short tests/test_gc_pg_combat_followups.py
