@@ -142,7 +142,9 @@ def test_timekeeper_partial_projection_skips_unchanged_meta_domains():
         "timekeeper_partial = bool(action_slim and isinstance(timekeeper_snapshot, dict))"
         in payload
     )
-    assert 'if not timekeeper_partial:\n        try:\n            from game.battle_pass' in payload
+    # GC-PERF-V2-SERVER-001: the slim state leaves battle_pass and commander out as well.
+    battle_pass = payload.split("from game.battle_pass import serialize_for_client", 1)[0]
+    assert "if not timekeeper_partial:\n        if not slim:" in battle_pass[-160:]
     assert (
         'if not timekeeper_partial:\n        with perf_span("payload.liveops")'
         in payload
@@ -176,7 +178,7 @@ def test_timekeeper_partial_projection_skips_commander_and_score_reads():
     commander = payload.split(
         "from game.commander_classes import serialize_for_client as serialize_commander", 1
     )[0]
-    assert commander.rstrip().endswith("if not timekeeper_partial:\n        try:")
+    assert commander.rstrip().endswith("if not timekeeper_partial and not slim:\n        try:")
 
     score_pos = payload.index('with perf_span("payload.score")')
     score_prefix = payload[max(0, score_pos - 80):score_pos]

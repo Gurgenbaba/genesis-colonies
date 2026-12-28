@@ -61,6 +61,14 @@ def invalidate_planet_row_cache(planet_id: int) -> None:
                 context_cache.pop(uid, None)
 
 
+def remember_planet_rows(rows: List[Dict[str, Any]]) -> None:
+    """Rows just read in one statement also answer ``get_planet_row`` for the rest of the request."""
+    cache = _request_pg_cache("planet_row")
+    if cache is not None:
+        for row in rows:
+            cache.setdefault(int(row["id"]), dict(row))
+
+
 def get_planet_row(planet_id: int, conn: Optional[sqlite3.Connection] = None) -> Optional[Dict[str, Any]]:
     pid = int(planet_id)
     cache = _request_pg_cache("planet_row")
@@ -383,6 +391,9 @@ def get_locked_choices(planet_id: int, conn: Optional[sqlite3.Connection] = None
             conn.close()
 
 
+PLANET_RESEARCH_LEVELS_SQL = "SELECT tech_key, level FROM planet_research_levels WHERE planet_id = ?;"
+
+
 def get_planet_research_levels(planet_id: int, conn: Optional[sqlite3.Connection] = None) -> Dict[str, int]:
     own = conn is None
     if own:
@@ -390,7 +401,7 @@ def get_planet_research_levels(planet_id: int, conn: Optional[sqlite3.Connection
     try:
         cur = conn.cursor()
         cur.execute(
-            "SELECT tech_key, level FROM planet_research_levels WHERE planet_id = ?;",
+            PLANET_RESEARCH_LEVELS_SQL,
             (int(planet_id),),
         )
         return {str(r["tech_key"]): int(r["level"]) for r in cur.fetchall()}

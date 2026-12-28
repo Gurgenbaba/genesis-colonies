@@ -467,6 +467,30 @@ def get_active_event(*, conn, now: Optional[float] = None) -> Optional[Dict[str,
     return events[0] if events else None
 
 
+def lock_event_row(event_id: int, *, conn, snapshot: Optional[Mapping[str, Any]] = None) -> bool:
+    """GC-COMBAT-ONCE-002: hit points are read, reduced and written back, so read them locked.
+
+    A second strike waits here for the first one. Returns True when ``snapshot``, read before the
+    lock, is still what the row says. SQLite serializes writers and needs nothing.
+    """
+    from .db import get_db_backend
+
+    if get_db_backend() != "postgres":
+        return True
+    row = conn.execute(
+        "SELECT status, current_hp, updated_at FROM world_boss_events WHERE id = ? FOR NO KEY UPDATE;",
+        (int(event_id),),
+    ).fetchone()
+    return bool(
+        row
+        and snapshot is not None
+        and str(row["status"]) == str(snapshot.get("status"))
+        and int(row["current_hp"]) == int(snapshot.get("current_hp") or 0)
+        and snapshot.get("updated_at") is not None
+        and float(row["updated_at"] or 0) == float(snapshot["updated_at"])
+    )
+
+
 def get_event_by_id(event_id: int, *, conn) -> Optional[Dict[str, Any]]:
     if not world_boss_schema_ready(conn):
         return None
@@ -1598,6 +1622,8 @@ def execute_instant_attack(
     if mult not in ALLOWED_HIT_MULT:
         return {"ok": False, "error": "invalid_hit_mult", "attack": None, "boss": None, "player": None}
 
+    if not lock_event_row(eid, conn=conn, snapshot=_event_snapshot):
+        _event_snapshot = _contribution_snapshot = None  # somebody else hit first, read again
     ok_atk, reason, meta = can_player_attack_boss(
         pid,
         eid,
@@ -2426,11 +2452,17 @@ def auto_distribute_world_boss_rewards(
     contribs = list_contributions(eid, conn=conn, limit=10000)
     paid: List[Dict[str, Any]] = []
     skipped: List[Dict[str, Any]] = []
-    for row in contribs:
-        pid = int(row.get("player_id") or 0)
-        if pid <= 0 or int(row.get("damage") or 0) <= 0:
-            continue
-        result = claim_world_boss_rewards(pid, eid, conn=conn, now=ts)
+    players = [
+        int(row["player_id"])
+        for row in contribs
+        if int(row.get("player_id") or 0) > 0 and int(row.get("damage") or 0) > 0
+    ]
+    # GC-COMBAT-ONCE-001: pay by ascending player id, report in damage order as before.
+    results = {
+        pid: claim_world_boss_rewards(pid, eid, conn=conn, now=ts) for pid in sorted(players)
+    }
+    for pid in players:
+        result = results[pid]
         entry = {
             "player_id": pid,
             "ok": bool(result.get("ok")),
@@ -2638,6 +2670,8 @@ def resolve_attack_arrival(
     ts_sys = int(movement["target_system"])
     tp = int(movement["target_position"])
     event = get_active_event_at(tg, ts_sys, tp, conn=conn, now=ts)
+    if event and not lock_event_row(int(event["id"]), conn=conn, snapshot=event):
+        event = get_active_event_at(tg, ts_sys, tp, conn=conn, now=ts)
     if not event:
         return {
             "ok": False,

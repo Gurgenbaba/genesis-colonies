@@ -440,12 +440,13 @@ def attempt_tame(
 ) -> Dict[str, Any]:
     """Spend TK, roll catch, optionally grant companion. Server RNG only."""
     from .timekeeper import InsufficientTimekeeperBalance, debit
-    from .world_boss import STATUS_ACTIVE, get_event_by_id, hp_phase_from_values
+    from .world_boss import STATUS_ACTIVE, get_event_by_id, hp_phase_from_values, lock_event_row
 
     if not companions_schema_ready(conn):
         return {"ok": False, "error": "companions_unavailable"}
 
     ts = float(now if now is not None else _now())
+    lock_event_row(int(event_id), conn=conn)  # hit points and status decide, before anything is paid
     event = get_event_by_id(int(event_id), conn=conn)
     if not event:
         return {"ok": False, "error": "inactive"}

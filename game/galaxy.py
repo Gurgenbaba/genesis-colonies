@@ -1211,14 +1211,16 @@ RELOCATION_COOLDOWN_SECONDS = 86400
 
 def player_has_seed_ark(player_id: int, *, conn: sqlite3.Connection) -> bool:
     """True if any owned colony has at least one seed_ark (colonization ship)."""
-    from .fleet import get_planet_ships
-    from .models import get_planets_by_player
+    from .fleet import fleet_schema_ready
 
-    for planet in get_planets_by_player(int(player_id), conn=conn):
-        ships = get_planet_ships(int(planet["id"]), conn=conn) or {}
-        if int(ships.get("seed_ark") or 0) >= 1:
-            return True
-    return False
+    if not fleet_schema_ready(conn):
+        return False
+    row = conn.execute(
+        "SELECT 1 FROM planet_ships ps INNER JOIN planets p ON p.id = ps.planet_id "
+        "WHERE p.player_id = ? AND ps.ship_key = 'seed_ark' AND ps.amount >= 1 LIMIT 1;",
+        (int(player_id),),
+    ).fetchone()
+    return row is not None
 
 
 def relocation_schema_ready(conn: sqlite3.Connection) -> bool:

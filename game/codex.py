@@ -160,8 +160,21 @@ def record_codex_route_visit(player_id: int, route: str, *, conn: sqlite3.Connec
             c.close()
 
 
-def _has_route_visit(player_id: int, route: str, *, conn: sqlite3.Connection) -> bool:
+def _route_visits(player_id: int, *, conn: sqlite3.Connection) -> Set[str]:
+    """All page visits of the player with one read."""
+    rows = conn.execute(
+        "SELECT unlock_key FROM player_unlocks WHERE user_id = ? AND unlock_key LIKE ?",
+        (int(player_id), _visit_unlock_key("%")),
+    ).fetchall()
+    return {str(row["unlock_key"]) for row in rows}
+
+
+def _has_route_visit(
+    player_id: int, route: str, *, conn: sqlite3.Connection, visits: Optional[Set[str]] = None
+) -> bool:
     key = _visit_unlock_key(route)
+    if visits is not None:
+        return key in visits
     row = conn.execute(
         "SELECT 1 FROM player_unlocks WHERE user_id = ? AND unlock_key = ? LIMIT 1",
         (int(player_id), key),
@@ -205,6 +218,7 @@ def is_codex_unlocked(
     codex_id: str,
     *,
     conn: sqlite3.Connection | None = None,
+    visits: Optional[Set[str]] = None,
 ) -> bool:
     articles = catalog_articles()
     article = articles.get(str(codex_id or ""))
@@ -242,12 +256,12 @@ def is_codex_unlocked(
             return _active_planet_building_level(uid, bkey, conn=c) >= 1
         if utype == "route_visit":
             route = str(unlock.get("route") or "").strip()
-            return _has_route_visit(uid, route, conn=c)
+            return _has_route_visit(uid, route, conn=c, visits=visits)
         if utype == "player_flag":
             flag = str(unlock.get("flag") or "").strip()
             if flag == "first_fleet_sent":
                 return _player_has_fleet_movement(uid, conn=c)
-            return _has_route_visit(uid, flag, conn=c)
+            return _has_route_visit(uid, flag, conn=c, visits=visits)
         if utype == "story_flag":
             flag = str(unlock.get("flag") or "").strip()
             if not flag:
@@ -266,8 +280,9 @@ def unlocked_codex_ids(player_id: int, *, conn: sqlite3.Connection | None = None
     c = conn or db()
     try:
         out: Set[str] = set()
+        visits = _route_visits(int(player_id), conn=c)
         for codex_id in catalog_articles().keys():
-            if is_codex_unlocked(int(player_id), codex_id, conn=c):
+            if is_codex_unlocked(int(player_id), codex_id, conn=c, visits=visits):
                 out.add(codex_id)
         return out
     finally:

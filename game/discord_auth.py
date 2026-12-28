@@ -322,6 +322,33 @@ def get_user_auth_row(user_id: int, conn=None) -> Optional[Dict[str, Any]]:
             c.close()
 
 
+def discord_ask_needed(user_id: int, conn=None) -> bool:
+    """GC-DISCORD-ASK-001: remind this player to link Discord? ``GC_DISCORD_ASK=off`` is the kill switch."""
+    if _env_value("GC_DISCORD_ASK").lower() == "off" or not discord_oauth_configured():
+        return False
+    own = conn is None
+    c = conn or db()
+    try:
+        row = c.execute(
+            "SELECT discord_id, discord_ask_off FROM users WHERE id = ? LIMIT 1;", (int(user_id),)
+        ).fetchone()
+        return bool(row) and not str(row["discord_id"] or "").strip() and not int(row["discord_ask_off"] or 0)
+    finally:
+        if own:
+            c.close()
+
+
+def set_discord_ask_off(user_id: int, conn=None) -> None:
+    own = conn is None
+    c = conn or db()
+    try:
+        c.execute("UPDATE users SET discord_ask_off = 1 WHERE id = ?;", (int(user_id),))
+        c.commit()
+    finally:
+        if own:
+            c.close()
+
+
 def discord_link_snapshot(user_id: int, conn=None) -> Dict[str, Any]:
     row = get_user_auth_row(user_id, conn=conn) or {}
     discord_id = str(row.get("discord_id") or "").strip()

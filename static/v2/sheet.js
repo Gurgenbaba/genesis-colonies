@@ -32,17 +32,20 @@ const Sheet = (() => {
   }
 
   function draw() {
-    if (!S) return; const d = S.data, y = el.scrollTop; el.innerHTML = !d ? head(S.title) + `<p class="lead">${t(S.bad ? 'v2_failed' : 'v2_loading')}</p>` : head(S.title, d.text ?? C.t(d.description_key, '')) + (d.levels ? levels(d) : unit(d)); el.scrollTop = y;
+    if (!S) return; const d = S.data, y = el.scrollTop; el.innerHTML = !d ? head(S.title) + (S.bad ? `<p class="lead">${t('v2_failed')}</p>` : '<div class="skel" aria-busy="true"><i></i><i></i><i></i></div>') : head(S.title, d.text ?? C.t(d.description_key, '')) + (d.levels ? levels(d) : unit(d)); el.scrollTop = y;
   }
-  // Ein Datenblatt gilt kurz; nach einem Ausbau wird es frisch geholt
+  // Der letzte Stand steht sofort da und wird nach einer Minute im Hintergrund erneuert; nach einem Ausbau gilt er nicht mehr
   async function open(kind, key, title) {
-    const id = `${kind}:${key}:${C.stamp()}`, me = ++n, hit = cache.get(id); S = { kind, key, title, lvl: null, data: hit && Date.now() - hit.t < 60000 ? hit.d : null }; el.hidden = false; el.scrollTop = 0; document.body.classList.add('sheeted'); draw(); if (S.data) return;
-    const r = await C.api(URL[kind](encodeURIComponent(key))); if (me !== n || !S) return; if (r.ok) { if (cache.size > 60) cache.clear(); cache.set(id, { t: Date.now(), d: r.data }); S.data = r.data; } else S.bad = true; draw();
+    const id = `${kind}:${key}:${C.stamp()}`, me = ++n, hit = cache.get(id); S = { kind, key, title, lvl: null, data: hit?.d || null }; el.hidden = false; el.scrollTop = 0; document.body.classList.add('sheeted'); draw(); if (hit && Date.now() - hit.t < 60000) return;
+    const r = await C.api(URL[kind](encodeURIComponent(key))); if (me !== n || !S) return; if (r.ok) { if (cache.size > 60) cache.clear(); cache.set(id, { t: Date.now(), d: r.data }); if (JSON.stringify(S.data) === JSON.stringify(r.data)) return; S.data = r.data; } else { if (S.data) return; S.bad = true; } draw();
   }
+  function step(l) { S.lvl = l; draw(); el.querySelector('.tower .on')?.focus({ preventScroll: true }); }
+  // Pfeiltasten gehen durch die Stufen
+  const walk = d => { const L = S?.data?.levels, i = L?.findIndex(l => l.level === S.lvl) + d; if (L?.[i]) step(L[i].level); return !!L; };
   function close() { n++; S = null; el.hidden = true; document.body.classList.remove('sheeted'); }
   function init(c) {
     C = c; el = document.getElementById('sheet');
-    el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const d = b.dataset; if ('sheetX' in d) close(); else if (d.sheetLvl) { S.lvl = Number(d.sheetLvl); draw(); el.querySelector('.tower .on')?.focus({ preventScroll: true }); } else if (d.sheetGo) { const [type, key] = d.sheetGo.split(':'); C.go(type, key); } });
+    el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const d = b.dataset; if ('sheetX' in d) close(); else if (d.sheetLvl) step(Number(d.sheetLvl)); else if (d.sheetGo) { const [type, key] = d.sheetGo.split(':'); C.go(type, key); } });
   }
-  return { init, open, close, get on() { return !!S; }, get at() { return S && `${S.kind}:${S.key}`; } };
+  return { init, open, close, walk, get on() { return !!S; }, get at() { return S && `${S.kind}:${S.key}`; } };
 })();

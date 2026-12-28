@@ -36,8 +36,8 @@
 
   {% set _comeback = comeback_entry() %}
   {% if _comeback and _comeback['count'] %}
-  <a class="gc-header-icon-btn"
-     href="{{ url_for('comeback_view') }}"
+  {% set _comeback_url = url_for('comeback_view') %}
+  <a class="gc-header-icon-btn" href="{{ _comeback_url }}"
      data-gc-nav
      data-pjax
      title="{{ T('comeback_title') }}"

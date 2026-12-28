@@ -15,6 +15,7 @@ from .db import (
     begin_write_transaction,
     commit,
     db,
+    get_db_backend,
     lock_planet_for_update,
     rollback,
     tables_exist,
@@ -525,12 +526,11 @@ def finish_due_auctions(*, conn=None, now: Optional[float] = None) -> int:
             (now_i,),
         )
         due = cur.fetchall()
+        won = []
+        # GC-COMBAT-ONCE-002: close the lot first; only the worker that closed it hands out the box.
+        # The winner is read afterwards, because a last bid may have been committed in between.
         for row in due:
             listing_id = int(row["id"])
-            winner_id = row["current_bidder_id"]
-            box_key = str(row["box_key"])
-            if winner_id is not None and int(row["current_bid"] or 0) > 0:
-                _grant_won_box(conn, player_id=int(winner_id), box_key=box_key, now=ts)
             cur.execute(
                 """
                 UPDATE auction_house_listings
@@ -539,8 +539,18 @@ def finish_due_auctions(*, conn=None, now: Optional[float] = None) -> int:
                 """,
                 (listing_id,),
             )
-            if cur.rowcount:
-                finished += 1
+            if int(cur.rowcount or 0) <= 0:
+                continue
+            finished += 1
+            cur.execute(
+                "SELECT box_key, current_bid, current_bidder_id FROM auction_house_listings WHERE id = ?;",
+                (listing_id,),
+            )
+            lot = cur.fetchone()
+            if lot["current_bidder_id"] is not None and int(lot["current_bid"] or 0) > 0:
+                won.append((int(lot["current_bidder_id"]), listing_id, str(lot["box_key"])))
+        for winner_id, _listing_id, box_key in sorted(won):  # several players: ascending id
+            _grant_won_box(conn, player_id=winner_id, box_key=box_key, now=ts)
         commit(conn)
     except Exception:
         rollback(conn)
@@ -742,17 +752,38 @@ def place_bid(
         now = time.time()
         now_i = int(now)
         begin_write_transaction(conn)
-        lock_planet_for_update(conn, int(planet_id))
         cur = conn.cursor()
-        cur.execute(
-            """
-            SELECT * FROM auction_house_listings
-            WHERE id = ? AND status = 'active' AND ends_at > ?
-            LIMIT 1;
-            """,
-            (int(listing_id), now_i),
-        )
-        listing = cur.fetchone()
+        # GC-COMBAT-ONCE-001: the bid pays from one planet and refunds another player's. Both are
+        # locked by ascending id, so two players who outbid each other cannot deadlock. The lot
+        # itself comes last and makes a second bid wait, also when nobody bid before
+        # (GC-COMBAT-ONCE-002). When a faster bid changed the refund planet, let go and start again.
+        lot_lock = "FOR NO KEY UPDATE" if get_db_backend() == "postgres" else ""
+        for _attempt in range(5):
+            cur.execute(
+                "SELECT current_bid_planet_id FROM auction_house_listings WHERE id = ? LIMIT 1;",
+                (int(listing_id),),
+            )
+            peek = cur.fetchone()
+            locked = {int(planet_id), int(peek["current_bid_planet_id"] or 0) if peek else 0} - {0}
+            for pid in sorted(locked):
+                lock_planet_for_update(conn, pid)
+            cur.execute(
+                f"""
+                SELECT * FROM auction_house_listings
+                WHERE id = ? AND status = 'active' AND ends_at > ?
+                LIMIT 1 {lot_lock};
+                """,
+                (int(listing_id), now_i),
+            )
+            listing = cur.fetchone()
+            if not listing or int(listing["current_bid_planet_id"] or planet_id) in locked:
+                break
+            rollback(conn)
+            begin_write_transaction(conn)
+            cur = conn.cursor()
+        else:  # five faster bids in a row
+            rollback(conn)
+            return False, "bid_too_low", {"min_bid": _min_next_bid(listing)}
         if not listing:
             rollback(conn)
             return False, "listing_not_found", None

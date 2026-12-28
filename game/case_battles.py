@@ -1078,7 +1078,8 @@ def settle_battle(battle_id: int, *, conn) -> Tuple[bool, str, Optional[Dict[str
     except Exception:
         return True, "case_battle_already_settled", get_battle_payload(int(battle_id), conn=conn)
 
-    for row in granted_rows:
+    # GC-COMBAT-ONCE-001: several players in one transaction, always by ascending player id.
+    for row in sorted(granted_rows, key=lambda r: int(r["user_id"])):
         grant_inventory_item(
             int(row["user_id"]),
             str(row["reward_key"]),
