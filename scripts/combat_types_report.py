@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
+from game import combat_honor as ch  # noqa: E402
 from game import combat_types as ct  # noqa: E402
 from game.combat import (  # noqa: E402
     CombatModifiers,
@@ -128,7 +129,7 @@ def scaled(units: Mapping[str, int], factor: float) -> Units:
     return {k: max(1, int(round(v * factor))) for k, v in units.items()}
 
 
-def fight(attacker: Units, defender: Units, level: int, types, runs: int) -> Tuple[float, float, float]:
+def fight(attacker: Units, defender: Units, level: int, types, runs: int, aid=None) -> Tuple[float, float, float]:
     """(attacker win rate, attacker loss share, defender loss share)."""
     m = mods(level)
     ships, defense = split(defender)
@@ -137,7 +138,13 @@ def fight(attacker: Units, defender: Units, level: int, types, runs: int) -> Tup
     lost_a = lost_d = 0
     for i in range(runs):
         r = simulate_battle(
-            atk, dfn, rng=random.Random(1000 + i), attacker_modifiers=m, defender_modifiers=m, combat_types=types
+            atk,
+            dfn,
+            rng=random.Random(1000 + i),
+            attacker_modifiers=m,
+            defender_modifiers=m,
+            combat_types=types,
+            titan_aid=aid,
         )
         wins += r.winner == "attacker"
         lost_a += value(r.attacker_losses)
@@ -309,6 +316,27 @@ def section_waves(quick: bool) -> None:
         table(("Total strength", "Types", "1 wave", "2 waves", "3 waves", "5 waves"), rows)
 
 
+def section_titan(quick: bool) -> None:
+    print("## Honour: the titan on the weaker defender's side\n")
+    print(f"The titan takes {ch.TITAN_TANK_PCT} % of the attacker's hits and adds {ch.TITAN_BOOST_PCT} % to the defender's.")
+    print("Each cell: attacker wins / attacker losses % / defender losses %.\n")
+    aid = ch.plan_titan(ch.TITAN_THRESHOLD - 1, ch.TARGET_WEAKER)
+    columns = ((None, None), (None, aid), (_types("wrong"), None), (_types("wrong"), aid))
+    steps = TINY_STEPS + (0.60, 0.70)
+    for size, (level, atk, fleet, planet) in ACCOUNTS.items():
+        for name, target in (("defender with a fleet", fleet), ("defender with defence", planet)):
+            attacker = scaled(calibrated(atk, target, level), 1.0)
+            n = runs_for(size, quick)
+            done = fights([(attacker, scaled(target, s), level, t, n, a) for s in steps for t, a in columns])
+            rows = [
+                [f"{s * 100:.0f} %"]
+                + [f"{w * 100:.0f} % / {a * 100:.1f} / {d * 100:.0f}" for w, a, d in done[i * 4 : i * 4 + 4]]
+                for i, s in enumerate(steps)
+            ]
+            print(f"### {size} account, {name}\n")
+            table(("Defender strength", "Today", "With titan", "Defender's types right", "Types right + titan"), rows)
+
+
 def section_choice() -> None:
     print("## What a choice is worth\n")
     print("Hit factors by own strength (own / enemy).\n")
@@ -370,7 +398,7 @@ def section_game() -> None:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--quick", action="store_true")
-    parser.add_argument("--only", choices=("choice", "game", "even", "main", "defender", "tiny", "waves"))
+    parser.add_argument("--only", choices=("choice", "game", "even", "main", "defender", "tiny", "waves", "titan"))
     parser.add_argument("--jobs", type=int, default=4, help="parallel processes (1 = none)")
     args = parser.parse_args(argv)
     global _POOL
@@ -384,6 +412,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "defender": lambda: section_defender(args.quick),
         "tiny": lambda: section_tiny(args.quick),
         "waves": lambda: section_waves(args.quick),
+        "titan": lambda: section_titan(args.quick),
     }
     for name, run in sections.items():
         if args.only in (None, name):

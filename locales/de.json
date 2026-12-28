@@ -9733,5 +9733,15 @@
   "combat_types_report_hits": "Treffer durch die Typen: %(percent)s %%",
   "combat_types_report_hidden": "Dein Angriff war zu klein, um die Typen des Gegners zu erkennen.",
   "combat_types_intel_title": "Schwachstelle bekannt",
-  "combat_types_intel_hint": "Du siehst die Typen dieses Gegners. Bist du deutlich schwächer, zählt die richtige Wahl in deinem nächsten Angriff auf ihn etwas mehr."
+  "combat_types_intel_hint": "Du siehst die Typen dieses Gegners. Bist du deutlich schwächer, zählt die richtige Wahl in deinem nächsten Angriff auf ihn etwas mehr.",
+  "combat_honor_title": "Ehrenpunkte",
+  "combat_honor_own": "Deine Ehre: %(points)s",
+  "combat_honor_change": "Ehre: %(before)s → %(after)s",
+  "combat_honor_warning_loss": "Dieser Spieler ist deutlich schwächer als du. Der Angriff kostet dich %(points)s Ehrenpunkte.",
+  "combat_honor_warning_gain": "Dieser Spieler ist gleich stark oder stärker. Ein echter Kampf bringt dir %(points)s Ehrenpunkte.",
+  "combat_honor_warning_titan": "Achtung: Deine Ehre ist sehr niedrig. Greifst du diesen schwächeren Spieler an, kann ihm ein Titan helfen.",
+  "combat_honor_report_titan_attacker": "Ein Titan hat dem Verteidiger geholfen. Deine Ehre steht wieder bei 0.",
+  "combat_honor_report_titan_defender": "Ein Titan hat dir geholfen: Er hat %(tank)s Prozent der Treffer abgefangen und deine Treffer um %(boost)s Prozent erhöht.",
+  "combat_honor_ok": "Ehrenpunkte geladen.",
+  "combat_honor_disabled": "Ehrenpunkte sind zurzeit nicht verfügbar."
 }

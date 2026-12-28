@@ -9733,5 +9733,15 @@
   "combat_types_report_hits": "Impactos por los tipos: %(percent)s %%",
   "combat_types_report_hidden": "Tu ataque fue demasiado pequeño para reconocer los tipos del enemigo.",
   "combat_types_intel_title": "Punto débil conocido",
-  "combat_types_intel_hint": "Ves los tipos de este rival. Si eres claramente más débil, la elección correcta cuenta un poco más en tu próximo ataque contra él."
+  "combat_types_intel_hint": "Ves los tipos de este rival. Si eres claramente más débil, la elección correcta cuenta un poco más en tu próximo ataque contra él.",
+  "combat_honor_title": "Puntos de honor",
+  "combat_honor_own": "Tu honor: %(points)s",
+  "combat_honor_change": "Honor: %(before)s → %(after)s",
+  "combat_honor_warning_loss": "Este jugador es claramente más débil que tú. El ataque te cuesta %(points)s puntos de honor.",
+  "combat_honor_warning_gain": "Este jugador es igual de fuerte o más fuerte. Un combate de verdad te da %(points)s puntos de honor.",
+  "combat_honor_warning_titan": "Atención: tu honor es muy bajo. Si atacas a este jugador más débil, un titán puede ayudarle.",
+  "combat_honor_report_titan_attacker": "Un titán ayudó al defensor. Tu honor vuelve a estar en 0.",
+  "combat_honor_report_titan_defender": "Un titán te ayudó: absorbió el %(tank)s por ciento de los impactos y aumentó los tuyos un %(boost)s por ciento.",
+  "combat_honor_ok": "Puntos de honor cargados.",
+  "combat_honor_disabled": "Los puntos de honor no están disponibles ahora."
 }

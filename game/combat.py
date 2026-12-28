@@ -18,6 +18,7 @@ from .combat_models import (
     make_combat_side,
     rapid_fire_against,
 )
+from .combat_honor import TitanAid
 from .combat_types import BattleTypes, resolve_battle_types, strength_ratio
 from .fleet_defs import rapid_fire_bonus_shot_chance
 
@@ -780,6 +781,7 @@ def simulate_battle(
     defender_planet_id: int | None = None,
     conn=None,
     combat_types: BattleTypes | None = None,
+    titan_aid: TitanAid | None = None,
 ) -> CombatResult:
     """
     Run a combat simulation. Inputs are not mutated; no side effects.
@@ -792,6 +794,8 @@ def simulate_battle(
     Explicit ``*_modifiers`` are added on top of resolver bonuses.
     ``combat_types``: chosen weapon/shield types (GC-COMBAT-TYPES-001). ``None`` or nothing chosen
     on either side runs the unchanged fight, random numbers included.
+    ``titan_aid`` (GC-COMBAT-HONOR-001): if it joins, the attacker lands fewer and the defender more
+    hits. The titan is no unit: it cannot be shot, brings no loot and adds no losses.
     """
     atk_side = _normalize_side(attacker, default_role=WINNER_ATTACKER)
     def_side = _normalize_side(defender, default_role=WINNER_DEFENDER)
@@ -835,16 +839,26 @@ def simulate_battle(
     )
 
     types_info: Dict[str, Any] | None = None
-    if combat_types is not None and combat_types.any_set:
-        types_info = resolve_battle_types(
-            combat_types,
-            strength_ratio=strength_ratio(
-                _side_strength_parts(atk_units, atk_mods),
-                _side_strength_parts(def_units, def_mods),
-            ),
+    use_types = combat_types is not None and combat_types.any_set
+    ratio: float | None = None
+    if use_types or titan_aid is not None:
+        ratio = strength_ratio(
+            _side_strength_parts(atk_units, atk_mods),
+            _side_strength_parts(def_units, def_mods),
         )
+    if use_types:
+        types_info = resolve_battle_types(combat_types, strength_ratio=ratio)
     atk_hit_factor = float(types_info["attacker_hit_factor"]) if types_info else 1.0
     def_hit_factor = float(types_info["defender_hit_factor"]) if types_info else 1.0
+    titan_joined = bool(
+        titan_aid is not None
+        and _total_units(atk_units) > 0
+        and _total_units(def_units) > 0
+        and titan_aid.joins(ratio)
+    )
+    if titan_joined:
+        atk_hit_factor *= titan_aid.attacker_hits
+        def_hit_factor *= titan_aid.defender_hits
 
     if _total_units(atk_units) <= 0 and _total_units(def_units) <= 0:
         return CombatResult(
@@ -913,6 +927,8 @@ def simulate_battle(
         attacker_losses=dict(total_atk_losses),
         defender_losses=dict(total_def_losses),
         combat_types=types_info,
+        strength_ratio=ratio,
+        titan_joined=titan_joined,
     )
 
 
@@ -1828,6 +1844,7 @@ def publish_attack_combat_report(
     vault_raid: Mapping[str, Any] | None = None,
     combat_types: Mapping[str, Any] | None = None,
     intel_revealed: Mapping[str, Any] | None = None,
+    honor: Mapping[str, Any] | None = None,
 ) -> Dict[str, Any]:
     """Build report and deliver permanent inbox messages to attacker and defender."""
     body, metadata = build_combat_report(
@@ -1869,6 +1886,8 @@ def publish_attack_combat_report(
                 metadata[key] = value
     if combat_types:
         metadata["combat_types"] = dict(combat_types)
+    if honor:
+        metadata["honor"] = dict(honor)
     if intel_revealed:
         metadata["intel_revealed"] = dict(intel_revealed)  # dispatch gives it to the loser only
     from .messages import dispatch_combat_reports

@@ -78,6 +78,8 @@ CLEAR_TABLES_ORDER: tuple[str, ...] = (
     "planet_defense",
     "planet_combat_types",
     "player_combat_intel",
+    "combat_honor_fights",
+    "player_combat_honor",
     "planet_conversion_queue",
     "planet_ascension_queue",
     "planet_research_queue",
@@ -269,6 +271,8 @@ RESET_DOMAINS: Dict[str, tuple[str, ...]] = {
     ),
     "combat": (
         "player_combat_intel",
+        "combat_honor_fights",
+        "player_combat_honor",
         "alliance_war_events",
         "alliance_war_stats",
         "combat_hall_of_fame",

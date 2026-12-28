@@ -21,7 +21,7 @@ from .db import (
     table_columns,
     table_exists,
 )
-from .config import combat_types_enabled
+from .config import combat_types_enabled, is_combat_honor_enabled_for
 from .exact_math import scale_int
 from .fleet_calc import (
     allocate_auto_cargo_ships_for_targets,
@@ -2046,6 +2046,14 @@ def build_fleet_send_preview(
             payload["attack_limit"] = attack_limit_payload
         if noob_protection_payload:
             payload["noob_protection"] = noob_protection_payload
+        if mission == "attack" and target_info and is_combat_honor_enabled_for(int(player_id)):
+            from .combat_honor import attack_preview
+
+            honor_payload = attack_preview(
+                int(player_id), target_info.get("target_player_id"), conn=conn, ships=ships_n
+            )
+            if honor_payload:
+                payload["honor"] = honor_payload
         if mission == "expedition":
             payload["expedition_daily"] = expedition_daily_status(player_id, conn=conn)
             if ships_n:
@@ -4282,6 +4290,16 @@ def send_fleet(
                 shield=combat_shield,
                 conn=conn,
             )
+        if mission == "attack" and is_combat_honor_enabled_for(int(player_id)):
+            from .combat_honor import note_attack_sent
+
+            note_attack_sent(
+                fleet_id,
+                attacker_id=int(player_id),
+                target_planet_id=target_planet_id,
+                ships=ships_n,
+                conn=conn,
+            )
 
         if str(target_info.get("target_type") or "") == "world_boss" and mission == "attack":
             from .world_boss import note_attack_dispatched
@@ -4937,10 +4955,15 @@ def _handle_attack_arrival(movement: Dict[str, Any], *, conn, now: float) -> boo
             try:
                 from .scoring import record_combat_outcome
 
+                kills = combat_result.attacker_losses
+                if movement.get("honor"):
+                    from .combat_honor import credited_attacker_losses
+
+                    kills = credited_attacker_losses(kills, movement["honor"])
                 record_combat_outcome(
                     attacker_id=int(player_id),
                     defender_id=int(defender_id),
-                    attacker_losses=combat_result.attacker_losses,
+                    attacker_losses=kills,
                     defender_losses=combat_result.defender_losses,
                     conn=conn,
                 )
@@ -5150,6 +5173,7 @@ def _handle_attack_arrival(movement: Dict[str, Any], *, conn, now: float) -> boo
             vault_raid=vault_raid,
             combat_types=getattr(combat_result, "combat_types", None),
             intel_revealed=movement.get("intel_revealed"),
+            honor=movement.get("honor"),
         )
         if combat_result is not None:
             if not bot_fight:
@@ -5291,6 +5315,13 @@ def _resolve_attack_arrival(
         battle_types = battle_types_for_movement(
             movement_id, attacker_id=int(player_id), defender_id=int(defender_id), conn=conn
         )
+    honor_fight = None
+    if is_combat_honor_enabled_for(int(player_id)):
+        from .combat_honor import close_fight, open_fight
+
+        honor_fight = open_fight(
+            movement_id, attacker_id=int(player_id), defender_id=int(defender_id), conn=conn
+        )
     defending_ships = dict(snapshot.get("ships") or {})
     defending_defense = dict((snapshot.get("defense") or {}).get("stock") or {})
 
@@ -5306,7 +5337,10 @@ def _resolve_attack_arrival(
         defender_planet_id=int(target_id),
         conn=conn,
         combat_types=battle_types,
+        titan_aid=honor_fight.aid if honor_fight else None,
     )
+    if honor_fight:
+        movement["honor"] = close_fight(honor_fight, combat_result, conn=conn)
     if combat_types_enabled():
         from .combat_types import after_battle
 

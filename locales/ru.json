@@ -9733,5 +9733,15 @@
   "combat_types_report_hits": "Попадания из-за типов: %(percent)s %%",
   "combat_types_report_hidden": "Твоя атака была слишком мала, чтобы распознать типы врага.",
   "combat_types_intel_title": "Слабое место известно",
-  "combat_types_intel_hint": "Ты видишь типы этого противника. Если ты явно слабее, верный выбор в следующей атаке на него значит чуть больше."
+  "combat_types_intel_hint": "Ты видишь типы этого противника. Если ты явно слабее, верный выбор в следующей атаке на него значит чуть больше.",
+  "combat_honor_title": "Очки чести",
+  "combat_honor_own": "Твоя честь: %(points)s",
+  "combat_honor_change": "Честь: %(before)s → %(after)s",
+  "combat_honor_warning_loss": "Этот игрок явно слабее тебя. Атака будет стоить тебе очков чести: %(points)s.",
+  "combat_honor_warning_gain": "Этот игрок равен тебе или сильнее. Настоящий бой принесёт очки чести: %(points)s.",
+  "combat_honor_warning_titan": "Внимание: твоя честь очень низкая. Если нападёшь на этого слабого игрока, ему может помочь титан.",
+  "combat_honor_report_titan_attacker": "Титан помог защитнику. Твоя честь снова равна 0.",
+  "combat_honor_report_titan_defender": "Тебе помог титан: он принял на себя %(tank)s процентов попаданий и увеличил твои на %(boost)s процентов.",
+  "combat_honor_ok": "Очки чести загружены.",
+  "combat_honor_disabled": "Очки чести сейчас недоступны."
 }

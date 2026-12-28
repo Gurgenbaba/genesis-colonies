@@ -9733,5 +9733,15 @@
   "combat_types_report_hits": "Hits due to the types: %(percent)s%%",
   "combat_types_report_hidden": "Your attack was too small to identify the enemy’s types.",
   "combat_types_intel_title": "Weak point known",
-  "combat_types_intel_hint": "You can see this opponent’s types. If you are clearly weaker, the right choice counts a little more in your next attack on them."
+  "combat_types_intel_hint": "You can see this opponent’s types. If you are clearly weaker, the right choice counts a little more in your next attack on them.",
+  "combat_honor_title": "Honour points",
+  "combat_honor_own": "Your honour: %(points)s",
+  "combat_honor_change": "Honour: %(before)s → %(after)s",
+  "combat_honor_warning_loss": "This player is clearly weaker than you. The attack costs you %(points)s honour points.",
+  "combat_honor_warning_gain": "This player is as strong as you or stronger. A real fight earns you %(points)s honour points.",
+  "combat_honor_warning_titan": "Warning: your honour is very low. If you attack this weaker player, a titan may help them.",
+  "combat_honor_report_titan_attacker": "A titan helped the defender. Your honour is back to 0.",
+  "combat_honor_report_titan_defender": "A titan helped you: it absorbed %(tank)s percent of the hits and raised your hits by %(boost)s percent.",
+  "combat_honor_ok": "Honour points loaded.",
+  "combat_honor_disabled": "Honour points are not available right now."
 }

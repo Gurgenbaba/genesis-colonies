@@ -339,3 +339,123 @@ Each cell: attacker losses % / defender losses %, all waves together.
 | 150 % | right | 36 / 72 | 62 / 71 | 90 / 63 | 100 / 36 |
 | 200 % | today | 24 / 99 | 55 / 82 | 92 / 60 | 100 / 35 |
 | 200 % | right | 21 / 100 | 43 / 98 | 58 / 97 | 93 / 73 |
+
+# GC-COMBAT-HONOR-001: honour points and the titan
+
+Own flag `GC_COMBAT_HONOR` = `off` (default) | `test` | `on`, read per call; `test` = only attackers in
+`GC_COMBAT_HONOR_USER_IDS`. Works with or without the weapon and shield types. All rules and numbers are in
+`game/combat_honor.py`, tables in migration `194_combat_honor.sql`, tests in `tests/test_combat_honor.py`.
+
+## The rule
+
+The total scores of both players are compared when the fleet leaves, with the same function as the noob
+protection (`get_noob_protection_status`). The attacker therefore gets what the warning said.
+
+| Target | Honour of the attacker |
+|---|---|
+| active player below 50 % of the own score | -10 |
+| active player from 80 % of the own score on | +5, once per opponent in 24 hours |
+| in between, inactive player, bot, AI empire, world boss, pirate base | no change |
+
+- Honour stays between -100 and +30. Everybody starts at 0.
+- +5 needs a real fight: the attacking fleet has at least half of the defender's strength and shots were fired.
+- Below -25 (after three bad attacks from 0) the next attack on a clearly weaker active player meets a
+  **titan** on the defender's side: 40 % of the attacker's hits are taken by the titan and the defenders land
+  50 % more hits. After that fight the honour is back to 0.
+- The titan is no unit. It cannot be shot, takes no loot, adds no losses. The ships it shot (a third of the
+  attacker's losses, because hits rose from 100 to 150 %) do not count as kills for the defender, neither in
+  the ranking nor in an alliance war. Debris is unchanged: every lost ship leaves debris.
+- The titan does not come for a one-ship attack: the attacking fleet must be worth at least 50 % of the biggest
+  fleet that cost honour since the last titan. Otherwise one cheap ship would clear the account.
+- He does not come either if the defender has no units or less than 8 % of the attacker's strength. He could
+  not change anything there, and the honour stays low until a fight in which he can.
+- Exactly once per fight: the row of the attack is settled in the arrival transaction with
+  `resolved_at IS NULL`, under a lock on the attacker's honour row. Fleets sent before the flag was on have no row
+  and never touch honour.
+
+Report `metadata.honor`: the attacker sees `{before, change, after, target, titan}`, the defender only
+`{titan: {tank_pct, boost_pct, boss_key}}` when one came. The public hall of fame stores nothing of it.
+
+## What it can and cannot do
+
+- It makes the fourth raid in a row expensive. At 45 % strength the attacker's losses more than double and
+  the defender keeps part of the fleet. From about 60 to 70 % on, the attacker can lose the fight.
+- At 10 to 20 % strength the defender still loses everything, with or without a titan.
+- With the right types of the defender on top, the titan can turn fights from about 60 % strength on.
+- The first three raids on weaker players are not slowed down at all. Attacks on equal players in between
+  pay them back: two real fights against different equal opponents per raid.
+- The attacker can plan the titan fight and pick a target that is just weak enough. The minimum fleet value
+  limits that, it does not remove it.
+- The score decides who is weaker, not the fleet. A player with a high score and no fleet is not protected.
+- A second account with a similar score can feed +5 per day. That needs a real fight with real losses each time.
+
+## Calculated figures
+
+The titan takes 40 % of the attacker's hits and adds 50 % to the defender's.
+Each cell: attacker wins / attacker losses % / defender losses %.
+
+### small account, defender with a fleet
+
+| Defender strength | Today | With titan | Defender's types right | Types right + titan |
+|---|---|---|---|---|
+| 10 % | 100 % / 0.7 / 100 | 100 % / 1.8 / 100 | 100 % / 1.3 / 100 | 100 % / 3.2 / 100 |
+| 20 % | 100 % / 2.8 / 100 | 100 % / 7.0 / 100 | 100 % / 5.2 / 100 | 100 % / 12.3 / 100 |
+| 30 % | 100 % / 6.1 / 100 | 100 % / 15.1 / 100 | 100 % / 11.2 / 100 | 100 % / 26.0 / 81 |
+| 45 % | 100 % / 13.5 / 100 | 100 % / 30.3 / 72 | 100 % / 24.1 / 90 | 100 % / 46.3 / 50 |
+| 60 % | 100 % / 23.6 / 91 | 100 % / 45.7 / 51 | 100 % / 38.1 / 65 | 6 % / 66.1 / 34 |
+| 70 % | 100 % / 30.6 / 77 | 88 % / 55.2 / 42 | 100 % / 46.8 / 54 | 0 % / 77.9 / 27 |
+
+### small account, defender with defence
+
+| Defender strength | Today | With titan | Defender's types right | Types right + titan |
+|---|---|---|---|---|
+| 10 % | 100 % / 0.7 / 100 | 100 % / 2.1 / 100 | 100 % / 1.6 / 100 | 100 % / 4.2 / 100 |
+| 20 % | 100 % / 3.7 / 100 | 100 % / 9.7 / 97 | 100 % / 7.1 / 100 | 100 % / 16.3 / 70 |
+| 30 % | 100 % / 8.8 / 100 | 100 % / 18.8 / 64 | 100 % / 15.1 / 79 | 100 % / 28.0 / 46 |
+| 45 % | 100 % / 17.7 / 71 | 100 % / 31.5 / 41 | 100 % / 27.1 / 52 | 100 % / 45.8 / 29 |
+| 60 % | 100 % / 26.4 / 53 | 100 % / 44.7 / 30 | 100 % / 38.8 / 38 | 10 % / 63.5 / 20 |
+| 70 % | 100 % / 32.1 / 45 | 92 % / 53.5 / 24 | 100 % / 46.6 / 31 | 0 % / 75.7 / 16 |
+
+### middle account, defender with a fleet
+
+| Defender strength | Today | With titan | Defender's types right | Types right + titan |
+|---|---|---|---|---|
+| 10 % | 100 % / 0.8 / 100 | 100 % / 1.7 / 100 | 100 % / 1.2 / 100 | 100 % / 2.9 / 100 |
+| 20 % | 100 % / 2.6 / 100 | 100 % / 5.8 / 100 | 100 % / 4.4 / 100 | 100 % / 10.5 / 100 |
+| 30 % | 100 % / 5.2 / 100 | 100 % / 12.5 / 100 | 100 % / 9.5 / 100 | 100 % / 23.8 / 99 |
+| 45 % | 100 % / 11.5 / 100 | 100 % / 28.7 / 87 | 100 % / 21.0 / 100 | 100 % / 48.6 / 54 |
+| 60 % | 100 % / 20.4 / 100 | 100 % / 47.5 / 55 | 100 % / 37.3 / 75 | 0 % / 76.2 / 33 |
+| 70 % | 100 % / 28.0 / 95 | 23 % / 60.2 / 43 | 100 % / 48.5 / 58 | 0 % / 96.7 / 25 |
+
+### middle account, defender with defence
+
+| Defender strength | Today | With titan | Defender's types right | Types right + titan |
+|---|---|---|---|---|
+| 10 % | 100 % / 0.9 / 100 | 100 % / 2.4 / 100 | 100 % / 1.7 / 100 | 100 % / 4.5 / 100 |
+| 20 % | 100 % / 3.8 / 100 | 100 % / 8.9 / 100 | 100 % / 6.7 / 100 | 100 % / 17.0 / 100 |
+| 30 % | 100 % / 8.1 / 100 | 100 % / 20.7 / 99 | 100 % / 15.3 / 100 | 100 % / 35.5 / 66 |
+| 45 % | 100 % / 19.0 / 100 | 100 % / 41.6 / 57 | 100 % / 34.2 / 73 | 90 % / 64.2 / 37 |
+| 60 % | 100 % / 33.1 / 76 | 32 % / 62.3 / 38 | 100 % / 52.2 / 50 | 0 % / 97.3 / 23 |
+| 70 % | 100 % / 42.0 / 61 | 0 % / 78.8 / 29 | 3 % / 65.6 / 39 | 0 % / 100.0 / 17 |
+
+### large account, defender with a fleet
+
+| Defender strength | Today | With titan | Defender's types right | Types right + titan |
+|---|---|---|---|---|
+| 10 % | 100 % / 1.2 / 100 | 100 % / 2.2 / 100 | 100 % / 1.8 / 100 | 100 % / 3.4 / 100 |
+| 20 % | 100 % / 3.2 / 100 | 100 % / 6.5 / 100 | 100 % / 5.1 / 100 | 100 % / 11.1 / 100 |
+| 30 % | 100 % / 6.1 / 100 | 100 % / 13.5 / 100 | 100 % / 10.3 / 100 | 100 % / 24.3 / 93 |
+| 45 % | 100 % / 12.4 / 100 | 100 % / 29.4 / 82 | 100 % / 22.3 / 100 | 100 % / 47.7 / 54 |
+| 60 % | 100 % / 21.7 / 100 | 100 % / 46.8 / 55 | 100 % / 37.7 / 72 | 0 % / 72.0 / 34 |
+| 70 % | 100 % / 29.2 / 87 | 2 % / 58.7 / 43 | 100 % / 48.2 / 57 | 0 % / 88.4 / 26 |
+
+### large account, defender with defence
+
+| Defender strength | Today | With titan | Defender's types right | Types right + titan |
+|---|---|---|---|---|
+| 10 % | 100 % / 1.5 / 100 | 100 % / 3.0 / 100 | 100 % / 2.4 / 100 | 100 % / 4.6 / 100 |
+| 20 % | 100 % / 4.4 / 100 | 100 % / 9.0 / 100 | 100 % / 7.0 / 100 | 100 % / 15.5 / 100 |
+| 30 % | 100 % / 8.4 / 100 | 100 % / 19.2 / 100 | 100 % / 14.3 / 100 | 100 % / 34.9 / 85 |
+| 45 % | 100 % / 17.3 / 100 | 100 % / 42.0 / 73 | 100 % / 32.1 / 96 | 100 % / 67.1 / 45 |
+| 60 % | 100 % / 31.3 / 97 | 0 % / 65.8 / 46 | 100 % / 53.7 / 62 | 0 % / 97.9 / 27 |
+| 70 % | 100 % / 42.0 / 78 | 0 % / 81.7 / 35 | 0 % / 68.1 / 48 | 0 % / 100.0 / 20 |

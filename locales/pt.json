@@ -9733,5 +9733,15 @@
   "combat_types_report_hits": "Acertos devido aos tipos: %(percent)s%%",
   "combat_types_report_hidden": "O teu ataque foi pequeno demais para reconhecer os tipos do inimigo.",
   "combat_types_intel_title": "Ponto fraco conhecido",
-  "combat_types_intel_hint": "Vês os tipos deste adversário. Se fores claramente mais fraco, a escolha certa conta um pouco mais no teu próximo ataque contra ele."
+  "combat_types_intel_hint": "Vês os tipos deste adversário. Se fores claramente mais fraco, a escolha certa conta um pouco mais no teu próximo ataque contra ele.",
+  "combat_honor_title": "Pontos de honra",
+  "combat_honor_own": "A tua honra: %(points)s",
+  "combat_honor_change": "Honra: %(before)s → %(after)s",
+  "combat_honor_warning_loss": "Este jogador é claramente mais fraco do que tu. O ataque custa-te %(points)s pontos de honra.",
+  "combat_honor_warning_gain": "Este jogador é tão forte como tu ou mais forte. Um combate a sério dá-te %(points)s pontos de honra.",
+  "combat_honor_warning_titan": "Atenção: a tua honra está muito baixa. Se atacares este jogador mais fraco, um titã pode ajudá-lo.",
+  "combat_honor_report_titan_attacker": "Um titã ajudou o defensor. A tua honra voltou a 0.",
+  "combat_honor_report_titan_defender": "Um titã ajudou-te: absorveu %(tank)s por cento dos impactos e aumentou os teus em %(boost)s por cento.",
+  "combat_honor_ok": "Pontos de honra carregados.",
+  "combat_honor_disabled": "Os pontos de honra não estão disponíveis de momento."
 }

@@ -9733,5 +9733,15 @@
   "combat_types_report_hits": "Türlerin isabete etkisi: %%%(percent)s",
   "combat_types_report_hidden": "Saldırın düşmanın türlerini anlamak için çok küçüktü.",
   "combat_types_intel_title": "Zayıf nokta biliniyor",
-  "combat_types_intel_hint": "Bu rakibin türlerini görüyorsun. Belirgin şekilde zayıfsan, ona yapacağın sonraki saldırıda doğru seçim biraz daha fazla sayılır."
+  "combat_types_intel_hint": "Bu rakibin türlerini görüyorsun. Belirgin şekilde zayıfsan, ona yapacağın sonraki saldırıda doğru seçim biraz daha fazla sayılır.",
+  "combat_honor_title": "Onur puanları",
+  "combat_honor_own": "Onurun: %(points)s",
+  "combat_honor_change": "Onur: %(before)s → %(after)s",
+  "combat_honor_warning_loss": "Bu oyuncu senden belirgin şekilde zayıf. Saldırı sana %(points)s onur puanına mal olur.",
+  "combat_honor_warning_gain": "Bu oyuncu seninle eşit ya da daha güçlü. Gerçek bir savaş sana %(points)s onur puanı kazandırır.",
+  "combat_honor_warning_titan": "Dikkat: Onurun çok düşük. Bu daha zayıf oyuncuya saldırırsan ona bir titan yardım edebilir.",
+  "combat_honor_report_titan_attacker": "Bir titan savunana yardım etti. Onurun yeniden 0 oldu.",
+  "combat_honor_report_titan_defender": "Bir titan sana yardım etti: isabetlerin yüzde %(tank)s kadarını karşıladı ve seninkileri yüzde %(boost)s artırdı.",
+  "combat_honor_ok": "Onur puanları yüklendi.",
+  "combat_honor_disabled": "Onur puanları şu anda kullanılamıyor."
 }

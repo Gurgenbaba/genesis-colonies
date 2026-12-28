@@ -673,14 +673,22 @@ def dispatch_combat_reports(
 ) -> dict[str, Any]:
     """Persist combat inbox messages for attacker and defender (``player_messages``)."""
     raw_meta = dict(metadata or {})
+    honor = raw_meta.pop("honor", None)
     if conn is not None:
         try:
             from .alliance_war import record_war_combat_report
 
+            # GC-COMBAT-HONOR-001: ships shot by a titan are nobody's war score.
+            war_attacker_losses = raw_meta.get("attacker_losses") or {}
+            if honor:
+                from .combat_honor import credited_attacker_losses
+
+                war_attacker_losses = credited_attacker_losses(war_attacker_losses, honor)
+
             war_meta = record_war_combat_report(
                 attacker_player_id=int(attacker_id),
                 defender_player_id=int(defender_id),
-                attacker_losses=raw_meta.get("attacker_losses") or {},
+                attacker_losses=war_attacker_losses,
                 defender_losses=raw_meta.get("defender_losses") or {},
                 result=str(raw_meta.get("result") or raw_meta.get("winner") or "undecided"),
                 fleet_id=raw_meta.get("fleet_id"),
@@ -704,6 +712,8 @@ def dispatch_combat_reports(
     atk_meta = {**meta, "perspective": "attacker"}
     if intel_revealed and meta.get("winner") == "defender":
         atk_meta["intel_revealed"] = intel_revealed
+    if honor:
+        atk_meta["honor"] = dict(honor)
     types_info = meta.get("combat_types")
     if types_info:
         # GC-COMBAT-TYPES-001: a tiny scout attack must not read the defender's setting.
@@ -727,6 +737,12 @@ def dispatch_combat_reports(
             defender_perspective=True,
         )
         def_meta = {**meta, "perspective": "defender"}
+        if honor:
+            from .combat_honor import report_block as honor_block
+
+            seen = honor_block(honor, perspective="defender")
+            if seen:
+                def_meta["honor"] = seen
         if intel_revealed and meta.get("winner") == "attacker":
             def_meta["intel_revealed"] = intel_revealed
         if types_info:

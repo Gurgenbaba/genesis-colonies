@@ -9733,5 +9733,15 @@
   "combat_types_report_hits": "Tirs au but grâce aux types : %(percent)s %%",
   "combat_types_report_hidden": "Ton attaque était trop petite pour reconnaître les types de l’ennemi.",
   "combat_types_intel_title": "Point faible connu",
-  "combat_types_intel_hint": "Tu vois les types de cet adversaire. Si tu es nettement plus faible, le bon choix compte un peu plus lors de ta prochaine attaque contre lui."
+  "combat_types_intel_hint": "Tu vois les types de cet adversaire. Si tu es nettement plus faible, le bon choix compte un peu plus lors de ta prochaine attaque contre lui.",
+  "combat_honor_title": "Points d’honneur",
+  "combat_honor_own": "Ton honneur : %(points)s",
+  "combat_honor_change": "Honneur : %(before)s → %(after)s",
+  "combat_honor_warning_loss": "Ce joueur est nettement plus faible que toi. L’attaque te coûte %(points)s points d’honneur.",
+  "combat_honor_warning_gain": "Ce joueur est aussi fort que toi ou plus fort. Un vrai combat te rapporte %(points)s points d’honneur.",
+  "combat_honor_warning_titan": "Attention : ton honneur est très bas. Si tu attaques ce joueur plus faible, un titan peut l’aider.",
+  "combat_honor_report_titan_attacker": "Un titan a aidé le défenseur. Ton honneur est revenu à 0.",
+  "combat_honor_report_titan_defender": "Un titan t’a aidé : il a absorbé %(tank)s pour cent des tirs reçus et augmenté les tiens de %(boost)s pour cent.",
+  "combat_honor_ok": "Points d’honneur chargés.",
+  "combat_honor_disabled": "Les points d’honneur ne sont pas disponibles pour le moment."
 }

@@ -14319,6 +14319,26 @@ def api_combat_types_target():
     return jsonify(fleet_ok(view, message_key="combat_types_ok"))
 
 
+@app.route("/api/combat-honor", methods=["GET"])
+@require_login_api
+def api_combat_honor():
+    """GC-COMBAT-HONOR-001: own honour points and the rules (never those of others)."""
+    from game.combat_honor import own_status
+    from game.fleet_api import fleet_err, fleet_ok
+
+    user_id = int(session.get("user_id") or 0)
+    if not user_id:
+        return jsonify(fleet_err("not_logged_in")), 401
+    conn = db()
+    try:
+        status = own_status(user_id, conn=conn)
+    finally:
+        conn.close()
+    if status is None:
+        return jsonify(fleet_err("combat_honor_disabled", message_key="combat_honor_disabled")), 404
+    return jsonify(fleet_ok(status, message_key="combat_honor_ok"))
+
+
 @app.route("/api/vault/state", methods=["GET"])
 @require_login_api
 def api_vault_state():
