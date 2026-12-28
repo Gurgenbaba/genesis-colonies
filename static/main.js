@@ -22029,7 +22029,6 @@
               from_cart: true,
               provider,
               legal_ack: true,
-              legal_text_version: "v1",
               promo_code: _shopActivePromoCode(),
               // Server still validates prices/ownership; lines recover empty session carts.
               lines,
@@ -22090,7 +22089,6 @@
             sku,
             provider,
             legal_ack: true,
-            legal_text_version: "v1",
             promo_code: _shopActivePromoCode(),
           }),
         });

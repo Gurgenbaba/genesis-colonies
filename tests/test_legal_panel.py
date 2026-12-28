@@ -183,11 +183,14 @@ def test_checkout_requires_legal_ack(shop_db, monkeypatch):
         success_url="http://localhost/shop/return",
         cancel_url="http://localhost/shop?cancelled=1",
         legal_ack=True,
+        legal_text_version="v1",
     )
     assert ok2, reason2
     meta = (result2.get("order") or {}).get("metadata") or {}
     assert meta.get("legal_ack") is True
-    assert meta.get("legal_text_version")
+    from game.legal_panel import LEGAL_TEXT_VERSION
+
+    assert meta.get("legal_text_version") == LEGAL_TEXT_VERSION  # not the version a client sent
     conn.close()
 
 
