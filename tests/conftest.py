@@ -32,6 +32,25 @@ def _uuids_that_pass_the_name_filter():
 _uuids_that_pass_the_name_filter()
 
 
+def _own_database_for_each_worker_while_collecting():
+    """Many files import ``app`` at the top, and that import builds the schema. Without GC_DB_PATH all workers
+    did that in the same new game/game.db: now and then two added one column at once ("duplicate column name")."""
+    import os
+    import tempfile
+    from pathlib import Path
+
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    if not worker or os.environ.get("GC_DB_PATH"):
+        return None
+    import game.db as dbmod
+
+    dbmod.DB_PATH = Path(tempfile.mkdtemp(prefix=f"gc-{worker}-")) / "game.db"
+    return dbmod.DB_PATH
+
+
+_COLLECTING_DB = _own_database_for_each_worker_while_collecting()
+
+
 @pytest.fixture(scope="session")
 def _session_default_db(tmp_path_factory):
     """Empty core-schema database for tests that never choose one themselves."""
@@ -55,7 +74,7 @@ def _never_use_the_developers_database(_session_default_db):
     import game.db as dbmod
 
     default, replacement = _session_default_db
-    if str(dbmod.DB_PATH) == str(default):
+    if str(dbmod.DB_PATH) in (str(default), str(_COLLECTING_DB)):
         dbmod.DB_PATH = replacement
     yield
 

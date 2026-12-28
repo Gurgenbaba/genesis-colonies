@@ -8,7 +8,7 @@ const t = (k, d) => BOOT.text[k] ?? words(d ?? k), lang = document.documentEleme
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 // Der Browser kennt Kuerzel nur bis Billionen, darueber wuerde die Zahl sonst siebenstellig
 const HUGE = { de: ['Brd.', 'Trio.', 'Trd.', 'Quadr.'], en: ['Qa', 'Qi', 'Sx', 'Sp'], es: ['mil B', 'T', 'mil T', 'C'], fr: ['Bd', 'Tn', 'Td', 'Qa'], pl: ['bld', 'tryl.', 'tryld', 'kwad.'], pt: ['quatri', 'quinti', 'sexti', 'septi'], ru: ['квдрлн', 'квнтлн', 'скстлн', 'сптлн'], tr: ['Kt', 'Kn', 'Sk', 'Sp'] };
-const tight = n => fmt(n >= 1e6 ? Number(n.toPrecision(3)) : n); // Handy: drei Stellen reichen
+const tight = n => { const step = n >= 1e6 ? 10 ** (Math.floor(Math.log10(n)) - 2) : 1; return fmt(Math.floor(n / step) * step); }; // Handy: drei Stellen reichen
 const fmt = n => { n = Number(n) || 0; const big = Math.abs(n) >= 1e15 && Math.min(3, Math.floor(Math.log10(Math.abs(n)) / 3) - 5); if (big !== false) return `${(n / 10 ** (15 + big * 3)).toLocaleString(lang, { maximumFractionDigits: 2 })} ${(HUGE[lang.slice(0, 2)] || HUGE.en)[big]}`; return Math.abs(n) >= 1e6 ? new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 2 }).format(n) : Math.floor(n).toLocaleString(lang); };
 const dur = s => { s = Math.max(0, Math.ceil(s)); const d = s / 86400 | 0, h = s % 86400 / 3600 | 0, m = s % 3600 / 60 | 0; return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
 const VIEWS = ['system', 'orbit', 'colony'], RES = [['metal', 'Ferronit'], ['crystal', 'Crytite'], ['fuel_cells', 'Brennzellen']];
