@@ -40,7 +40,7 @@ def _player(conn=None):
     own = conn is None
     if own:
         conn = db()
-    ok, err, user = create_user(f"pe_dash_{id(conn)}", "test-pass-123")
+    ok, err, user = create_user("pe_dash_pilot", "test-pass-123")
     assert ok, err
     uid = int(user["id"])
     ensure_player_and_homeworld(uid, player_name="DashTester", conn=conn)
