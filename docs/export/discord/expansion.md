@@ -1,3 +1,3 @@
-**Expansion Protocol — Welten entstehen**
+**Expansion**
 
-Lifecycle: Site → Claim → Seed Ark → Outpost → Kolonie → Strategic World. Outpost ist keine Kolonie. Etablierung über vier Meilensteine. Gates an Ark-Entwicklungsstufe + Interstellar Expansion. Ark bleibt Hauptsitz.
+**Expansion** heißt: Du besiedelst neue Planeten. Eine neue Welt startet als kleiner Außenposten und wird zur vollen Kolonie.

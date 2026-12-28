@@ -1,3 +1,3 @@
-**Diplomatie — Blöcke, Resolutionen, Galaxie-Charakter**
+**Diplomatie**
 
-`/galactic-politics`: Allianz-Blöcke, Votes, Resolutionen, Personality, Emergencies. Ergänzt Galactic Directives. ≠ Imperial Directives. Freischaltung nach erstem Besuch.
+**Diplomatie** ist die große Politik deiner Galaxie. Allianzen wählen eine Richtung, und alle mit einem Planeten dort stimmen über Vorschläge ab.

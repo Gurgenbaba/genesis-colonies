@@ -1,3 +1,3 @@
-**Account-Forschung — imperiumsweite Technologie**
+**Forschung**
 
-Ein Tech-Tree für alle Welten: Produktion, Energie, Bauzeit, Navigation, Kampf. Kosten vom aktiven Planeten, Levels account-weit. ≠ Planet-Tech in Planet Evolution. Labor empire-wide max entscheidet Freischaltungen.
+**Forschung** verbessert dein ganzes Imperium: mehr Produktion, schnelleres Bauen, stärkere Schiffe und mehr Flotten.

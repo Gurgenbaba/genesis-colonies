@@ -226,6 +226,7 @@ Siehe [GENESIS_LORE_BIBLE.md](GENESIS_LORE_BIBLE.md). Packs: `ark_signal`, `livi
 ```yaml
 ---
 codex_id: story_ops
+title: "Story Ops"
 band: II
 difficulty: beginner
 estimated_read: 4 min
@@ -252,24 +253,22 @@ teaser_key: codex_unlock_story_ops_teaser
 
 ## Quick Help
 
-**Genesis Story Ops** unter `/story` sind autorisierte Übertragungen und Side Ops — Lore, die auf echtem Gameplay reagiert, kein Daily-Quest-Reset.
+Folge der Geschichte, erfülle Aufgaben und sammle **Ark-Token**.
 
 ## Summary
 
-Du empfängst Transmissionen (Ark-Signal, High Command, Kontakte), triffst Choices und erfüllst Objectives im normalen Spiel (Bau, Flotte, Kampf). Fortschritt ist persistent über Kapitel und Arcs. Belohnungen sind Meta: Container, Booster, Flags, Inbox — keine Schiffe oder Rohstoff-Stacks. **Ark-Token** tropfen bei Kapitelabschluss und können im Free Shop ausgegeben werden; Titans liefern dieselbe Währung über Missionen.
+**Story Ops** erzählt die Geschichte von Genesis Colonies. Du bekommst Nachrichten, triffst Entscheidungen und erledigst Aufgaben.
 
 ## Why
 
-Story macht das Imperium erzählbar, ohne eine zweite Daily-Ops-Insel neben Imperial Directives. Beide teilen den Event-Bus — unterschiedliche Owner und Cadence.
+Du erfährst mehr über die Welt und verdienst Belohnungen.
 
 ## How it works
 
-- Öffne **Story** (Community-Nav): Hero-Orb, Arc-Karussell, Audio-Controls, Mission-/Reward-Hinweise.
-- **Advance / Choice:** serverseitig; UI patched State ohne Reload.
-- Objectives lauschen auf Gameplay-Events — du spielst weiter Bau/Flotte, die Story zählt mit.
-- Optional **Neural Voice** (TTS) für Transmissionen.
-- Living Commander (Skilltree-Klasse) kann als Sprecher-Portrait erscheinen.
-- Sidebar-Badge bei wartender Transmission oder Choice.
+- Öffne **Story Ops** und lies oder höre die Nachricht.
+- Wähle eine Antwort, wenn du gefragt wirst.
+- Erfülle die Aufgabe, indem du weiterspielst, zum Beispiel mit Bauen, Forschen oder Flügen.
+- Die Belohnung bekommst du automatisch. Für fertige Kapitel gibt es **Ark-Token**.
 
 ## Related Systems
 
@@ -280,23 +279,23 @@ Story macht das Imperium erzählbar, ohne eine zweite Daily-Ops-Insel neben Impe
 
 ## Commander Tips
 
-- Story und Imperial Directives parallel lesen — unterschiedliche Rhythmen, gemeinsames Gameplay.
-- Choices ernst nehmen: Flags können spätere Beats und Codex-Fragmente öffnen.
-- Ark-Token nicht mit EUR-Shop verwechseln — Free Shop ist der Story-Tab.
+- Deine Entscheidungen ändern, was später passiert.
+- Ark-Token löst du im **Shop** unter **Free Shop** ein.
+- Ein Zeichen im Menü zeigt, wenn eine Nachricht wartet.
 
 ## FAQ
 
-**Resetten Story-Ops täglich?**
-Nein. Story ist persistent; Daily/Weekly Ops gehören zu Imperial Directives / Battle Pass.
+**Wird die Geschichte täglich zurückgesetzt?**
+Nein, dein Fortschritt bleibt.
 
-**Muss ich claimen wie bei Directives?**
-Narrative Rewards werden typischerweise auto-gegrantet; die UI zeigt den Hinweis.
+**Muss ich Belohnungen abholen?**
+Nein, sie kommen von selbst.
 
 **Brauche ich eine Commander-Klasse?**
-Empfohlen für Immersion (Portrait/Voice-Kontext), aber Arcs starten auch ohne.
+Nein, aber sie kann die Geschichte persönlicher machen.
 
 ## Discord Summary
 
-**Story Ops — Transmissionen & Side Ops**
+**Story Ops**
 
-`/story`: persistente Arcs, Choices, Gameplay-Objectives, Meta-Rewards, Ark-Token/Free Shop. Kein Daily-Reset — Directives bleiben getrennt.
+**Story Ops** erzählt die Geschichte von Genesis Colonies. Du bekommst Nachrichten, triffst Entscheidungen und erledigst Aufgaben.

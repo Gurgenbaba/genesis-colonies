@@ -1,3 +1,3 @@
-**Galaxie — Weltkarte und Systemansicht**
+**Galaxie**
 
-`/galaxy`: Weltkarte (Command Map, Imperium, Expansion) + klassische Systemansicht (Slots, Expedition). Koordinaten intern. `/empire` = Wirtschaft, nicht Karte.
+Die **Galaxie** zeigt dir, wo Planeten, Spieler und Ziele liegen. Es gibt eine Weltkarte und eine Ansicht einzelner Sternensysteme.

@@ -532,6 +532,7 @@ Abhängigkeit: 965A → 965B → 966* → 967/968 parallel → 969.
 ```yaml
 ---
 codex_id: collector_exchange
+title: "Sammlermarkt"
 band: III
 difficulty: intermediate
 estimated_read: 4 min
@@ -558,22 +559,23 @@ teaser_key: codex_unlock_collector_exchange_teaser
 
 ## Quick Help
 
-Der **Sammler-Markt** im Trader Hub tauscht Fragmente und Sammlerstücke gegen Booster, Utility und kuratierte Offers — nicht gegen Ferronit-Kurse.
+Tausche auf dem **Sammlermarkt** Fragmente gegen Booster und andere Belohnungen.
 
 ## Summary
 
-Vier Spezialisten (Xenobiologe, Schrottmeister, Energieingenieur, Hypertechniker) nehmen Inventar-Sammlerstücke und geben feste Offers zurück. Jeder Fund erhöht deine **Lifetime-Statistik** dauerhaft — Einlösen verringert nur den Inventar-Bestand, nie Lifetime. Prestige-Badges und Titel hängen an Lifetime-Meilensteinen. Wrack-Rekonstruktion und DNA-Wege sind kuratierte Offers, keine Lootbox-Inflation.
+Auf dem **Sammlermarkt** tauschst du Fragmente und Sammelstücke gegen Booster, Werkzeuge und andere Belohnungen.
 
 ## Why
 
-Nach Meta-only-Loot sollen Fragmente kein totes Badge bleiben: jeder Drop ist Fortschritt — jetzt einlösen oder auf Meilensteine sparen.
+So wird aus Funden, die du nicht brauchst, etwas Nützliches.
 
 ## How it works
 
-- Trader Hub öffnen → Collector-Exchange-Bereich / Spezialisten wählen.
-- Offer wählen, Input prüfen, Redeem (idempotent) — Belohnung ins Inventar oder an den Kontext-Planeten, wenn planetengebunden.
-- Craft im Inventar und Exchange können denselben Sink teilen (z. B. DNA) — UI zeigt Alternativen.
-- Keine Ressourcen-Trader-Raten; das bleibt der Unified Resource Trader.
+- Öffne den **Trader Hub** und geh zum **Sammlermarkt**.
+- Wähle einen von vier Spezialisten. Jeder will andere Sammelstücke.
+- Such dir ein Angebot aus und prüfe, ob du genug hast.
+- Tausche. Die Belohnung landet meistens in deinem **Inventar**.
+- Deine Sammelzahl insgesamt bleibt, auch wenn du Fragmente eintauschst.
 
 ## Related Systems
 
@@ -585,23 +587,23 @@ Nach Meta-only-Loot sollen Fragmente kein totes Badge bleiben: jeder Drop ist Fo
 
 ## Commander Tips
 
-- Lifetime-Ziele im Blick behalten, bevor du alles für Sofort-Booster verbrennst.
-- Schrottmeister für Werft-nahe Boosts; Xenobiologe für Research/PE.
-- Redeem nur mit genug Input — Teilmengen helfen nicht.
+- Schau dir alle vier Spezialisten an, bevor du deine Fragmente ausgibst.
+- Der **Energieingenieur** hat viele Booster für deine Produktion.
+- Ein Angebot klappt nur, wenn du die volle Menge hast.
 
 ## FAQ
 
-**Verschwinden gesammelte Fragmente aus meiner Statistik?**
-Nein. Lifetime wächst nur — Einlösen senkt nur den Inventarbestand.
+**Verliere ich beim Tauschen meine Sammelzahl?**
+Nein. Nur dein Bestand sinkt, die Gesamtzahl bleibt.
 
-**Ist das derselbe Trader wie Ferronit/Crytite?**
-Nein. Resource Trader und Schrottplatz bleiben getrennt; Collector ist Sammlerstück ↔ Fortschritt.
+**Kann ich hier Ferronit gegen Crytite tauschen?**
+Nein, das geht im **Trader Hub** unter **Rohstoffe tauschen**.
 
-**Kann Exchange Schiffe geben?**
-Nur über kuratierte Rekonstruktions-Offers — nie als Zufalls-Lootbox.
+**Gibt es hier Schiffe?**
+Ja, einige Angebote des **Schrottmeisters** bringen Schiffe.
 
 ## Discord Summary
 
-**Sammler-Markt — Fragmente mit Sinn**
+**Sammlermarkt**
 
-Trader Hub Spezialisten: Fragmente → Booster/Utility/kuratierte Offers. Lifetime-Stats nie sinken. Prestige durch Sammeln.
+Auf dem **Sammlermarkt** tauschst du Fragmente und Sammelstücke gegen Booster, Werkzeuge und andere Belohnungen.

@@ -1,3 +1,3 @@
-**Strategic Worlds — Orte mit Charakter**
+**Strategische Welten**
 
-Weltkarte: benannte Typen (Mining, Research, Expedition, Ruinen …). Kolonisieren oder expeditionieren je nach Typ. Reife Kolonien nach Evolution. Codex ab Ark-Stufe 15.
+**Strategische Welten** sind besondere Orte auf der Weltkarte. Einige kannst du besiedeln, andere erkundest oder plünderst du.

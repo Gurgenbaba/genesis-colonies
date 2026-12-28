@@ -774,6 +774,7 @@ Port aus `Gov_resultsController::buildBodyStatic()` — HTML-Body serverseitig, 
 ```yaml
 ---
 codex_id: galactic_directives
+title: "Galaktische Direktiven"
 band: IV
 difficulty: advanced
 estimated_read: 5 min
@@ -800,24 +801,22 @@ teaser_key: codex_unlock_galactic_directives_teaser
 
 ## Quick Help
 
-**Galactic Directives** unter `/galactic-politics` sind die Makro-Politik pro Galaxie: Community stimmt ab, Primary und Secondary formen Boni für alle Welten in dieser Galaxie.
+Stimme jeden Monat für den Bonus deiner Galaxie ab.
 
 ## Summary
 
-Anders als Planet Policies (du wählst lokal) laufen Galactic Directives in monatlichen Zyklen: Abstimmung über Kandidaten-Direktiven, danach Mandat mit **Primary** (stärkster Effekt) und **Secondary** (abgeschwächt oder eigener Secondary-Satz). Effekte greifen über den EffectResolver auf Produktion, Forschung, Flotte, Defense usw. — je nach gewonnener Direktive, mit Tradeoffs. Mehrere Galaxien bedeuten mehrere politische Landschaften für dein Imperium.
+**Galaktische Direktiven** sind monatliche Abstimmungen in jeder Galaxie. Die Gewinner bringen im nächsten Monat allen Planeten dort Boni.
 
 ## Why
 
-Räumliche Strategie: Mining-Kolonie in G1 und Research-Hub in G2 sollen unterschiedliche Mandate spüren. Politik wird zum Endgame-Hebel über dem Imperium, ohne Planet Policies zu ersetzen.
+Mit deiner Stimme entscheidest du mit, worin deine Planeten besser werden.
 
 ## How it works
 
-- Öffne **Galactic Politics**; wähle die Galaxie, in der du Kolonien hast.
-- Während `vote_open`: eine Stimme pro Zyklus für eine Primary-Kandidatin — änderbar bis Fensterende.
-- Resolution setzt Primary/Secondary; Folgemonat ist das aktive Mandat.
-- Wiederholte Primary-Siege können Cooldowns auslösen (Server-Regel).
-- Nachrichten/Results informieren über Ausgang; Admin/LiveOps können bei Bedarf forcen.
-- Planet Policies bleiben zusätzlich aktiv — Mikro + Makro stapeln sich über Effects.
+- Öffne **Galaktische Politik** und wähle eine Galaxie mit einem deiner Planeten.
+- Stimme für eine Direktive. Du hast pro Galaxie eine Stimme und kannst sie bis zum Ende ändern.
+- Am Monatsende wird ausgezählt.
+- Der erste Platz wirkt im nächsten Monat voll, der zweite abgeschwächt.
 
 ## Related Systems
 
@@ -829,23 +828,23 @@ Räumliche Strategie: Mining-Kolonie in G1 und Research-Hub in G2 sollen untersc
 
 ## Commander Tips
 
-- Stimme in jeder Galaxie, in der du ernsthaft produzierst — eine Ignoranz kostet Mandate.
-- Tradeoffs lesen: starke Primary-Boni kommen selten ohne Malus.
-- Policies lokal an das galaktische Mandat anpassen (Industrie vs. Research).
+- Stimme in jeder Galaxie ab, in der du Planeten hast.
+- Lies auch die Nachteile.
+- Stimme die Politik deiner Planeten auf die aktive Direktive ab.
 
 ## FAQ
 
-**Ersetzt das meine Planet Policies?**
-Nein. Policies = pro Kolonie. Directives = pro Galaxie für alle dort.
+**Ersetzt das die Politik meiner Planeten?**
+Nein. Die stellst du für jeden Planeten selbst ein. Beides wirkt zusammen.
 
-**Zählt Allianz-Diplomatie hier?**
-Nein — Allianz-NAP/Krieg ist getrennt. Politics ist Galaxie-Community-Vote.
+**Spielt meine Allianz eine Rolle?**
+Nein, jeder Spieler stimmt für sich.
 
-**Sehe ich Boni als Prozent in der Hilfe?**
-Technische Magnitude steht in der Politics-UI/Technischen Daten — der Codex erklärt nur das Prinzip.
+**Wo sehe ich die genauen Boni?**
+Unter **Galaktische Politik** bei jeder Direktive.
 
 ## Discord Summary
 
-**Galactic Directives — Makro-Politik**
+**Galaktische Direktiven**
 
-`/galactic-politics`: Monatsvote pro Galaxie, Primary+Secondary Mandate, EffectResolver. Komplementär zu Planet Policies.
+**Galaktische Direktiven** sind monatliche Abstimmungen in jeder Galaxie. Die Gewinner bringen im nächsten Monat allen Planeten dort Boni.

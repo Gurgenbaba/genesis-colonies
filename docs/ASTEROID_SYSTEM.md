@@ -107,6 +107,7 @@ See `tests/test_asteroids.py` — density spawn, TTL, first-arrival race, engage
 ```yaml
 ---
 codex_id: asteroids
+title: "Asteroiden"
 band: III
 difficulty: intermediate
 estimated_read: 3 min
@@ -134,23 +135,23 @@ teaser_key: codex_unlock_asteroids_teaser
 
 ## Quick Help
 
-**Asteroidenfelder** erscheinen zeitlich begrenzt in dichten Galaxie-Systemen. Ernte sie mit dem **Ernter/Recycler** über die Mission **Recycle**.
+Schick **Vulture Reclaimer** mit **Recycler** zu einem Asteroiden und sei vor allen anderen da.
 
 ## Summary
 
-Wellen spawnen Gürtel aus Ferronit-Gestein, Crytite-Scherben, Brennstoff-Eis oder Mischgürteln auf freien klassischen Slots. Mehrere Flotten können starten — **wer zuerst ankommt**, claimt den Pool. Abgelaufene Felder erzeugen kein Debris-Fallback. Die Galaxy-Board zeigt Unterwegs-Status und Countdown zur nächsten Welle.
+**Asteroiden** sind Rohstofffelder in der Galaxie, die nur kurz da sind. Wer mit **Vulture Reclaimern** zuerst ankommt, nimmt die Rohstoffe mit.
 
 ## Why
 
-Kurzlebige, umkämpfte Rohstoff-Preise ohne neue Miner-Klasse: bestehende Recycle-Pipeline, sichtbarer Wettbewerb, LiveOps-Tempo in vollen Systemen.
+Ein guter Flug kann mehr bringen als langes Warten auf deine Minen.
 
 ## How it works
 
-- Galaxie-System mit aktivem Asteroid-Board öffnen; Typ und Timer lesen.
-- Flotte mit Ernter-Schiffen, Mission Recycle, Ziel Asteroid — Prefill/Quick-Action hilft.
-- Ankunft: Claim, Miss (zu spät) oder Expired — Bericht erklärt den Ausgang.
-- Eigenes Outbound disabled den Harvest-Button, bis die Flotte zurück ist oder das Feld weg ist.
-- Loot nur Ferronit / Crytite / Brennzellen in den Frachtraum; Rest verfällt, wenn Cargo nicht reicht.
+- Suche unter **Galaxie** nach Systemen mit Asteroiden. Normale Felder verschwinden nach etwa 2 Stunden.
+- Schick **Vulture Reclaimer** mit der Mission **Recycler** los.
+- Die erste Flotte am Ziel bekommt das ganze Feld. Was nicht in den Frachtraum passt, ist verloren.
+- Seltene **Mega-Belts** bleiben 6 Stunden. Jeder Spieler kann davon bis zu 10 Prozent holen.
+- Ein Bericht in den **Nachrichten** zeigt dir, was du bekommen hast.
 
 ## Related Systems
 
@@ -162,26 +163,26 @@ Kurzlebige, umkämpfte Rohstoff-Preise ohne neue Miner-Klasse: bestehende Recycl
 
 ## Commander Tips
 
-- Dichte Systeme beobachten — dort spawnen Gürtel zuerst.
-- Fracht und Ernter-Anzahl vor dem Send checken; First-Arrival zählt.
-- Nicht mit Debris-Recycle verwechseln: Asteroid-Flüge fallen nicht auf Debris zurück.
+- Vergleiche deine Flugzeit mit der Restzeit des Feldes.
+- Nimm genug Reclaimer mit, um alles auf einmal zu holen.
+- Asteroiden und Trümmerfelder nutzen beide **Recycler**. Prüfe vor dem Start dein Ziel.
 
 ## FAQ
 
-**Welches Schiff?**
-Ernter mit Recycle-Rolle (`harvest_reclaimer`) — gemischte Flotten möglich, Mission bleibt Recycle.
+**Welches Schiff brauche ich?**
+Den **Vulture Reclaimer**. Andere Schiffe dürfen mitfliegen.
 
-**Verschwindet das Feld während meines Flugs?**
-Ja möglich — dann Expired-Report, kein automatisches Debris.
+**Kann das Feld verschwinden, während ich fliege?**
+Ja. Dann kommt deine Flotte leer zurück und du bekommst einen Bericht.
 
-**World Boss auf dem Slot?**
-Boss hat Vorrang; Asteroid braucht freien klassischen Slot.
+**Was, wenn jemand schneller war?**
+Dann gehst du bei einem normalen Feld leer aus. Bei einem Mega-Belt hat jeder Spieler seinen eigenen Anteil.
 
 ## Discord Summary
 
-**Asteroiden — Timed Harvest**
+**Asteroiden**
 
-Galaxy-Gürtel, Recycle-Mission, First-Arrival Claim. Nur Ressourcen-Loot. Board zeigt En-route und Wave-Timer.
+**Asteroiden** sind Rohstofffelder in der Galaxie, die nur kurz da sind. Wer mit **Vulture Reclaimern** zuerst ankommt, nimmt die Rohstoffe mit.
 
 ## Mega Belt Fair-Share
 

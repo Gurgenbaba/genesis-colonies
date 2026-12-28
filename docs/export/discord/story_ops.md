@@ -1,3 +1,3 @@
-**Story Ops — Transmissionen & Side Ops**
+**Story Ops**
 
-`/story`: persistente Arcs, Choices, Gameplay-Objectives, Meta-Rewards, Ark-Token/Free Shop. Kein Daily-Reset — Directives bleiben getrennt.
+**Story Ops** erzählt die Geschichte von Genesis Colonies. Du bekommst Nachrichten, triffst Entscheidungen und erledigst Aufgaben.

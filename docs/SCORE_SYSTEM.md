@@ -177,6 +177,7 @@ Der PR-Gate prüft insbesondere:
 ```yaml
 ---
 codex_id: ranking
+title: "Ranking"
 band: III
 difficulty: beginner
 estimated_read: 3 min
@@ -205,23 +206,22 @@ teaser_key: codex_unlock_ranking_teaser
 
 ## Quick Help
 
-**Ranking** vergleicht Commander nach Imperiums-Score und verwandten Boards unter `/ranking` — Vermögens-Komponenten, Kampfprestige, World-Boss-Schaden und Allianzen.
+Punkte gibt es für alles, was du gebaut hast. Rohstoffe im Lager zählen nicht.
 
 ## Summary
 
-Die Ranking-Seite zeigt, wie Imperien im Vergleich stehen. Kernscore ist das **normierte Gesamtvermögen** eines Accounts (Gebäude, Forschung, Flotte, Verteidigung, Planet Evolution, Lager) — keine separate Vanity-Formel. Tabs zerlegen Komponenten; World Boss und Zerstörung sind eigene Prestige-Signale.
+Das **Ranking** vergleicht alle Spieler nach Punkten. Punkte bekommst du für das, was du gebaut hast.
 
 ## Why
 
-Commander brauchen eine faire, lesbare Leiter: wer investiert hat, wer kämpft, wer den World Boss trifft. Ranking macht Fortschritt sichtbar, ohne eine zweite Ökonomie zu erfinden.
+Du siehst, wie stark du bist und mit wem du dich messen kannst.
 
 ## How it works
 
-- Öffne **`/ranking`** für Boards und deine Platzierung.
-- **Gesamtpunkte** = erhaltenes Vermögen (investierte Ressourcen + Lager) über den Score-Owner — Tausch zu score-neutralen Kursen erzeugt keine Punkte.
-- Tabs: Gebäude, Forschung, Evolution, Fleet, Defense, World-Boss-Schaden, Allianz-Summen — UI zeigt Server-Snapshots.
-- Kampf-Zerstörungsprestige ist getrennt vom Vermögens-Total.
-- Scores aktualisieren serverseitig im Takt — im Codex keine Punkte rückrechnen.
+- Öffne **Ranking** und such deinen Platz.
+- Gebäude, Forschung, Schiffe, Verteidigung und Planetenentwicklung zählen.
+- Rohstoffe im Lager zählen nicht. Punkte gibt es erst, wenn du sie verbaust.
+- Andere Tabellen zeigen einzelne Bereiche, zum Beispiel Schaden am **World Boss** oder Allianzen.
 
 ## Related Systems
 
@@ -234,20 +234,20 @@ Commander brauchen eine faire, lesbare Leiter: wer investiert hat, wer kämpft, 
 
 ## Commander Tips
 
-- Ressourcen in Gebäude/Flotte stecken — Vermögen wandert zwischen Score-Buckets, Total bleibt wenn nichts verbrannt wird.
-- World-Boss-Tab = Lifetime-Damage, kein Wealth.
-- Inaktive Accounts können aus Live-Boards fallen — weiterspielen.
+- Rohstoffe, die nur herumliegen, bringen keine Punkte.
+- Angreifen kannst du Spieler mit einem Fünftel bis zum Fünffachen deiner Punkte.
+- Wer 3 Tage nicht da war, gilt als inaktiv.
 
 ## FAQ
 
-**Erhöht Tausch meinen Score?**
-Score-neutrale Trader-Kurse verschieben nur Vermögen zwischen Metall/Kristall/Brennstoff — sie erzeugen keine Punkte.
+**Bekomme ich Punkte fürs Tauschen?**
+Nein. Es zählt nur, was du mit den Rohstoffen baust.
 
-**Warum sinkt mein Score nach einem Kampf?**
-Zerstörte eigene Einheiten entfernen Vermögen. Zerstörungsprestige ist ein separates Signal.
+**Warum habe ich Punkte verloren?**
+Du hast Schiffe oder Verteidigung verloren oder Schiffe verkauft.
 
 ## Discord Summary
 
-**Ranking — Imperiums-Score-Boards**
+**Ranking**
 
-`/ranking`: Wealth-Score + Komponenten-Tabs, World-Boss-Schaden, Allianzen. Server-Snapshots. Freischaltung nach erstem Besuch.
+Das **Ranking** vergleicht alle Spieler nach Punkten. Punkte bekommst du für das, was du gebaut hast.
