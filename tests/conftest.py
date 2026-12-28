@@ -5,6 +5,8 @@ GC-PERF-PG-PARITY-001: load isolated Postgres fixtures from pg_fixtures.py
 so session-scoped dependencies resolve correctly.
 """
 
+import uuid
+
 import pytest
 
 pytest_plugins = ["pg_fixtures"]
@@ -97,6 +99,21 @@ def _reset_auth_rate_limits_between_tests():
 
     reset_auth_rate_limits()
     yield
+
+
+@pytest.fixture(autouse=True)
+def _own_ban_signal_for_each_test(tmp_path_factory):
+    """`signal_ban_change` touches one file in the temp folder that every process on this machine watches.
+    A ban in another test run emptied the login cache in the middle of an unrelated test, and an old file
+    did the same to the first request of every run.
+    """
+    import game.auth as auth
+
+    before = auth._BAN_SIGNAL_PATH, auth._ban_signal_seen
+    auth._BAN_SIGNAL_PATH = str(tmp_path_factory.getbasetemp() / f"ban_signal_{uuid.uuid4().hex}")
+    auth._ban_signal_seen = 0
+    yield
+    auth._BAN_SIGNAL_PATH, auth._ban_signal_seen = before
 
 
 @pytest.fixture(autouse=True)
