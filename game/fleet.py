@@ -14,6 +14,7 @@ from .db import (
     commit,
     db,
     get_db_backend,
+    is_retryable_db_error,
     is_sqlite_lock_error,
     lock_planet_for_update,
     rollback,
@@ -4370,6 +4371,53 @@ def _fail_returning_movement(conn, movement_id: int, now: float) -> bool:
     )
 
 
+# GC-COMBAT-ONCE-002: a movement whose handler fails is rolled back and tried again. Only an error
+# that is still there at the fifth counted attempt marks it failed. Attempts closer together than
+# the pause count once, so a burst of polls cannot use them up within seconds.
+MOVEMENT_MAX_ATTEMPTS = 5
+MOVEMENT_ATTEMPT_PAUSE_SEC = 30.0
+_MOVEMENT_ATTEMPTS_KEY = "fleet_attempts:"
+
+
+def _give_up_or_retry(conn, movement_id: int, status: str, exc: BaseException, fail_fn) -> bool:
+    """Decide about a movement after its handler failed and was rolled back.
+
+    Returns True when it was marked failed. The caller owns the transaction. A deadlock, lock
+    timeout or serialization failure is never counted: nothing is wrong with the fleet.
+    """
+    mid = int(movement_id)
+    if is_retryable_db_error(exc):
+        logger.warning("fleet %s retry later (lock conflict) fleet=%s: %s", status, mid, exc)
+        return False
+    key, now = f"{_MOVEMENT_ATTEMPTS_KEY}{status}:{mid}", time.time()
+    row = conn.execute("SELECT value, updated_at FROM runtime_state WHERE key = ? LIMIT 1;", (key,)).fetchone()
+    attempts = int(row["value"]) if row else 0
+    if row and now - float(row["updated_at"] or 0) < MOVEMENT_ATTEMPT_PAUSE_SEC:
+        logger.warning("fleet %s retry later (attempt %s) fleet=%s: %s", status, attempts, mid, exc)
+        return False
+    attempts += 1
+    if attempts >= MOVEMENT_MAX_ATTEMPTS:
+        conn.execute("DELETE FROM runtime_state WHERE key = ?;", (key,))
+        logger.error("fleet %s marked failed after %s attempts fleet=%s: %s", status, attempts, mid, exc)
+        return bool(fail_fn(conn, mid, now))
+    # Counters of movements that made it in the end are dropped here, not in the normal path.
+    conn.execute(
+        "DELETE FROM runtime_state WHERE key LIKE ? AND updated_at < ?;",
+        (f"{_MOVEMENT_ATTEMPTS_KEY}%", now - 86400.0),
+    )
+    conn.execute(
+        """
+        INSERT INTO runtime_state (key, value, updated_at) VALUES (?, ?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;
+        """,
+        (key, str(attempts), now),
+    )
+    logger.warning(
+        "fleet %s retry later (attempt %s of %s) fleet=%s: %s", status, attempts, MOVEMENT_MAX_ATTEMPTS, mid, exc
+    )
+    return False
+
+
 def _lock_movement_for_status(
     conn,
     movement_id: int,
@@ -4723,11 +4771,7 @@ def _handle_pirate_base_attack_arrival(movement: Dict[str, Any], *, conn, now: f
         return bool(claimed)
     except Exception:
         logger.exception("pirate_base attack arrival failed movement_id=%s", movement_id)
-        try:
-            _claim_movement_status(conn, movement_id, ("outbound",), "failed", now)
-        except Exception:
-            pass
-        return False
+        raise  # rolled back as a whole, see _give_up_or_retry
 
 
 def _handle_world_boss_attack_arrival(movement: Dict[str, Any], *, conn, now: float) -> bool:
@@ -4765,19 +4809,15 @@ def _handle_world_boss_attack_arrival(movement: Dict[str, Any], *, conn, now: fl
         return bool(claimed)
     except Exception:
         logger.exception("world_boss attack arrival failed movement_id=%s", movement_id)
-        try:
-            _claim_movement_status(conn, movement_id, ("outbound",), "failed", now)
-        except Exception:
-            pass
-        return False
+        raise  # rolled back as a whole, see _give_up_or_retry
 
 
 def _handle_attack_arrival(movement: Dict[str, Any], *, conn, now: float) -> bool:
     """
     Resolve attack combat, loot, debris, ranking, and return flight.
 
-    On failure after partial combat, marks the movement ``failed`` so the tick does not
-    retry (avoids duplicate debris, loot, scores, or reports).
+    An error leaves through the caller, which rolls back everything of this movement. Nothing is
+    booked twice when a later tick tries again (``_give_up_or_retry``).
     """
     movement_id = int(movement["id"])
     player_id = int(movement["player_id"])
@@ -5188,10 +5228,7 @@ def _handle_attack_arrival(movement: Dict[str, Any], *, conn, now: float) -> boo
             movement_id,
             combat_applied,
         )
-        if _fail_outbound_movement(conn, movement_id, now):
-            return False
         raise
-    return False
 
 
 def _resolve_attack_arrival(
@@ -7565,6 +7602,16 @@ def _run_shared_fleet_step(conn, *, phase: str, movement_id: int, fn):
         raise
 
 
+def _give_up_or_retry_shared(conn, movement_id: int, status: str, exc: BaseException, fail_fn) -> bool:
+    """``_give_up_or_retry`` in its own savepoint of the caller's transaction."""
+    return _run_shared_fleet_step(
+        conn,
+        phase=f"{status}_failed",
+        movement_id=movement_id,
+        fn=lambda: _give_up_or_retry(conn, movement_id, status, exc, fail_fn),
+    )
+
+
 def _process_fleet_tick_shared_tx(
     conn,
     *,
@@ -7604,7 +7651,7 @@ def _process_fleet_tick_shared_tx(
             logger.exception("fleet arrival failed fleet=%s", mv["id"])
             if mv.get("mission_type") in ("attack", "expedition"):
                 try:
-                    _fail_outbound_movement(conn, int(mv["id"]), now)
+                    _give_up_or_retry_shared(conn, int(mv["id"]), "outbound", exc, _fail_outbound_movement)
                 except Exception:
                     logger.exception(
                         "failed to mark %s movement failed fleet=%s",
@@ -7667,7 +7714,7 @@ def _process_fleet_tick_shared_tx(
             result["errors"].append(f"return fleet={mv['id']}: {exc}")
             logger.exception("fleet return failed fleet=%s", mv["id"])
             try:
-                _fail_returning_movement(conn, int(mv["id"]), now)
+                _give_up_or_retry_shared(conn, int(mv["id"]), "returning", exc, _fail_returning_movement)
             except Exception:
                 logger.exception(
                     "failed to mark returning movement failed fleet=%s",
@@ -7768,7 +7815,7 @@ def _run_one_movement_short_tx_body(
             ):
                 try:
                     begin_write_transaction(conn)
-                    fail_fn(conn, mid, now)
+                    _give_up_or_retry(conn, mid, expect_status, exc, fail_fn)
                     commit(conn)
                 except Exception:
                     try:

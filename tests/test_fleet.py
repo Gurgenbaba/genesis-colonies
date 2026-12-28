@@ -1719,7 +1719,10 @@ def test_attack_loot_with_conn_skips_nested_resources_queue_finish(fleet_db, mon
     conn.close()
 
 def test_attack_arrival_exception_marks_failed_not_stuck_outbound(fleet_db, monkeypatch):
+    """GC-COMBAT-ONCE-002: tried again a few times, then failed - never stuck for good."""
+    import game.fleet as fleet_module
     from game.models import add_planet_defense
+    monkeypatch.setattr(fleet_module, 'MOVEMENT_ATTEMPT_PAUSE_SEC', 0.0)
 
     def boom(**_kwargs):
         raise RuntimeError('loot failed for test')
@@ -1739,6 +1742,11 @@ def test_attack_arrival_exception_marks_failed_not_stuck_outbound(fleet_db, monk
     fleet_id = result['fleet']['id']
     cur.execute('UPDATE fleet_movements SET arrival_at = ? WHERE id = ?;', (time.time() - 1, fleet_id))
     conn.commit()
+    for _ in range(fleet_module.MOVEMENT_MAX_ATTEMPTS - 1):
+        process_fleet_tick(player_id=uid, conn=conn)
+        conn.commit()
+        cur.execute('SELECT status FROM fleet_movements WHERE id = ?;', (fleet_id,))
+        assert cur.fetchone()['status'] == 'outbound'
     process_fleet_tick(player_id=uid, conn=conn)
     conn.commit()
     cur.execute('SELECT status FROM fleet_movements WHERE id = ?;', (fleet_id,))

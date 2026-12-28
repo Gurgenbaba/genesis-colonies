@@ -263,3 +263,23 @@ Rundenbasierter Resolver, max. 6 Runden. Verluste, Trümmer, Plunder für Sieger
 ### GC-AL-WAR-02 — Alliance war meta
 
 PvP-Attack reports call the derived `game/alliance_war.py` recorder through `messages.dispatch_combat_reports()`. Only an active `alliance_diplomacy.relation = 'war'` counts. War Score reuses `compute_destroyed_raw_from_losses()`; `fleet_id` is the idempotency key. The returned `alliance_war` metadata powers the localized WAR badge and campaign score panel in `static/js/messages.js`. Combat resolution itself remains unchanged.
+
+## Locks and retries on PostgreSQL (GC-COMBAT-ONCE-001 / 002)
+
+One transaction per due movement. Lock order: target planet, movement rows by ascending id, boss or base row, then
+account rows by ascending player id (scores, score marks, Timekeeper, inventory). An auction bid locks both planets by
+ascending id and then the lot.
+
+- An attack is resolved only by the transaction that holds its movement and still finds it `outbound`.
+- Hit points of a boss or base are read after its row was locked.
+- An error rolls the movement back completely; it keeps its status and the next tick tries again. A deadlock, lock
+  timeout or serialization failure is never counted. Any other error is counted at most every 30 seconds, and the fifth
+  counted attempt marks the movement `failed` (`_give_up_or_retry`, counters in `runtime_state` under
+  `fleet_attempts:`). If an optional step swallowed the lock error, the next statement only reports an aborted
+  transaction; that is counted like any other error.
+- Only fights change `score_destroyed_raw`. The score refresh never writes it back.
+
+**Known limit:** `process_fleet_tick(conn=...)` without `manage_transaction` (`queue_engine`, `overview_page`, recall)
+handles all due movements in the caller's transaction (of one player, or of everyone without `player_id`). The order above then holds within one attack, not
+across several, because the locks of the first attack stay until the end. A deadlock is still possible there. It costs
+time, not a fleet: the movement is rolled back to its savepoint and tried again.

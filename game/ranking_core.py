@@ -578,7 +578,7 @@ def refresh_player_score(player_id: int, conn=None) -> Dict[str, int]:
 
     try:
         scores = compute_player_scores(int(player_id), conn=conn)
-        upsert_player_scores(int(player_id), scores, conn=conn)
+        upsert_player_scores(int(player_id), scores, conn=conn, keep_kills=True)
         invalidate_player_score_cache(int(player_id))
         return scores
     finally:
@@ -641,7 +641,7 @@ def repair_player_score_totals(player_id: int, conn=None) -> bool:
         stored_total = _safe_int(row["score_total"])
         if stored_total == computed["total_score"]:
             return False
-        upsert_player_scores(int(player_id), computed, conn=conn)
+        upsert_player_scores(int(player_id), computed, conn=conn, keep_kills=True)
         if owns_conn:
             conn.commit()
         return True
@@ -2493,8 +2493,14 @@ def _total_score_sql(conn) -> str:
     return "COALESCE(ps.score_total, '0')"
 
 
-def upsert_player_scores(player_id: int, scores: Dict[str, int], conn=None) -> None:
-    """Persist score fields as decimal TEXT without sqlite3 int64 bindings."""
+def upsert_player_scores(
+    player_id: int, scores: Dict[str, int], conn=None, *, keep_kills: bool = False
+) -> None:
+    """Persist score fields as decimal TEXT without sqlite3 int64 bindings.
+
+    ``keep_kills`` (GC-COMBAT-ONCE-002): an existing row keeps its ``score_destroyed_raw``. Only
+    fights add to it; a refresh that writes back what it read earlier erases the fights in between.
+    """
     owns_conn = False
     if conn is None:
         conn = db()
@@ -2519,7 +2525,13 @@ def upsert_player_scores(player_id: int, scores: Dict[str, int], conn=None) -> N
         params = [int(player_id)] + [stored[key] for _, key in active]
         insert_columns = ", ".join(["player_id", *columns, "updated_at"])
         placeholders = ", ".join(["?"] * (1 + len(columns)) + ["strftime('%s','now')"])
-        updates = ", ".join([f"{column}=excluded.{column}" for column in columns] + ["updated_at=excluded.updated_at"])
+        source = {column: f"excluded.{column}" for column in columns}
+        if keep_kills and "score_destroyed_raw" in source:
+            for column in ("score_destroyed_raw", "score_destroyed"):  # the score is the raw value
+                source[column] = "player_scores.score_destroyed_raw"
+        updates = ", ".join(
+            [f"{column}={source[column]}" for column in columns] + ["updated_at=excluded.updated_at"]
+        )
         conn.execute(
             f"INSERT INTO player_scores ({insert_columns}) VALUES ({placeholders}) "
             f"ON CONFLICT(player_id) DO UPDATE SET {updates}",
