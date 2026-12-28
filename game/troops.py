@@ -725,6 +725,7 @@ def build_troops_state(planet_id: int, *, barracks_level: int, conn) -> Dict[str
                 "attack": int(spec.get("attack") or 0),
                 "defense": int(spec.get("defense") or 0),
                 "hull": int(spec.get("hull") or 0),
+                "cargo_slots": int(spec.get("cargo_slots") or 1),
             }
         )
     state: Dict[str, Any] = {

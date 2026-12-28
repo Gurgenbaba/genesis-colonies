@@ -21065,6 +21065,18 @@
     if (_battlePassBound) return;
     _battlePassBound = true;
     document.addEventListener("click", async (ev) => {
+      const restBtn = ev.target.closest("[data-bp-claim-previous]");
+      if (restBtn) {
+        const res = await GC.fetchGameAction("/api/battle-pass/claim-previous", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        });
+        if (res?.state) applyActionState(res, "battle_pass_claim_previous");
+        if (res?.ok) restBtn.remove();
+        showNotify(res?.ok ? t("bp_claim_ok", "Pass-Belohnung gutgeschrieben.") : t("bp_claim_fail", "Belohnung konnte nicht abgeholt werden."), res?.ok ? "success" : "error");
+        return;
+      }
       const opBtn = ev.target.closest("[data-bp-claim-op]");
       if (opBtn) {
         const page = document.getElementById("premium-page");

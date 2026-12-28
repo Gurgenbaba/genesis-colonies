@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from ..db import begin_write_transaction, commit, db
 from ..galaxy import get_galaxy_max
-from ..i18n import DEFAULT_LOCALE, tr
+from ..i18n import DEFAULT_LOCALE, current_locale, tr
 from ..messages import SYSTEM_BROADCAST_SENDER, create_message
 from .definitions import get_directive_definition, schema_ready
 from .voting import _tally_votes, _ym_key
@@ -77,6 +77,28 @@ def _build_results_body(
     )
     parts.append(f"<p><a href=\"/galactic-politics\">{html.escape(link)}</a></p>")
     return "\n".join(parts)
+
+
+def results_view(meta: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The stored result as plain values with names in the reader's language."""
+    locale = current_locale()
+    return [
+        {
+            "galaxy": int(entry["galaxy"]),
+            "total": int(entry.get("total_votes") or 0),
+            "tie": bool(entry.get("tie_primary")),
+            "winners": [
+                {
+                    "rank": rank,
+                    "label": _directive_label(entry.get(rank), locale=locale),
+                    "votes": int(entry.get(f"{rank}_votes") or 0),
+                }
+                for rank in ("primary", "secondary")
+                if entry.get(rank)
+            ],
+        }
+        for entry in meta.get("galaxies") or []
+    ]
 
 
 def _collect_month_cycles(
