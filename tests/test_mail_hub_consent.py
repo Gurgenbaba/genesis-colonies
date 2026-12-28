@@ -145,3 +145,52 @@ def test_office_callback_key_uses_mail_hub_key(monkeypatch):
     monkeypatch.setenv("MAIL_HUB_API_KEY", "test-secret-key")
     assert mail_hub.callback_key_valid("test-secret-key") is True
     assert mail_hub.callback_key_valid("wrong") is False
+
+
+def test_accounts_go_to_the_hub_in_batches_without_any_consent(monkeypatch):
+    from game import mail_hub
+
+    calls = []
+
+    def post(path, payload, *, timeout=0):
+        calls.append((path, payload))
+        return True, {"ok": True, "created": len(payload["contacts"]) - 1, "known": 1, "invalid": 0}
+
+    monkeypatch.setattr(mail_hub, "_post", post)
+    monkeypatch.setenv("GC_UNIVERSE_KEY", "dev")
+    result = mail_hub.import_contacts((n, f"p{n}@example.test", "de", True) for n in range(1, 301))
+    assert result == {"ok": True, "created": 298, "known": 2, "invalid": 0}
+    assert [len(p["contacts"]) for _, p in calls] == [250, 50]
+    assert {path for path, _ in calls} == {"/api/v1/contacts/import"}  # never consents/request: that one sends mails
+    assert calls[0][1]["contacts"][0] == {"external_user_id": "dev:1", "email": "p1@example.test", "locale": "de", "email_verified": True}
+    assert "scope" not in calls[0][1]
+
+
+def test_admin_transfer_takes_every_address_once(tmp_path, monkeypatch):
+    import game.db as dbmod
+    import game.models as models
+    from game import admin_api, mail_hub
+
+    path = tmp_path / "hub.db"
+    monkeypatch.setenv("GC_DB_PATH", str(path))
+    monkeypatch.setattr(dbmod, "DB_PATH", path)
+    monkeypatch.setattr(models, "DB_PATH", path)
+    conn = dbmod.db()
+    conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT, discord_email TEXT, email_verified INTEGER, locale TEXT)")
+    conn.executemany("INSERT INTO users VALUES (?,?,?,?,?)", [
+        (1, "a@example.test", None, 1, "ru"), (2, "", "d@example.test", 1, "en"), (3, None, None, 0, "de"), (4, "c@example.test", "x@example.test", 0, "de"),
+    ])
+    conn.commit()
+    conn.close()
+    seen = []
+    monkeypatch.setattr(admin_api, "audit", lambda *a, **k: None)
+    monkeypatch.setattr(mail_hub, "configured", lambda: True)
+    monkeypatch.setattr(mail_hub, "import_contacts", lambda rows: seen.extend(rows) or {"ok": True, "created": len(seen), "known": 0, "invalid": 0})
+    result = admin_api.api_import_mail_hub_contacts(1)
+    assert result["ok"] and result["created"] == 3
+    assert seen == [(1, "a@example.test", "ru", True), (2, "d@example.test", "en", False), (4, "c@example.test", "de", False)]
+
+
+def test_deleted_accounts_leave_the_hub():
+    source = _read("game/options.py")
+    assert source.count("mail_hub.forget_contact(") == 2

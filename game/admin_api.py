@@ -2178,6 +2178,40 @@ def api_broadcast_system_messages(admin_id: int, body: Dict[str, Any]) -> Dict[s
     return _ok(delivered_count=delivered)
 
 
+def api_import_mail_hub_contacts(admin_id: int) -> Dict[str, Any]:
+    """Every account with an address becomes a contact in the mail hub. No mail, no consent."""
+    from game import mail_hub
+
+    if not mail_hub.configured():
+        return _err("mail_hub_unavailable", "mail_hub_unavailable")
+    conn = db()
+    try:
+        rows = conn.execute(
+            """
+            SELECT id, email, discord_email, email_verified, locale
+            FROM users
+            WHERE COALESCE(NULLIF(TRIM(email), ''), NULLIF(TRIM(discord_email), '')) IS NOT NULL
+            ORDER BY id;
+            """
+        ).fetchall()
+    finally:
+        conn.close()
+    result = mail_hub.import_contacts(
+        (
+            int(row["id"]),
+            str(row["email"] or "").strip() or str(row["discord_email"] or "").strip(),
+            str(row["locale"] or "de"),
+            bool(str(row["email"] or "").strip()) and bool(int(row["email_verified"] or 0)),
+        )
+        for row in rows
+    )
+    counts = {key: result[key] for key in ("created", "known", "invalid")}
+    audit(int(admin_id), "mail_hub_import", target_type="system", payload={"ok": result["ok"], **counts})
+    if not result["ok"]:
+        return _err("mail_hub_unavailable", result["error"])
+    return _ok(**counts)
+
+
 def api_wipe_universe(admin_id: int, body: Dict[str, Any]) -> Dict[str, Any]:
     """Deprecated legacy wipe — dev-only. Use api_universe_reset_keep_inventory in production."""
     from game.admin import wipe_universe

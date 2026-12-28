@@ -13,7 +13,7 @@ import logging
 import os
 import urllib.error
 import urllib.request
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Iterable, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +39,7 @@ def _identity(user_id: int) -> str:
     return f"{universe}:{int(user_id)}"
 
 
-def _post(path: str, payload: Dict[str, Any]) -> Tuple[bool, Dict[str, Any]]:
+def _post(path: str, payload: Dict[str, Any], *, timeout: float = DEFAULT_TIMEOUT_SEC) -> Tuple[bool, Dict[str, Any]]:
     base = _env("MAIL_HUB_URL").rstrip("/")
     key = _env("MAIL_HUB_API_KEY")
     if not base or not key:
@@ -57,7 +57,7 @@ def _post(path: str, payload: Dict[str, Any]) -> Tuple[bool, Dict[str, Any]]:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=DEFAULT_TIMEOUT_SEC) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = resp.read(128 * 1024)
             data = json.loads(raw.decode("utf-8")) if raw else {}
             return bool(data.get("ok")), data
@@ -123,6 +123,36 @@ def revoke_updates(user_id: int) -> Tuple[bool, Dict[str, Any]]:
             "scope": "genesis_updates",
         },
     )
+
+
+CONTACT_BATCH = 250
+
+
+def import_contacts(rows: Iterable[Tuple[int, str, str, bool]]) -> Dict[str, Any]:
+    """Accounts as contacts: (user id, email, locale, verified). No mail is sent and no consent is created;
+    update mails still need the player's own opt-in."""
+    everyone = [
+        {"external_user_id": _identity(uid), "email": email, "locale": locale[:12], "email_verified": verified}
+        for uid, email, locale, verified in rows
+    ]
+    total = {"created": 0, "known": 0, "invalid": 0}
+    for start in range(0, len(everyone), CONTACT_BATCH):
+        ok, data = _post(
+            "/api/v1/contacts/import",
+            {"project": "genesis", "contacts": everyone[start:start + CONTACT_BATCH]},
+            timeout=20.0,
+        )
+        if not ok:
+            return {"ok": False, "error": str(data.get("error") or "mail_hub_unavailable"), **total}
+        for key in total:
+            total[key] += int(data.get(key) or 0)
+    return {"ok": True, **total}
+
+
+def forget_contact(user_id: int) -> None:
+    """A deleted account leaves the hub as well."""
+    if configured():
+        _post("/api/v1/contacts/forget", {"project": "genesis", "external_user_id": _identity(user_id)})
 
 
 _SUPPORT_CATEGORY_MAP = {

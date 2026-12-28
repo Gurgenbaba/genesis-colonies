@@ -10852,6 +10852,12 @@ def api_admin_messages_broadcast():
     )
 
 
+@app.route("/api/admin/mail-hub/import", methods=["POST"])
+@require_admin_api
+def api_admin_mail_hub_import():
+    return _admin_json(admin_api_logic.api_import_mail_hub_contacts(_admin_actor_id()))
+
+
 def _options_request_meta() -> Dict[str, Optional[str]]:
     return {
         "ip": (request.headers.get("X-Forwarded-For") or request.remote_addr or "")[:64] or None,

@@ -12,6 +12,7 @@ import secrets
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
+from . import mail_hub
 from .db import (
     begin_write_transaction,
     column_exists,
@@ -2015,6 +2016,8 @@ def process_all_due_account_deletions(*, conn=None) -> Dict[str, Any]:
         except Exception:
             rollback(c)
             raise
+        for pid in processed:
+            mail_hub.forget_contact(pid)
         return {
             "ok": not errors,
             "processed": processed,
@@ -2159,6 +2162,7 @@ def process_due_account_deletion(player_id: int, *, conn=None) -> bool:
         )
         if own_tx:
             commit(c)
+            mail_hub.forget_contact(int(player_id))
         return True
     except Exception:
         if own:
