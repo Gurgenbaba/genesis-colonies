@@ -115,7 +115,7 @@ def _page(client, path):
 def test_classic_pages_are_equal_with_and_without_the_store(client, monkeypatch):
     from game.pg_request_reads import PAGES
 
-    pages = sorted(PAGES)
+    pages = [f"{page}?classic=1" for page in sorted(PAGES)]  # without it the V2 page answers
     pages = [page for page in pages if client.get(page).status_code == 200]  # some send a new player elsewhere
     assert len(pages) >= 30, pages
     now = time.time() + 2
@@ -151,7 +151,7 @@ def test_classic_research_needs_far_fewer_round_trips(client, monkeypatch):
         for _ in range(4):
             sent.clear()
             bundled.clear()
-            assert client.get("/research").status_code == 200
+            assert client.get("/research?classic=1").status_code == 200
         trips[mode] = len(sent) - sum(bundled) + len(bundled)
     assert trips["on"] < trips["off"] * 0.4, trips
 
