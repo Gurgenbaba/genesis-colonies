@@ -9800,5 +9800,6 @@
   "v2_duel_title": "Savunmayı ayarla",
   "v2_duel_flee": "Bir saldırı geldiğinde",
   "v2_duel_save": "Kaydet",
-  "v2_duel_saved": "Savunma kaydedildi."
+  "v2_duel_saved": "Savunma kaydedildi.",
+  "combat_types_report_intel": "Rakibin silah ve kalkan türlerini biliyordu (zayıf nokta seviyesi %(level)s). Onları değiştirmen iyi olur."
 }

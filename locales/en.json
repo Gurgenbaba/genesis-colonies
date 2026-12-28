@@ -9800,5 +9800,6 @@
   "v2_duel_title": "Set up defence",
   "v2_duel_flee": "When an attack arrives",
   "v2_duel_save": "Save",
-  "v2_duel_saved": "Defence saved."
+  "v2_duel_saved": "Defence saved.",
+  "combat_types_report_intel": "Your opponent knew your weapon and shield types (weak point level %(level)s). Better change them."
 }

@@ -456,6 +456,20 @@ def test_intel_is_granted_seen_and_used_up_once(world):
     assert ct.get_intel(me[0], other[0], conn=conn) is None
 
 
+def test_titan_salvage_mission_grants_the_intel(world):
+    """The salvage mission hands over the real report of the lost fight (GC-TITAN-001)."""
+    from game import titan_missions as tm
+
+    conn, me, other = world
+    _set(conn, other, "missile", "mirror")
+    report = _lost_fight(conn, me, other)
+    lost = tm._lost_fleet(me[0], conn=conn, now=time.time())
+    assert (lost["enemy_id"], lost["report_id"]) == (other[0], report)
+    assert tm._grant_intel(me[0], lost["enemy_id"], 2, lost["report_id"], conn=conn) == 2
+    assert ct.target_view(me[0], other[1], conn=conn)["types"] == {"weapon": "missile", "shield": "mirror"}
+    assert tm._grant_intel(me[0], lost["enemy_id"], 2, lost["report_id"], conn=conn) == 0  # once a week
+
+
 def test_intel_guards_against_two_accounts_feeding_each_other(world):
     conn, me, other = world
     report = _lost_fight(conn, me, other)

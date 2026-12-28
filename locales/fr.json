@@ -9800,5 +9800,6 @@
   "v2_duel_title": "Régler la défense",
   "v2_duel_flee": "Quand une attaque arrive",
   "v2_duel_save": "Enregistrer",
-  "v2_duel_saved": "Défense enregistrée."
+  "v2_duel_saved": "Défense enregistrée.",
+  "combat_types_report_intel": "Ton adversaire connaissait tes types d’arme et de bouclier (point faible niveau %(level)s). Mieux vaut les changer."
 }

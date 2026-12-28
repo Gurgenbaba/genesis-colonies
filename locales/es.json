@@ -9800,5 +9800,6 @@
   "v2_duel_title": "Configurar la defensa",
   "v2_duel_flee": "Cuando llega un ataque",
   "v2_duel_save": "Guardar",
-  "v2_duel_saved": "Defensa guardada."
+  "v2_duel_saved": "Defensa guardada.",
+  "combat_types_report_intel": "Tu rival conocía tus tipos de arma y escudo (punto débil nivel %(level)s). Es mejor que los cambies."
 }

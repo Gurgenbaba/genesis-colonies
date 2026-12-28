@@ -9800,5 +9800,6 @@
   "v2_duel_title": "Verteidigung einstellen",
   "v2_duel_flee": "Wenn ein Angriff kommt",
   "v2_duel_save": "Speichern",
-  "v2_duel_saved": "Verteidigung gespeichert."
+  "v2_duel_saved": "Verteidigung gespeichert.",
+  "combat_types_report_intel": "Der Gegner kannte deine Waffen- und Schildtypen (Schwachstelle Stufe %(level)s). Stell sie am besten um."
 }

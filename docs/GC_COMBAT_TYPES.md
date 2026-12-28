@@ -1,6 +1,8 @@
 # GC-COMBAT-TYPES-001: weapon and shield types
 
-Selectable weapon and shield types for player-versus-player fights. Server side only.
+Selectable weapon and shield types for player-versus-player fights. Players choose in the
+3D view only (`static/v2/duel.js`): attack window, planet defence, combat report, simulator. The classic
+pages show and send no types.
 Flag `GC_COMBAT_TYPES` = `off` (default) | `on`, read per call. With `off` nothing is stored, read or
 shown, and fleets that left while it was on fight as before.
 

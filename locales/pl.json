@@ -9800,5 +9800,6 @@
   "v2_duel_title": "Ustaw obronę",
   "v2_duel_flee": "Gdy nadchodzi atak",
   "v2_duel_save": "Zapisz",
-  "v2_duel_saved": "Obrona zapisana."
+  "v2_duel_saved": "Obrona zapisana.",
+  "combat_types_report_intel": "Przeciwnik znał twoje typy broni i osłon (słaby punkt, poziom %(level)s). Lepiej je zmień."
 }
