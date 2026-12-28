@@ -2707,14 +2707,12 @@ def api_v2_planet():
     if not ok:
         return jsonify({"ok": False, "reason": reason, "retry": reason == "lock_busy"}), 409 if reason == "lock_busy" else 400
     state, _ = _build_game_state_payload(
-        include_panel=True, finish_source="game_state_panel", force_include_panel=True, panel_page="buildings"
+        include_panel=True, finish_source="game_state_panel", force_include_panel=True, panel_page="buildings", slim=True
     )
-    for unused in ("codex", "battle_pass", "commander"):  # large, and the halls load them themselves
-        state.pop(unused, None)
     conn = db()
     try:
         sync_galaxy_view_session_for_planet(session, get_context_planet(user_id, conn=conn))
-        planets = apply_herocard_urls_to_switcher_planets(
+        planets = state.get("planets") or apply_herocard_urls_to_switcher_planets(
             list_player_planets_for_switcher(user_id, conn=conn), versioned_static_url
         )
         levels = build_v2_levels(user_id, conn=conn)

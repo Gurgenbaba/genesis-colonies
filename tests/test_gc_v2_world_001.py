@@ -813,6 +813,22 @@ def test_planet_switch_answers_everything_in_one_trip(client, monkeypatch):
     classic = client.get("/api/game-state?include_panel=1&panel_page=buildings").get_json()
     for key in ("storage", "production_per_hour", "energy", "build_queue"):
         assert classic[key] == state[key]
+    assert body["planets"] == classic["planets"]
+
+
+def test_slim_state_only_leaves_out_what_the_3d_world_never_reads(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    left_out = {"codex", "battle_pass", "commander", "player_stats", "planet_teaser"}
+    url = "/api/game-state?include_panel=1&panel_page=buildings"
+    slim, full = client.get(url + "&slim=1").get_json(), client.get(url).get_json()
+    assert left_out <= set(full) and set(full) - set(slim) == left_out
+    assert set(slim) - set(full) == {"poll_version"}
+    # the first poll after a panel answer is already the short one
+    idle = client.get(f"/api/game-state?since={slim['poll_version']}&slim=1").get_json()
+    assert idle["unchanged"] is True
+    scripts = "".join(p.read_text(encoding="utf-8") for p in V2.glob("*.js"))
+    for key in left_out:
+        assert not re.search(rf"\b(?:gs|state)\??\.{key}\b", scripts)
 
 
 def test_planet_switch_refuses_foreign_and_broken_ids(client, monkeypatch):
