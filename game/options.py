@@ -1173,7 +1173,7 @@ def update_buildings_ui_settings(
     mark_choice_done: bool = False,
     conn=None,
 ) -> Tuple[bool, str, Dict[str, Any]]:
-    """Persist buildings UI mode. Chooser sets mark_choice_done=True once."""
+    """Persist an explicitly chosen buildings UI mode."""
     pid = int(player_id or 0)
     if pid <= 0:
         return False, "not_logged_in", {}
@@ -1192,20 +1192,16 @@ def update_buildings_ui_settings(
         ):
             return True, "options_saved", dict(current)
         begin_write_transaction(c)
-        if mark_choice_done:
-            c.execute(
-                """
-                UPDATE users
-                SET buildings_ui_mode = ?, buildings_ui_choice_done = 1
-                WHERE id = ?;
-                """,
-                (mode, pid),
-            )
-        else:
-            c.execute(
-                "UPDATE users SET buildings_ui_mode = ? WHERE id = ?;",
-                (mode, pid),
-            )
+        # Reads ignore the stored mode until a choice was made, so every explicit
+        # save counts as one, also when the caller leaves out mark_choice_done.
+        c.execute(
+            """
+            UPDATE users
+            SET buildings_ui_mode = ?, buildings_ui_choice_done = 1
+            WHERE id = ?;
+            """,
+            (mode, pid),
+        )
         if own:
             commit(c)
         return True, "options_saved", get_buildings_ui_settings(pid, conn=c)
