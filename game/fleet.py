@@ -21,7 +21,7 @@ from .db import (
     table_columns,
     table_exists,
 )
-from .config import combat_types_enabled, is_combat_honor_enabled_for
+from .config import combat_types_enabled, is_combat_honor_enabled_for, is_fleet_evade_enabled_for
 from .exact_math import scale_int
 from .fleet_calc import (
     allocate_auto_cargo_ships_for_targets,
@@ -4926,6 +4926,16 @@ def _handle_attack_arrival(movement: Dict[str, Any], *, conn, now: float) -> boo
                     now=now,
                     sender_locale=sender_locale,
                 )
+        if defender_id > 0 and is_fleet_evade_enabled_for(defender_id):
+            from .fleet_evade import on_attack_arrival
+
+            # Planet before movement, the order of the rest of this handler and of a colony wipe. The
+            # row lock on the attack keeps a second worker from starting the fleet again.
+            lock_planet_for_update(conn, int(target_id))
+            if not _lock_movement_for_status(conn, movement_id, "outbound"):
+                return False
+            movement.update(on_attack_arrival(movement, defender_id=defender_id, conn=conn, now=now))
+            snapshot = _target_planet_snapshot(int(target_id), conn=conn)
         defender_name = str(snapshot.get("owner_name") or "")
         attacker_name = _player_name(player_id, conn=conn)
         defending_ships = dict(snapshot.get("ships") or {})
@@ -5174,6 +5184,8 @@ def _handle_attack_arrival(movement: Dict[str, Any], *, conn, now: float) -> boo
             combat_types=getattr(combat_result, "combat_types", None),
             intel_revealed=movement.get("intel_revealed"),
             honor=movement.get("honor"),
+            evade=movement.get("evade"),
+            evade_failed=movement.get("evade_failed"),
         )
         if combat_result is not None:
             if not bot_fight:
@@ -5320,7 +5332,11 @@ def _resolve_attack_arrival(
         from .combat_honor import close_fight, open_fight
 
         honor_fight = open_fight(
-            movement_id, attacker_id=int(player_id), defender_id=int(defender_id), conn=conn
+            movement_id,
+            attacker_id=int(player_id),
+            defender_id=int(defender_id),
+            conn=conn,
+            fleet_escaped=bool(movement.get("evade")),
         )
     defending_ships = dict(snapshot.get("ships") or {})
     defending_defense = dict((snapshot.get("defense") or {}).get("stock") or {})
@@ -5350,6 +5366,7 @@ def _resolve_attack_arrival(
             defender_id=int(defender_id),
             target_planet_id=int(target_id),
             conn=conn,
+            fleet_escaped=bool(movement.get("evade")),
         )
 
     from .combat import remaining_stock

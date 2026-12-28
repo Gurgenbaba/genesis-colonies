@@ -486,7 +486,7 @@ def record_hof_battle(
 
     # GC-COMBAT-TYPES-001: public list, so it must not tell everyone a planet's current types.
     if report_metadata:
-        private = ("combat_types", "intel_revealed", "honor")
+        private = ("combat_types", "intel_revealed", "honor", "evade", "evade_failed")
         report_metadata = {k: v for k, v in report_metadata.items() if k not in private}
 
     atk_score = compute_destroyed_raw_from_losses(attacker_losses)

@@ -479,6 +479,27 @@ def is_combat_honor_enabled_for(player_id: int | None = None) -> bool:
     return str(int(player_id)) in {part.strip() for part in raw.split(",")}
 
 
+def fleet_evade_mode() -> str:
+    """GC-FLEET-EVADE-001 feature flag: ``GC_FLEET_EVADE`` = ``off`` (default) | ``test`` | ``on``.
+
+    Read per call. ``test`` limits it to defenders in ``GC_FLEET_EVADE_USER_IDS`` (comma separated).
+    """
+    raw = str(os.environ.get("GC_FLEET_EVADE", "off") or "off").strip().lower()
+    if raw in ("1", "true", "yes", "on", "all"):
+        return "on"
+    if raw in ("test", "allowlist", "beta"):
+        return "test"
+    return "off"
+
+
+def is_fleet_evade_enabled_for(player_id: int | None = None) -> bool:
+    mode = fleet_evade_mode()
+    if mode != "test" or player_id is None:
+        return mode == "on"
+    raw = str(os.environ.get("GC_FLEET_EVADE_USER_IDS", "") or "").replace(";", ",")
+    return str(int(player_id)) in {part.strip() for part in raw.split(",")}
+
+
 def reserve_next_purchase_mode() -> str:
     """GC-RESERVE-001 feature flag for the building reservation: ``off`` | ``test`` | ``on``.
 

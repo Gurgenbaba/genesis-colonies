@@ -24,6 +24,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 from game import combat_honor as ch  # noqa: E402
 from game import combat_types as ct  # noqa: E402
+from game import fleet_evade as fe  # noqa: E402
 from game.combat import (  # noqa: E402
     CombatModifiers,
     _side_from_stacks,
@@ -337,6 +338,54 @@ def section_titan(quick: bool) -> None:
             table(("Defender strength", "Today", "With titan", "Defender's types right", "Types right + titan"), rows)
 
 
+def section_evade(quick: bool) -> None:
+    """What each setting does with the stationed fleet; the fight itself is the unchanged one."""
+    from game.fleet_calc import calculate_distance, calculate_fuel_cost
+
+    steps = (0.05, 0.09, 0.15, 0.50, 1.00, 1.40, 1.60, 2.00, 3.00)
+    print("## Escaping fleet: who leaves, and what it saves\n")
+    print("Planet with a fleet and defences. Strength of the attacker compared with both together.\n")
+    for size, (level, atk, fleet, planet) in ACCOUNTS.items():
+        walls = split(planet)[1]
+        target = {**walls, **fleet}
+        full = calibrated(atk, target, level)
+        attackers = [scaled(full, s) for s in steps]
+        n = runs_for(size, quick)
+        stay = fights([(a, target, level, None, n, None) for a in attackers])
+        gone = fights([(a, walls, level, None, n, None) for a in attackers])
+        m = mods(level)
+        rows = []
+        for s, a, (_w, stay_a, stay_d), (_w2, gone_a, gone_d) in zip(steps, attackers, stay, gone):
+            leaves = [
+                "leaves" if fe.should_evade(mode, parts(a, m), parts(target, m)) else "fights"
+                for mode in (fe.MODE_STRONGER, fe.MODE_ALWAYS)
+            ]
+            rows.append(
+                [f"{s * 100:.0f} %", *leaves]
+                + [f"{stay_a * 100:.0f} / {stay_d * 100:.1f}", f"{gone_a * 100:.0f} / {gone_d * 100:.1f}"]
+            )
+        print(f"### {size} account\n")
+        table(
+            (
+                "Attacker strength",
+                "evade_stronger",
+                "evade_always",
+                "Fleet stays: attacker / defender losses %",
+                "Fleet gone: attacker / defence losses %",
+            ),
+            rows,
+        )
+    print("### Fuel of one emergency start\n")
+    print("Without fuel research, full speed, to the nearest own planet.\n")
+    rows = []
+    for size, (_level, _atk, fleet, _planet) in ACCOUNTS.items():
+        for name, there in (("same system", (1, 100, 9)), ("10 systems away", (1, 110, 5)), ("next galaxy", (2, 100, 5))):
+            normal = max(1, calculate_fuel_cost(fleet, calculate_distance((1, 100, 5), there), fe.START_SPEED_PERCENT))
+            costs = [normal] + [normal * fe.FUEL_FACTOR[x] for x in (fe.MODE_STRONGER, fe.MODE_ALWAYS)]
+            rows.append([size, name] + [f"{c:,}".replace(",", " ") for c in costs])
+    table(("Account", "Nearest own planet", "Normal flight", "evade_stronger", "evade_always"), rows)
+
+
 def section_choice() -> None:
     print("## What a choice is worth\n")
     print("Hit factors by own strength (own / enemy).\n")
@@ -398,7 +447,7 @@ def section_game() -> None:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--quick", action="store_true")
-    parser.add_argument("--only", choices=("choice", "game", "even", "main", "defender", "tiny", "waves", "titan"))
+    parser.add_argument("--only", choices=("choice", "game", "even", "main", "defender", "tiny", "waves", "titan", "evade"))
     parser.add_argument("--jobs", type=int, default=4, help="parallel processes (1 = none)")
     args = parser.parse_args(argv)
     global _POOL
@@ -413,6 +462,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "tiny": lambda: section_tiny(args.quick),
         "waves": lambda: section_waves(args.quick),
         "titan": lambda: section_titan(args.quick),
+        "evade": lambda: section_evade(args.quick),
     }
     for name, run in sections.items():
         if args.only in (None, name):

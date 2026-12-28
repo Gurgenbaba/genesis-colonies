@@ -395,7 +395,14 @@ def battle_types_for_movement(
 
 
 def after_battle(
-    result: Any, *, attacker_id: int, defender_id: int, target_planet_id: int, conn, now: float | None = None
+    result: Any,
+    *,
+    attacker_id: int,
+    defender_id: int,
+    target_planet_id: int,
+    conn,
+    now: float | None = None,
+    fleet_escaped: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """Use up intel after a real fight; let the defender re-set types the attacker has now seen.
 
@@ -407,15 +414,18 @@ def after_battle(
     seen_at = int(now if now is not None else time.time())
     winner = str(getattr(result, "winner", "") or "")
     revealed = 0
+    if fleet_escaped:
+        winner = ""  # GC-FLEET-EVADE-001: the holder did not meet the fleet, so the intel is kept
     if winner == "attacker":
         used = int((getattr(result, "combat_types", None) or {}).get("attacker_intel_level") or 0)
         revealed = used or _intel_level_at(attacker_id, defender_id, seen_at, conn=conn)
     elif winner == "defender":
         revealed = _intel_level_at(defender_id, attacker_id, seen_at, conn=conn)
-    conn.execute(
-        "UPDATE player_combat_intel SET expires_at = 0 WHERE player_id = ? AND target_player_id = ?;",
-        (int(attacker_id), int(defender_id)),
-    )
+    if not fleet_escaped:
+        conn.execute(
+            "UPDATE player_combat_intel SET expires_at = 0 WHERE player_id = ? AND target_player_id = ?;",
+            (int(attacker_id), int(defender_id)),
+        )
     info = getattr(result, "combat_types", None)
     if info and types_revealed(info, winner=str(getattr(result, "winner", "") or "")):
         ts = int(now if now is not None else time.time())

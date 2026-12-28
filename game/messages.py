@@ -674,6 +674,8 @@ def dispatch_combat_reports(
     """Persist combat inbox messages for attacker and defender (``player_messages``)."""
     raw_meta = dict(metadata or {})
     honor = raw_meta.pop("honor", None)
+    evade = raw_meta.pop("evade", None)
+    evade_failed = raw_meta.pop("evade_failed", None)
     if conn is not None:
         try:
             from .alliance_war import record_war_combat_report
@@ -721,10 +723,16 @@ def dispatch_combat_reports(
 
         winner = str(meta.get("winner") or "")
         atk_meta["combat_types"] = report_block(types_info, winner=winner, perspective="attacker")
+    atk_body = body
+    if evade:
+        from .fleet_evade import report_block as evade_block, report_line
+
+        atk_meta["evade"] = evade_block(evade, perspective="attacker")
+        atk_body = f"{body}\n\n{report_line(evade, perspective='attacker', locale=attacker_locale)}"
     out["attacker"] = notify_combat(
         int(attacker_id),
         atk_subject,
-        body,
+        atk_body,
         metadata=atk_meta,
         locale=attacker_locale,
         conn=conn,
@@ -747,10 +755,19 @@ def dispatch_combat_reports(
             def_meta["intel_revealed"] = intel_revealed
         if types_info:
             def_meta["combat_types"] = report_block(types_info, winner=winner, perspective="defender")
+        def_body = body
+        if evade:
+            def_meta["evade"] = evade_block(evade, perspective="defender")
+            def_body = f"{body}\n\n{report_line(evade, perspective='defender', locale=defender_locale)}"
+        elif evade_failed:
+            from .fleet_evade import failed_line
+
+            def_meta["evade_failed"] = dict(evade_failed)
+            def_body = f"{body}\n\n{failed_line(evade_failed, locale=defender_locale)}"
         out["defender"] = notify_combat(
             def_id,
             def_subject,
-            body,
+            def_body,
             metadata=def_meta,
             locale=defender_locale,
             conn=conn,

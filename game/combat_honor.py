@@ -218,8 +218,20 @@ class OpenFight:
     aid: TitanAid
 
 
-def open_fight(movement_id: int, *, attacker_id: int, defender_id: int, conn, now: float | None = None) -> Optional[OpenFight]:
-    """Read the plan of an arriving attack inside the arrival transaction; ``None`` = not involved."""
+def open_fight(
+    movement_id: int,
+    *,
+    attacker_id: int,
+    defender_id: int,
+    conn,
+    now: float | None = None,
+    fleet_escaped: bool = False,
+) -> Optional[OpenFight]:
+    """Read the plan of an arriving attack inside the arrival transaction; ``None`` = not involved.
+
+    ``fleet_escaped`` (GC-FLEET-EVADE-001): a bad attack stays a bad attack, but nobody earns honour
+    against a fleet that was not there.
+    """
     if int(defender_id) <= 0 or not _active(attacker_id, conn):
         return None
     row = conn.execute(
@@ -243,8 +255,8 @@ def open_fight(movement_id: int, *, attacker_id: int, defender_id: int, conn, no
     )
     before = get_honor(attacker_id, conn=conn)
     target = str(row["target"])
-    may_gain = True
-    if target == TARGET_EQUAL:
+    may_gain = not fleet_escaped
+    if target == TARGET_EQUAL and may_gain:
         may_gain = not conn.execute(
             """
             SELECT 1 FROM combat_honor_fights

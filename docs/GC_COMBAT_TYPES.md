@@ -459,3 +459,167 @@ Each cell: attacker wins / attacker losses % / defender losses %.
 | 45 % | 100 % / 17.3 / 100 | 100 % / 42.0 / 73 | 100 % / 32.1 / 96 | 100 % / 67.1 / 45 |
 | 60 % | 100 % / 31.3 / 97 | 0 % / 65.8 / 46 | 100 % / 53.7 / 62 | 0 % / 97.9 / 27 |
 | 70 % | 100 % / 42.0 / 78 | 0 % / 81.7 / 35 | 0 % / 68.1 / 48 | 0 % / 100.0 / 20 |
+
+# GC-FLEET-EVADE-001: the stationed fleet escapes
+
+Own flag `GC_FLEET_EVADE` = `off` (default) | `test` | `on`, read per call; `test` = only defenders in
+`GC_FLEET_EVADE_USER_IDS`. Rules and numbers in `game/fleet_evade.py`, tables in migration
+`195_fleet_evade.sql`, tests in `tests/test_fleet_evade.py`.
+
+## The rule
+
+The owner chooses per planet what the fleet there does when an attack arrives:
+
+| Mode | The fleet leaves when | Fuel |
+|---|---|---|
+| `defend` (default) | never | - |
+| `evade_stronger` | the attacker is more than 50 % stronger than fleet and defences together | 2 x normal |
+| `evade_always` | every serious attack | 5 x normal |
+
+- Strength is the same number as above: square root of (attack x shields and hulls), research included. The
+  number of ships does not matter.
+- An attack is not serious below 10 % of the strength of fleet and defences, or if its guns could remove less than
+  2 % of their shields and hulls in a whole fight (this one matters for unarmed haulers, whose strength is 0).
+  Such attacks never start the fleet, so tiny waves burn no fuel.
+- Target is the nearest other own planet (distance, then lowest id). Normal distance, fuel and flight time
+  functions at full speed.
+- Not enough fuel on the planet or no other planet: the fleet stays and fights as today. The production since the
+  owner's last visit counts as fuel.
+- Decided once, when the attack arrives, in the transaction of the fight and before it. If anything in it fails, it
+  is undone and the fleet fights.
+- The fleet becomes an ordinary visible `deploy` flight, without cargo. The owner can recall it like any other; the
+  fuel is not refunded. It needs no free fleet slot, but occupies one while it flies.
+- Defences, troops and resources stay. The attack goes on, loot and debris rules are unchanged.
+
+## Which attacks count
+
+| Attack | Applies? | Why |
+|---|---|---|
+| player attack on a planet | yes | fights the stationed fleet |
+| pirate and AI attack on a player's planet | yes | same mission and same arrival code |
+| attack on a pirate base, world boss or expedition fight | no | the stationed fleet does not take part |
+| spying, transport, recycling | no | no fight with the fleet |
+| attack during vacation mode | no | turned back before, as today |
+| holding fleets of allies | not moved | they are separate flights and do not take part in planet fights |
+
+Bots have no setting and always defend.
+
+## What each side sees
+
+- Before the fight the attacker sees nothing: spy report and send preview are the same for every mode (tested).
+- Afterwards both reports have `metadata.evade` = `{mode, ships, fuel, target_coords}` and a text line. The
+  attacker's report has no `target_coords`. The flight itself is as visible on radar as every other flight.
+- If the fleet wanted to leave but could not, only the owner's report has `metadata.evade_failed` =
+  `{mode, reason: "no_planet" | "not_enough_fuel", fuel_needed, fuel_have}`.
+- The public hall of fame stores nothing of it.
+
+## Together with honour points, titan and weak-point intel
+
+- **Attack on a clearly weaker player: still -10.** The attack was sent and the planet is still robbed. If an escape
+  made it free, the setting would protect the bully's honour.
+- **Attack on an equal or stronger player: no +5.** Nobody fought that fleet. Otherwise two friends could collect
+  honour without losing a ship.
+- **Titan:** he helps the defences that stayed. If nothing stayed, there is no fight, he does not come and the honour
+  is not reset to 0; it drops by 10 as usual.
+- **Weak-point intel** is not used up when the fleet escaped, because its holder did not meet the fleet.
+- **Weapon and shield types** count for the defences that stay; the strength in the report is then measured
+  against them alone.
+
+## Weak points found
+
+- **The defences pay.** Without the fleet they fall much faster. Against an attacker of equal strength a middle
+  account loses about 43 % of everything when the fleet stays, but all defences when it leaves. `evade_always` is
+  good for expensive or unarmed fleets, not for a strong planet. `evade_stronger` avoids that, because it only
+  leaves fights that are nearly lost anyway.
+- **An empty colony can be destroyed.** A colony without ships and defences can be wiped out with a planet breaker, as
+  today. After an escape that is reached sooner. The escaped fleet survives and flies on (tested). Today every *other* flight that started
+  from a destroyed colony is deleted with it; that is old behaviour and was not changed.
+- **Burning fuel is still possible, but not cheap.** An attack of 10 % strength or more starts an
+  `evade_always` fleet at five times the fuel. Per attack only one start, and after that the fleet is gone from there.
+- **It can be followed.** The new planet may be weaker. Its own setting applies to the next attack.
+- **Fuel can be robbed first.** A first attack that takes the fuel makes the second one hit a fleet that cannot leave.
+  An attack that starts the fleet anyway cannot do that, a very small one with haulers wins nothing.
+- **Production:** if the stored fuel is too low, the production since the last visit is booked at that moment. The
+  attacker can then rob that production too, and it does not count for the owner's daily production goals.
+
+## Calculated figures
+
+Planet with a fleet and defences. Strength of the attacker compared with both together.
+
+### small account
+
+| Attacker strength | evade_stronger | evade_always | Fleet stays: attacker / defender losses % | Fleet gone: attacker / defence losses % |
+|---|---|---|---|---|
+| 5 % | fights | fights | 100 / 0.2 | 100 / 0.9 |
+| 9 % | fights | fights | 100 / 0.4 | 100 / 2.5 |
+| 15 % | fights | leaves | 100 / 1.3 | 100 / 7.2 |
+| 50 % | fights | leaves | 100 / 13.1 | 31 / 41.5 |
+| 100 % | fights | leaves | 51 / 39.0 | 12 / 83.9 |
+| 140 % | fights | leaves | 33 / 58.6 | 7 / 100.0 |
+| 160 % | leaves | leaves | 28 / 68.2 | 5 / 100.0 |
+| 200 % | leaves | leaves | 20 / 86.8 | 3 / 100.0 |
+| 300 % | leaves | leaves | 9 / 100.0 | 2 / 100.0 |
+
+### middle account
+
+| Attacker strength | evade_stronger | evade_always | Fleet stays: attacker / defender losses % | Fleet gone: attacker / defence losses % |
+|---|---|---|---|---|
+| 5 % | fights | fights | 100 / 0.3 | 100 / 0.9 |
+| 9 % | fights | fights | 100 / 0.6 | 100 / 2.7 |
+| 15 % | fights | leaves | 100 / 1.2 | 100 / 6.1 |
+| 50 % | fights | leaves | 100 / 11.5 | 48 / 53.4 |
+| 100 % | fights | leaves | 61 / 43.6 | 13 / 100.0 |
+| 140 % | fights | leaves | 36 / 74.8 | 7 / 100.0 |
+| 160 % | leaves | leaves | 28 / 92.2 | 6 / 100.0 |
+| 200 % | leaves | leaves | 18 / 100.0 | 4 / 100.0 |
+| 300 % | leaves | leaves | 8 / 100.0 | 2 / 100.0 |
+
+### large account
+
+| Attacker strength | evade_stronger | evade_always | Fleet stays: attacker / defender losses % | Fleet gone: attacker / defence losses % |
+|---|---|---|---|---|
+| 5 % | fights | fights | 100 / 0.6 | 100 / 1.5 |
+| 9 % | fights | fights | 100 / 1.0 | 100 / 3.5 |
+| 15 % | fights | leaves | 100 / 1.8 | 100 / 8.0 |
+| 50 % | fights | leaves | 100 / 13.2 | 45 / 71.1 |
+| 100 % | fights | leaves | 60 / 48.4 | 12 / 100.0 |
+| 140 % | fights | leaves | 35 / 80.4 | 7 / 100.0 |
+| 160 % | leaves | leaves | 27 / 96.8 | 5 / 100.0 |
+| 200 % | leaves | leaves | 17 / 100.0 | 4 / 100.0 |
+| 300 % | leaves | leaves | 8 / 100.0 | 2 / 100.0 |
+
+### Fuel of one emergency start
+
+Without fuel research, full speed, to the nearest own planet.
+
+| Account | Nearest own planet | Normal flight | evade_stronger | evade_always |
+|---|---|---|---|---|
+| small | same system | 88 | 176 | 440 |
+| small | 10 systems away | 313 | 626 | 1 565 |
+| small | next galaxy | 1 715 | 3 430 | 8 575 |
+| middle | same system | 569 | 1 138 | 2 845 |
+| middle | 10 systems away | 2 034 | 4 068 | 10 170 |
+| middle | next galaxy | 11 143 | 22 286 | 55 715 |
+| large | same system | 163 492 | 326 984 | 817 460 |
+| large | 10 systems away | 585 043 | 1 170 086 | 2 925 215 |
+| large | next galaxy | 3 205 715 | 6 411 430 | 16 028 575 |
+
+# API of all three parts
+
+| Call | Fields |
+|---|---|
+| `POST /api/fleet/send` | optional `combat_weapon`, `combat_shield` |
+| `GET /api/combat-types?planet_id=` | `weapons`, `shields`, `rules`, `planet {weapon, shield, changed_at, changeable_at, can_change}` |
+| `POST /api/combat-types/planet` | send `planet_id`, `weapon`, `shield` (both needed, `null` = none); 409 `combat_types_cooldown` |
+| `GET /api/combat-types/target?planet_id=` | `intel {level, expires_at}` or null, `types` or null |
+| `GET /api/combat-honor` | `honor`, `titan_ready`, `rules` |
+| `/api/fleet/preview`, mission attack | `honor {honor, expected_before, target, change, titan_expected, warning, warning_key, rules}` |
+| `GET /api/fleet-evade?planet_id=` | `modes [{key, fuel_factor, name_key, hint_key}]`, `rules`, `planet` |
+| `POST /api/fleet-evade/planet` | send `planet_id`, `mode`; answers with `planet` |
+| combat simulator | optional `attacker_types`, `defender_types` = `{weapon, shield}`, `honor` = `{before, target}`; `target` = `weaker`, `equal_or_stronger` or `other` |
+
+`planet` of the escape rule: `{planet_id, mode, ships, fuel_have, target {target_planet_id, target_name, target_coords,
+flight_seconds}, emergency_start {evade_stronger, evade_always: {fuel_cost, enough, problem}}}`; `problem` is null,
+`no_planet` or `not_enough_fuel`. With a flag off its routes answer 404 and its fields are missing.
+
+Not tested: a real PostgreSQL server. The migrations and the lock order are only checked on SQLite and in the code.

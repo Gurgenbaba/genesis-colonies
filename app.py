@@ -14339,6 +14339,71 @@ def api_combat_honor():
     return jsonify(fleet_ok(status, message_key="combat_honor_ok"))
 
 
+def _fleet_evade_request(planet_raw):
+    """Shared entry of the fleet evade routes: ``(user_id, planet_id, error_response)``."""
+    from game.config import is_fleet_evade_enabled_for
+    from game.fleet_api import fleet_err
+
+    user_id = int(session.get("user_id") or 0)
+    if not user_id:
+        return 0, 0, (jsonify(fleet_err("not_logged_in")), 401)
+    if not is_fleet_evade_enabled_for(user_id):
+        return user_id, 0, (jsonify(fleet_err("fleet_evade_disabled", message_key="fleet_evade_disabled")), 404)
+    try:
+        planet_id = int(planet_raw or 0)
+    except (TypeError, ValueError):
+        planet_id = 0
+    if planet_id <= 0:
+        return user_id, 0, (jsonify(fleet_err("planet_not_found", message_key="fleet_evade_planet_not_found")), 400)
+    return user_id, planet_id, None
+
+
+@app.route("/api/fleet-evade", methods=["GET"])
+@require_login_api
+def api_fleet_evade():
+    """GC-FLEET-EVADE-001: mode of one own planet and what an emergency start would cost right now."""
+    from game import fleet_evade as fe
+    from game.fleet_api import fleet_err, fleet_ok
+
+    user_id, planet_id, error = _fleet_evade_request(request.args.get("planet_id"))
+    if error:
+        return error
+    conn = db()
+    try:
+        if not fe.schema_ready(conn):
+            return jsonify(fleet_err("fleet_evade_disabled", message_key="fleet_evade_disabled")), 404
+        planet = fe.planet_view(user_id, planet_id, conn=conn)
+    finally:
+        conn.close()
+    if planet is None:
+        return jsonify(fleet_err("planet_not_found", message_key="fleet_evade_planet_not_found")), 404
+    return jsonify(fleet_ok({**fe.catalog(), "planet": planet}, message_key="fleet_evade_ok"))
+
+
+@app.route("/api/fleet-evade/planet", methods=["POST"])
+@require_login_api
+def api_fleet_evade_planet():
+    """GC-FLEET-EVADE-001: set the mode of an own planet."""
+    from game.fleet_api import fleet_err, fleet_ok
+    from game.fleet_evade import set_mode
+
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    user_id, planet_id, error = _fleet_evade_request(data.get("planet_id"))
+    if error:
+        return error
+    ok, reason, planet = _fleet_write_transaction(
+        lambda conn: set_mode(user_id, planet_id, data.get("mode"), conn=conn)
+    )
+    if ok:
+        return jsonify(fleet_ok({"planet": planet}, message_key="fleet_evade_saved"))
+    status = {"lock_busy": 409, "planet_not_found": 404, "fleet_evade_disabled": 404}.get(reason, 400)
+    key = {"planet_not_found": "fleet_evade_planet_not_found", "lock_busy": None}.get(reason, reason)
+    if reason == "invalid_evade_mode":
+        key = "fleet_evade_invalid_mode"
+    return jsonify(fleet_err(reason, message_key=key)), status
+
+
 @app.route("/api/vault/state", methods=["GET"])
 @require_login_api
 def api_vault_state():

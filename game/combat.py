@@ -767,6 +767,51 @@ def _run_round(
     return _round_losses(before_atk, before_def, atk_units, def_units)
 
 
+def _planet_defense_mult(planet_id: int | None, *, conn) -> float:
+    """Galactic directive bonus for planet defences."""
+    defense_combat_mult = 0.0
+    if planet_id is not None:
+        try:
+            from .galactic_directives.mechanics import get_directive_flags_for_galaxy
+
+            row = None
+            if conn is not None:
+                row = conn.execute(
+                    "SELECT galaxy FROM planets WHERE id = ? LIMIT 1;",
+                    (int(planet_id),),
+                ).fetchone()
+            galaxy = int(row["galaxy"]) if row and row["galaxy"] is not None else 0
+            if galaxy > 0:
+                flags = get_directive_flags_for_galaxy(galaxy, conn=conn) or {}
+                defense_combat_mult = float(flags.get("defense_combat_mult") or 0.0)
+        except Exception:
+            defense_combat_mult = 0.0
+    return defense_combat_mult
+
+
+def side_strength_parts(
+    attacker_ships: Mapping[str, int],
+    defender_ships: Mapping[str, int],
+    defense: Mapping[str, int],
+    *,
+    attacker_player_id: int,
+    defender_player_id: int,
+    attacker_planet_id: int,
+    defender_planet_id: int,
+    conn,
+) -> Tuple[Tuple[int, int], Tuple[int, int]]:
+    """``(total attack, total shield + hull)`` of both sides as a fight there would use them."""
+    atk_mods = _resolve_side_modifiers(attacker_player_id, planet_id=attacker_planet_id, override=None, conn=conn)
+    def_mods = _resolve_side_modifiers(defender_player_id, planet_id=defender_planet_id, override=None, conn=conn)
+    atk_units = _side_from_stacks(attacker_stacks_from_fleet(attacker_ships), mods=atk_mods)
+    def_units = _side_from_stacks(
+        defender_stacks_from_planet(defender_ships, defense),
+        mods=def_mods,
+        defense_combat_mult=_planet_defense_mult(defender_planet_id, conn=conn),
+    )
+    return _side_strength_parts(atk_units, atk_mods), _side_strength_parts(def_units, def_mods)
+
+
 def simulate_battle(
     attacker: CombatSide | Sequence[CombatStack],
     defender: CombatSide | Sequence[CombatStack],
@@ -813,23 +858,7 @@ def simulate_battle(
     )
     battle_rng = rng if rng is not None else random.Random()
 
-    defense_combat_mult = 0.0
-    if defender_planet_id is not None:
-        try:
-            from .galactic_directives.mechanics import get_directive_flags_for_galaxy
-
-            row = None
-            if conn is not None:
-                row = conn.execute(
-                    "SELECT galaxy FROM planets WHERE id = ? LIMIT 1;",
-                    (int(defender_planet_id),),
-                ).fetchone()
-            galaxy = int(row["galaxy"]) if row and row["galaxy"] is not None else 0
-            if galaxy > 0:
-                flags = get_directive_flags_for_galaxy(galaxy, conn=conn) or {}
-                defense_combat_mult = float(flags.get("defense_combat_mult") or 0.0)
-        except Exception:
-            defense_combat_mult = 0.0
+    defense_combat_mult = _planet_defense_mult(defender_planet_id, conn=conn)
 
     atk_units = _side_from_stacks(atk_side.stacks, mods=atk_mods)
     def_units = _side_from_stacks(
@@ -1845,6 +1874,8 @@ def publish_attack_combat_report(
     combat_types: Mapping[str, Any] | None = None,
     intel_revealed: Mapping[str, Any] | None = None,
     honor: Mapping[str, Any] | None = None,
+    evade: Mapping[str, Any] | None = None,
+    evade_failed: Mapping[str, Any] | None = None,
 ) -> Dict[str, Any]:
     """Build report and deliver permanent inbox messages to attacker and defender."""
     body, metadata = build_combat_report(
@@ -1888,6 +1919,10 @@ def publish_attack_combat_report(
         metadata["combat_types"] = dict(combat_types)
     if honor:
         metadata["honor"] = dict(honor)
+    if evade:
+        metadata["evade"] = dict(evade)
+    if evade_failed:
+        metadata["evade_failed"] = dict(evade_failed)  # dispatch gives it to the defender only
     if intel_revealed:
         metadata["intel_revealed"] = dict(intel_revealed)  # dispatch gives it to the loser only
     from .messages import dispatch_combat_reports
