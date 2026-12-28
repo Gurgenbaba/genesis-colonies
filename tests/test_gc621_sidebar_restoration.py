@@ -100,7 +100,7 @@ def test_german_buildings_nav_tab_labels():
 
 def test_style_sidebar_command_interface_tokens():
     css = _read("static/style.css")
-    block = css.split("/* Sidebar — GC-621C", 1)[1].split("/* Main */", 1)[0]
+    block = css.split("/* Sidebar - GC-621C", 1)[1].split("/* Main */", 1)[0]
     assert "GC-621C accordion + Genesis cyan glow" in css
     assert "border-left: 3px solid transparent;" in block
     assert "text-transform: uppercase;" in block
