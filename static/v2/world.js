@@ -72,7 +72,7 @@ const World = (() => {
   function warm(keys) {
     if (!deep) { const q = new T.Scene(), m = skyMat(true); spare.push(m); q.add(new T.Mesh(new T.PlaneGeometry(.01, .01), m)); r.compile(q, cam); } // Weltraumhimmel: sonst steht das Bild beim ersten Raum
     if (!SC.colony) return; const g = new T.Group(), tri = new T.PlaneGeometry(.01, .01), one = (m, inst) => { spare.push(m); const e = inst ? new T.InstancedMesh(tri, m, 1) : new T.Mesh(tri, m); e.receiveShadow = true; g.add(e); }; tri.setAttribute('color', new T.BufferAttribute(new Float32Array(12), 3));
-    if (keys.some(k => k === 'jungle' || k === 'sea')) one(treeMat(), true); if (keys.includes('ice')) one(iceMat(), true); const w = keys.find(k => LOOK[k]?.water); if (w) one(waterMat(LOOK[w])); if (typeof Life !== 'undefined') one(skyMat(true)); /* die Kolonie hat ihren eigenen Himmel, der fuer Orbit und System waere sonst beim ersten Besuch dran */ if (!g.children.length) return; col.s.add(g); r.compile(col.s, cam); col.s.remove(g);
+    if (keys.some(k => k === 'jungle' || k === 'sea')) one(treeMat(), true); if (keys.includes('ice')) one(iceMat(), true); const w = keys.find(k => LOOK[k]?.water); if (w) one(waterMat(LOOK[w])); if (!g.children.length) return; col.s.add(g); r.compile(col.s, cam); col.s.remove(g);
   }
   function buildColony(key) {
     if (SC.colony) { SC.colony.traverse(o => { if (o.geometry && !o.userData.keep && !o.geometry.userData.keep) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); col.sun.shadow.map?.dispose(); col.smT.dispose(); }
