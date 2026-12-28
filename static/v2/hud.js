@@ -32,7 +32,7 @@ const Hud = (() => {
   function toggle(v) { if (C.hall()) inHall = v; else { wide = v; put(KEY, v ? '1' : '0'); } }
   // was seit dem letzten Stand fertig wurde oder ankam
   function news(J) {
-    const now = C.now(), here = C.planet(); if (prev && planet === here) for (const j of prev) if (j.active && j.end <= now + 2 && !J.some(q => q.id === j.id)) { C.toast(j.kind === 'fly' ? `${C.t(j.back ? 'v2_fleet_back' : 'v2_fleet_there')}: ${j.name}` : `${C.t('v2_finished')}: ${j.name}${j.lvl ? ` ${j.lvl}` : j.amount > 1 ? ` ×${C.fmt(j.amount)}` : ''}`); break; }
+    const now = C.now(), here = C.planet(); if (prev && planet === here) for (const j of prev) if (j.active && j.end <= now + 2 && !J.some(q => q.id === j.id)) { C.toast(j.kind === 'fly' ? `${C.t(j.back ? 'v2_fleet_back' : 'v2_fleet_there')}: ${j.name}` : `${C.t('v2_finished')}: ${j.name}${j.lvl ? ` ${j.lvl}` : j.amount > 1 ? ` ×${C.fmt(j.amount)}` : ''}`); if (j.kind !== 'fly') { Voice.tone('gain'); const e = box(); e.classList.remove('done'); e.offsetWidth; e.classList.add('done'); } break; }
     prev = J; planet = here;
   }
 
@@ -61,7 +61,8 @@ const Hud = (() => {
   }
   function alarm(a) {
     const hit = foes.find(q => q.kind === 'attack' && q.at <= C.now() + 2 && !(a?.incoming_attacks || []).some(r => r.movement_id === q.id)); if (hit && hit.planet === C.planet()) C.strike(hit); if (hit) C.toast([C.world(hit.planet)?.name, C.t('v2_alarm_over')].filter(Boolean).join(': '), true);
-    foes = read(a); const e = $('#alarm'), key = foes.map(q => q.id).sort().join(), top = foes[0], room = Decks.on && !ajar && !foes.some(q => q.kind === 'attack' && q.at - C.now() < 90), small = top && (room || foes.every(q => quiet.split(',').includes(String(q.id)))); // in Raeumen klein, bis es ernst wird document.body.classList.toggle('alert', !!foes.some(q => q.kind === 'attack'));
+    foes = read(a); const e = $('#alarm'), key = foes.map(q => q.id).sort().join(), top = foes[0], room = Decks.on && !ajar && !foes.some(q => q.kind === 'attack' && q.at - C.now() < 90), small = top && (room || foes.every(q => quiet.split(',').includes(String(q.id)))); // in Raeumen klein, bis es ernst wird
+    document.body.classList.toggle('alert', foes.some(q => q.kind === 'attack'));
     if (!top) { if (!e.hidden) { e.hidden = true; e.innerHTML = e.dataset.h = ''; } document.title = title; near = ''; return; }
     const p = C.world(top.planet), other = foes.slice(1), line = q => `<li class="${q.kind}">${mark(q.kind)}<span>${C.esc(C.t('fleet_mission_' + q.mission, q.mission))} · ${C.esc(C.world(q.planet)?.name || '')}${detail(q) ? `<small>${C.esc(detail(q))}</small>` : ''}</span><b data-eta="${q.at}"></b></li>`;
     const h = small ? `<button class="chip" data-alarm="open">${mark(top.kind)}<b data-eta="${top.at}"></b>${foes.length > 1 ? `<span>×${foes.length}</span>` : ''}</button>`
@@ -72,7 +73,7 @@ const Hud = (() => {
     const hot = foes.filter(q => q.kind === 'attack'), id = hot.map(q => q.id).sort().join(); if (id !== seen) { const old = (get('gc_v2_alarm_' + C.me) || '').split(','); seen = id; put('gc_v2_alarm_' + C.me, id); if (hot.some(q => !old.includes(String(q.id)))) sound(3); } tick();
   }
   function tick() {
-    if (!foes.length) return; const now = C.now(), top = foes[0], left = top.at - now; document.querySelectorAll('#alarm [data-eta]').forEach(b => { b.textContent = clock(b.dataset.eta - now); });
+    purse(); if (!foes.length) return; const now = C.now(), top = foes[0], left = top.at - now; document.querySelectorAll('#alarm [data-eta]').forEach(b => { b.textContent = clock(b.dataset.eta - now); });
     $('#alarm').classList.toggle('soon', left < 300); $('#alarm').classList.toggle('last', left < 60); if (top.kind === 'attack') document.title = [clock(left), C.t('v2_alarm_attack')].join(' '); else document.title = title;
     if (foes.some(q => q.at < now - 1) && Date.now() - asked > 4000) { asked = Date.now(); C.refresh(); }
     if (top.kind === 'attack' && left < 60 && left > 0 && near !== String(top.id)) { near = String(top.id); sound(5); }
@@ -83,6 +84,34 @@ const Hud = (() => {
     function play() { if (!siren || ctx.state !== 'running') return; const k = siren, g = ctx.createGain(), o = ctx.createOscillator(), f = ctx.createBiquadFilter(), t0 = ctx.currentTime + .03; siren = 0; o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 1500; g.gain.value = 0; for (let i = 0; i < k; i++) { const a = t0 + i * .62; o.frequency.setValueAtTime(420, a); o.frequency.linearRampToValueAtTime(760, a + .28); o.frequency.linearRampToValueAtTime(420, a + .56); g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(vol * .5, a + .05); g.gain.setValueAtTime(vol * .5, a + .44); g.gain.linearRampToValueAtTime(0, a + .58); } o.connect(f).connect(g).connect(ctx.destination); o.start(t0); o.stop(t0 + k * .62 + .1); }
   }
   addEventListener('pointerdown', () => { if (siren && ctx) sound(siren); }, { passive: true });
+
+  // ---------- Rohstoffe: ein Sprung laeuft als Zahl durch und zeigt kurz, wie viel es war ----------
+  const purseAt = {}; let purseOf = 0, purseT = 0;
+  function purse() {
+    const here = C.planet(), at = performance.now(), dim = document.body.classList.contains('dim'), calm = dim || purseOf !== here || at - purseT > 2500 || document.hidden; purseOf = dim ? 0 : here; purseT = at;
+    for (const e of document.querySelectorAll('#res [data-r]')) { const k = e.dataset.r, v = k === 'energy' ? NaN : Decks.have(k), s = purseAt[k]; if (!Number.isFinite(v)) continue; const d = s ? v - s.v : 0; if (calm || !s) { purseAt[k] = { v, step: 0 }; continue; }
+      if (s.step && Math.abs(d) > Math.max(20, s.v * .002, s.step * 4)) { Decks.roll(e.querySelector('span'), s.v, v, C.fmt, 700); e.querySelector('em')?.remove(); const f = document.createElement('em'); f.className = d > 0 ? 'more' : 'less'; f.textContent = (d > 0 ? '+' : '−') + C.fmt(Math.abs(d)); f.setAttribute('aria-hidden', 'true'); e.append(f); setTimeout(() => f.remove(), 1700); s.v = v; } else { s.v = v; s.step = Math.max(1, Math.abs(d)); } }
+  }
+
+  // ---------- Bedienung: jeder Druck antwortet im selben Bild ----------
+  // SEND schickt etwas ab: ein Doppelklick zaehlt nur einmal. WAIT wartet auf den Server: bis zur Antwort laeuft ein Balken im Knopf.
+  const SEND = '[data-do],[data-send],[data-recall],[data-hit],[data-auto],[data-tame],[data-room-do],[data-cancel],[data-tk],[data-deck-act],[data-keep],[data-deck-talk]', WAIT = '[data-recall],[data-send],[data-hit],[data-auto],[data-tame],[data-tk],[data-to],[data-visit],[data-w],[data-hop],[data-p=eater],[data-v=system]:not(.on),[data-v=orbit]:not(.on)'; let last = { t: 0 };
+  const sign = b => JSON.stringify(b.dataset), wait = new Set(), free = () => { for (const b of wait) b.classList.remove('busy'); wait.clear(); };
+  addEventListener('click', ev => {
+    const b = ev.target.closest?.('button'); if (!b || !C) return; const at = performance.now(); if (b.matches(SEND)) { const s = sign(b); if (at - last.t < 350 && last.s === s) { ev.stopImmediatePropagation(); ev.preventDefault(); return; } last = { t: at, s }; }
+    b.classList.add('hit-now'); setTimeout(() => b.classList.remove('hit-now'), 240); Voice.tone('tap'); if (b.matches(WAIT)) { last.w = at; b.classList.add('busy'); wait.add(b); setTimeout(() => { b.classList.remove('busy'); wait.delete(b); }, 5000); }
+  }, true);
+  try { new PerformanceObserver(l => { if (wait.size && l.getEntries().some(e => /\/api\//.test(e.name) && e.startTime > last.w)) free(); }).observe({ type: 'resource' }); } catch { }
+  addEventListener('touchstart', () => { }, { passive: true }); // Safari zeigt :active nur mit diesem Lauscher
+  // Toene haengen an der Meldung: so klingt jede Aktion gleich, egal woher sie kommt
+  new MutationObserver(() => { const e = $('#toast'), on = e.classList.contains('on'); if (on) Voice.tone(e.classList.contains('bad') ? 'bad' : 'ok'); }).observe($('#toast'), { attributes: true, attributeFilter: ['class'] });
+  // 1-9 Planeten, Umschalt+1-3 Ansichten, M Menue; im Raum gehen die Pfeile durch die Auswahl
+  addEventListener('keydown', e => {
+    if (!C || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || Pages.on || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.body.matches('.ride,.film')) return; const menu = !$('#menu').hidden, room = $('#room').classList.contains('on'), d = { ArrowLeft: -1, ArrowRight: 1 }[e.key], n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1]; let b = null;
+    if (e.code === 'KeyM' && !e.repeat && !room) b = $('#nav [data-menu]'); else if (menu) return; else if (room && d) { if (Sheet.on && Sheet.walk(d)) return e.preventDefault(); const L = [...document.querySelectorAll('#room .strip button')], i = L.findIndex(q => q.classList.contains('on')); b = L[i + d]; }
+    else if (n && !e.repeat && !room && !Decks.on && $('#boss').hidden) b = e.shiftKey ? document.querySelectorAll('#nav [data-v]')[n - 1] : document.querySelectorAll('#worlds [data-w]')[n - 1]; if (!b) return; e.preventDefault(); b.click(); if (room) $('#room .strip .on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  });
+  $('#worlds').addEventListener('pointerover', e => { const b = e.target.closest('button'), i = b ? [...b.parentNode.children].indexOf(b) : -1; if (i >= 0 && i < 9 && !b.title.endsWith(']')) { b.title += ` [${i + 1}]`; b.setAttribute('aria-keyshortcuts', i + 1); } });
 
   document.addEventListener('click', ev => {
     const b = ev.target.closest?.('#jobs button,#alarm button,.tk button,#goal button'); if (!b) return; const d = b.dataset;

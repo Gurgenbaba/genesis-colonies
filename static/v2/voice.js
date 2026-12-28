@@ -2,7 +2,7 @@
 const Voice = (() => {
   const KEY = 'gc_story_tts_v1', LANG = { de: 'de-DE', en: 'en-US', es: 'es-ES', fr: 'fr-FR', pl: 'pl-PL', pt: 'pt-BR', ru: 'ru-RU', tr: 'tr-TR' }, synth = window.speechSynthesis;
   let C, cur = null, run = 0, state = 'idle', audio = null, url = null, abort = null, wait = 0, said = null;
-  const prefs = () => { try { const p = JSON.parse(localStorage.getItem(KEY)) || {}; return { volume: Math.max(0, Math.min(1, Number(p.volume ?? .85))), auto: p.auto === true }; } catch { return { volume: .85, auto: false }; } };
+  const prefs = () => { try { const p = JSON.parse(localStorage.getItem(KEY)) || {}; return { volume: Math.max(0, Math.min(1, Number(p.volume ?? .85))), auto: p.auto === true, tones: p.tones !== false }; } catch { return { volume: .85, auto: false, tones: true }; } };
   const save = p => { try { localStorage.setItem(KEY, JSON.stringify({ ...prefs(), ...p })); } catch { } };
   const set = s => { state = s; paint(); };
   function stop() { run++; clearTimeout(wait); abort?.abort(); abort = null; if (audio) { audio.pause(); audio.src = ''; audio = null; } if (url) { URL.revokeObjectURL(url); url = null; } synth?.cancel(); set('idle'); }
@@ -34,5 +34,11 @@ const Voice = (() => {
   document.addEventListener('click', e => { const k = e.target.closest?.('[data-voice]')?.dataset.voice; if (!k) return; e.stopImmediatePropagation(); if (k === 'play') play(); else if (k === 'stop') stop(); else if (audio) audio.currentTime = Math.max(0, audio.currentTime - 10); }, true);
   document.addEventListener('input', e => { if ('voiceVol' in e.target.dataset) { save({ volume: Number(e.target.value) }); if (audio) audio.volume = Number(e.target.value); } else if ('voiceAuto' in e.target.dataset) save({ auto: e.target.checked }); });
   addEventListener('pagehide', stop);
-  return { init(c) { C = c; }, html, show, stop, get on() { return state === 'speaking'; } };
+  // Toene der Bedienung: sehr leise Sinustoene ohne Datei, Lautstaerke wie die Stimme, im Menue abschaltbar. [Hz, Beginn, Dauer]
+  const TONES = { tap: [.007, [740, 0, .05]], ok: [.013, [523, 0, .12], [784, .07, .2]], bad: [.013, [233, 0, .14], [196, .1, .2]], gain: [.015, [523, 0, .16], [659, .08, .16], [784, .16, .18], [1047, .25, .42]] }; let box = null, last = 0;
+  function tone(k) {
+    const p = prefs(), now = performance.now(); if (!p.tones || !p.volume || state === 'speaking' || document.hidden || now - last < (k === 'tap' ? 70 : /ok|bad/.test(k) ? 700 : 0)) return; if (k !== 'tap') last = now; try { box ??= new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } if (box.state !== 'running') box.resume().catch(() => { });
+    const [vol, ...L] = TONES[k], t0 = box.currentTime + .01; for (const [f, at, len] of L) { const o = box.createOscillator(), g = box.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(vol * p.volume, t0 + at + .012); g.gain.exponentialRampToValueAtTime(.00001, t0 + at + len); o.connect(g).connect(box.destination); o.start(t0 + at); o.stop(t0 + at + len + .02); }
+  }
+  return { init(c) { C = c; }, html, show, stop, tone, get tones() { return prefs().tones; }, set tones(v) { save({ tones: !!v }); if (v) tone('ok'); }, get on() { return state === 'speaking'; } };
 })();
