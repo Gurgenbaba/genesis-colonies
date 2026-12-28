@@ -270,7 +270,9 @@ class TestBuildingEffects:
         _set_buildings(pid, {})
         t_base = get_build_time("nanofactory", 1, user_id=pid)
         expected_pct = int(round((t_base / max(t_mod, 1) - 1.0) * 100))
-        assert abs(pct - expected_pct) <= 2
+        # times are whole seconds: one second of rounding weighs more on a faster universe (UNI1 builds at x3)
+        one_second = 100 * t_base / max(t_mod, 1) ** 2
+        assert abs(pct - expected_pct) <= max(2, one_second + 1), (t_base, t_mod)
 
     def test_nanofactory_stacked_speed_bonus_not_additive(self):
         pid = _create_player("stack")
