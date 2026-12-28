@@ -9,8 +9,6 @@ from __future__ import annotations
 import os
 from typing import Any, Dict
 
-THREE_JS_URL = "https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"
-
 _TEXT_PREFIXES = (
     "building_", "fleet_ship_", "fleet_mission_", "fleet_err", "fleet_recall", "mission_blocked_",
     "defense_", "troop_", "fleet_role_", "wb_attack", "wb_boss_", "wb_catch", "wb_claim", "asteroid_type_", "v2_", "reserve_", "stellar_forge_",

@@ -7,25 +7,30 @@ side by side during a deploy can never pin an old file under a new address.
 
 from __future__ import annotations
 
+import gzip
 import hashlib
+import json
 import os
 from typing import Any, Dict, Tuple
 
-from flask import current_app, request, url_for
+from flask import Response, abort, current_app, request, url_for
 from flask.sessions import SecureCookieSessionInterface
 from werkzeug.utils import safe_join
+
+from .i18n import SUPPORTED_LOCALES, get_locale_dict
 
 SUFFIXES = (".js", ".css", ".bin")
 FOREVER = "public, max-age=31536000, immutable"
 
 _KNOWN: Dict[str, Tuple[Tuple[int, int], str]] = {}
+_TEXTS: Dict[str, Tuple[Dict[str, str], str, bytes]] = {}
 
 
 class PageSession(SecureCookieSessionInterface):
     """Pages renew the session cookie, files do not: an answer a browser keeps must not carry one."""
 
     def save_session(self, app: Any, session: Any, response: Any) -> None:
-        if request.endpoint == "static" and not session.modified:
+        if request.endpoint in ("static", "locale_texts") and not session.modified:
             return
         super().save_session(app, session, response)
 
@@ -61,3 +66,33 @@ def apply_asset_cache_header(response: Any) -> Any:
         if mark and mark == fingerprint(path[len("/static/"):]):
             response.headers["Cache-Control"] = FOREVER
     return response
+
+
+def _texts(locale: str) -> Tuple[str, bytes]:
+    """Fingerprint and packed script of one language, built once per loaded language file."""
+    words = get_locale_dict(locale)
+    known = _TEXTS.get(locale)
+    if known is None or known[0] is not words:
+        script = "window.GC_LOCALE = JSON.parse(" + json.dumps(json.dumps(words, ensure_ascii=False), ensure_ascii=False) + ");"
+        body = script.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029").encode("utf-8")
+        known = _TEXTS[locale] = (words, hashlib.sha256(body).hexdigest()[:12], gzip.compress(body, 6, mtime=0))
+    return known[1], known[2]
+
+
+def texts_url(locale: str) -> str:
+    return url_for("locale_texts", locale=locale, v=_texts(locale)[0])
+
+
+def texts_answer(locale: str) -> Response:
+    if locale not in SUPPORTED_LOCALES:
+        abort(404)
+    mark, packed = _texts(locale)
+    kept = request.args.get("v") == mark
+    plain = request.accept_encodings["gzip"] <= 0
+    answer = Response(gzip.decompress(packed) if plain else packed, mimetype="text/javascript")
+    if not plain:
+        answer.headers["Content-Encoding"] = "gzip"
+    answer.vary.add("Accept-Encoding")
+    answer.headers["Cache-Control"] = FOREVER if kept else "no-cache"
+    answer.set_etag(mark, weak=True)
+    return answer.make_conditional(request)

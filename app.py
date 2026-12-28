@@ -168,7 +168,7 @@ install_network_auth(app)
 from game import pg_request_reads
 from game.db import DbPoolTimeout
 from game.http_gzip import compress_response
-from game.static_assets import PageSession, apply_asset_cache_header, asset
+from game.static_assets import PageSession, apply_asset_cache_header, asset, texts_answer, texts_url
 
 
 @app.teardown_request
@@ -256,6 +256,7 @@ def template_url_for(endpoint: str, **values):
 # Keep Python callers on Flask url_for; only Jinja gets canonical image URLs.
 app.jinja_env.globals["url_for"] = template_url_for
 app.jinja_env.globals["asset"] = asset
+app.jinja_env.globals["texts_url"] = texts_url
 app.session_interface = PageSession()
 
 
@@ -474,6 +475,12 @@ def _current_player_id() -> int | None:
 # BACKGROUND-ROTATION PRO SESSION
 # --------------------------------------------------------------------------
 
+@app.route("/texts/<locale>.js")
+def locale_texts(locale: str):
+    """All texts of one language for the classic pages; the browser keeps them until a text changes."""
+    return texts_answer(locale)
+
+
 @app.before_request
 def lead_into_the_3d_world():
     """With the 3D world on, old page addresses only open for players who ask for the classic view."""
@@ -497,7 +504,7 @@ def choose_background():
         )
     except Exception:
         pass
-    if request.endpoint == "static":
+    if request.endpoint in ("static", "locale_texts"):
         return  # a file is the same for everybody: no session, no cookie, no language
     if "bg_class" not in session:
         session["bg_class"] = f"bg-{random.randint(1, 4)}"
@@ -515,6 +522,7 @@ def choose_background():
 _FLEET_TICK_SKIP_ENDPOINTS = frozenset(
     {
         "static",
+        "locale_texts",
         "api_game_state",
         "api_notifications_summary",
         # GC-PERF-FLEET-SEND: mutation RTT must not wait on global fleet tick
@@ -1987,10 +1995,10 @@ def inject_discord_ask():
 @app.context_processor
 def inject_v2_shell():
     """Signed-out pages (login, register, legal, ...) sit in the 3D scene once the world is on for everyone."""
-    from game.v2_world import THREE_JS_URL, v2_world_mode
+    from game.v2_world import v2_world_mode
 
     if v2_world_mode() == "on" and (not session.get("user_id") or request.endpoint in ("discord_welcome", "verify_email", "shop_return_view")):
-        return {"gc_shell": "v2_gate.html", "three_js_url": THREE_JS_URL}
+        return {"gc_shell": "v2_gate.html"}
     return {"gc_shell": "base.html"}
 
 
@@ -2362,10 +2370,10 @@ def landing():
         return redirect(_home_url())
     from game.landing_media import resolve_landing_media
 
-    from game.v2_world import THREE_JS_URL, v2_world_mode
+    from game.v2_world import v2_world_mode
 
     if v2_world_mode() == "on":
-        return render_template("v2_landing.html", landing_media=resolve_landing_media(), three_js_url=THREE_JS_URL)
+        return render_template("v2_landing.html", landing_media=resolve_landing_media())
     return render_template("landing.html", landing_media=resolve_landing_media())
 
 
@@ -2677,7 +2685,7 @@ def research_view():
 def v2_world_view():
     """GC-V2-WORLD-001: 3D world on the live game APIs. Flag off -> 404."""
     from game.titan_missions import is_titan_missions_enabled_for
-    from game.v2_world import THREE_JS_URL, build_v2_duel, build_v2_levels, build_v2_pages, build_v2_texts, is_v2_world_enabled_for
+    from game.v2_world import build_v2_duel, build_v2_levels, build_v2_pages, build_v2_texts, is_v2_world_enabled_for
 
     user_id = int(session["user_id"])
     if not is_v2_world_enabled_for(user_id):
@@ -2700,7 +2708,6 @@ def v2_world_view():
 
     return render_template(
         "v2_world.html",
-        three_js_url=THREE_JS_URL,
         v2_boot={"csrf": generate_csrf_token(), "player_id": user_id, "text": build_v2_texts(), "pages": build_v2_pages(), "levels": build_v2_levels(user_id), "duel": build_v2_duel(user_id), "alarm": get_notify_sound_settings(user_id).get("notify_attack_sound", 0), "titans": is_titan_missions_enabled_for(user_id), "comeback": comeback and {**comeback, "label": T("comeback_title")}},
     )
 
