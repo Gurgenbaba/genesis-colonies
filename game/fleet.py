@@ -6687,7 +6687,7 @@ def _handle_arrival(movement: Dict[str, Any], *, conn, now: float) -> bool:
                 locale=sender_locale,
                 coords=coords,
                 target=target_label,
-                until=holding_until,
+                until=time.strftime("%d.%m.%Y %H:%M UTC", time.gmtime(holding_until)),
             ),
             category="system",
             metadata={

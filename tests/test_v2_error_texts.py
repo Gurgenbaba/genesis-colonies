@@ -75,3 +75,11 @@ def test_a_refused_alliance_broadcast_is_an_answer_not_a_crash(monkeypatch):
             view = view.__wrapped__
         body, status = view()
     assert status == 400 and body.get_json()["reason"] == "no_recipients"
+
+
+def test_the_refresh_after_an_order_waits_for_a_running_one():
+    # skipped before: the new order and its cancel button then stayed hidden for about ten seconds
+    after = _live().split("async function after(r, k)", 1)[1].splitlines()[0]
+    assert "if (G.busy) tidyT = setTimeout(tidy" in after
+    # the answer to the order already carries the list of its queue: shown at once
+    assert all(k in after for k in ("s.shipyard_queue", "s.defense?.queue", "s.defense?.troops"))

@@ -124,7 +124,7 @@ async function refresh(all) {
   if (!G.gs) return; draw(); if (room && !$('.amt input:focus')) drawRoom();
 }
 // Nach einem Auftrag: was die Antwort schon enthaelt, steht sofort da; der grosse Abgleich folgt einmal, auch wenn man schnell hintereinander baut
-let tidyT; async function after(r) { G.busy = false; if (!r.state) return refresh(true); take(r.state); draw(); if (room) drawRoom(); clearTimeout(tidyT); tidyT = setTimeout(() => refresh(true), 900); }
+let tidyT; async function after(r, k) { G.busy = false; if (!r.state) return refresh(true); take(r.state); const s = r.state, q = { orbital_shipyard: s.shipyard_queue, defense_factory: s.defense?.queue, barracks: s.defense?.troops }[k]; if (Array.isArray(q?.mini_queue_jobs)) { const n = queueOf({ troops: q }), old = G.q[k]; G.q[k] = { jobs: n.jobs, limit: n.limit ?? old?.limit, used: n.used ?? n.jobs.length }; } draw(); if (room) drawRoom(); clearTimeout(tidyT); tidyT = setTimeout(function tidy() { if (G.busy) tidyT = setTimeout(tidy, 250); else refresh(true); }, 900); }
 // Kampf um die Kolonie: der Film laeuft erst, wenn der Bericht des Servers da ist
 const defended = m => m?.attacking_ships && Number(m.defender_id) === Number(BOOT.player_id) && G.planets.find(p => bare(p.coordinates_formatted) === bare(m.target_coords));
 async function report(id) { const r = await api('/api/messages/' + id); return r.data?.message?.metadata; }
@@ -220,7 +220,7 @@ function sheet() { if (!room) return; const i = room.item && G.yard[room.key]?.i
 async function act() {
   const { key, item, amt } = room, y = YARD[key], me = room; if (me.wait) return; me.wait = true; drawRoom();
   const r = await api(item ? y.post : '/api/buildings/upgrade', item ? { [y.id]: item, amount: amt, request_id: rid() } : { building_type: key, request_id: rid() }); me.wait = false;
-  toast(r.ok ? t('v2_started') : why(r), !r.ok, true); await after(r);
+  toast(r.ok ? t('v2_started') : why(r), !r.ok, true); await after(r, key);
 }
 
 // ---------- Ziel im System: jede Flottenmission ----------
@@ -289,7 +289,7 @@ async function recall(id) { const r = await api('/api/fleet/recall', { movement_
 const STOP = { build: '/api/buildings/cancel', tech: '/api/research/cancel', orbital_shipyard: '/api/shipyard/queue/cancel', defense_factory: '/api/defense/cancel', barracks: '/api/troops/cancel' };
 async function cancel(b) { // zweiter Druck bestaetigt
   if (!b.classList.contains('sure')) return ask(b); b.disabled = true; const r = await api(STOP[b.dataset.kind], { job_id: Number(b.dataset.cancel), planet_id: G.gs.active_planet_id, request_id: rid() });
-  toast(r.ok ? t('v2_cancelled') : why(r), !r.ok, true); await after(r);
+  toast(r.ok ? t('v2_cancelled') : why(r), !r.ok, true); await after(r, b.dataset.kind);
 }
 
 // ---------- Titan ----------
