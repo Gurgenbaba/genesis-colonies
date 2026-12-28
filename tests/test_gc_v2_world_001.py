@@ -964,3 +964,9 @@ def test_long_room_titles_shrink_on_phones_instead_of_being_cut():
     css = (V2 / "world.css").read_text(encoding="utf-8")
     assert '<h2 style="--n:${' in js
     assert "font-size:clamp(13px,calc((100vw - 74px) / (var(--n) * .63)),18px)" in css
+
+
+def test_news_headings_use_the_players_language():
+    """The section label in the answer is always the German one; the key has the translation."""
+    source = (Path(__file__).resolve().parents[1] / "static" / "v2" / "decks.js").read_text(encoding="utf-8")
+    assert "t(s.label_key, s.label)" in source
