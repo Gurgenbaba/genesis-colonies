@@ -1944,6 +1944,22 @@ def _home_url() -> str:
 
 
 @app.context_processor
+def inject_discord_ask():
+    """GC-DISCORD-ASK-001: after signing in, ask once per page load until linked or declined."""
+    user_id = session.get("user_id")
+    if not user_id or session.get("discord_ask_done") == int(user_id) or request.endpoint in ("discord_welcome", "options_view"):
+        return {"DISCORD_ASK": False}
+    try:
+        ask = discord_auth_logic.discord_ask_needed(int(user_id))
+    except Exception:
+        logger.exception("discord ask check failed")
+        return {"DISCORD_ASK": False}
+    if not ask and discord_auth_logic.discord_oauth_configured():
+        session["discord_ask_done"] = int(user_id)
+    return {"DISCORD_ASK": generate_csrf_token() if ask else ""}
+
+
+@app.context_processor
 def inject_v2_shell():
     """Signed-out pages (login, register, legal, ...) sit in the 3D scene once the world is on for everyone."""
     from game.v2_world import THREE_JS_URL, v2_world_mode
@@ -2020,12 +2036,18 @@ def auth_discord_link_start():
         return redirect(url_for("options_view"))
 
     state = discord_auth_logic.start_oauth_session(session, link=True)
+    # The sign-in reminder sends the player back to the game instead of the options page.
+    session["discord_link_home"] = str(request.args.get("back") or "") == "game"
     return redirect(discord_auth_logic.build_authorize_url(state))
+
+
+def _discord_link_done_url() -> str:
+    return _home_url() if session.pop("discord_link_home", False) else url_for("options_view")
 
 
 def _discord_callback_redirect_on_error(is_link: bool, target: str = ""):
     if is_link and session.get("user_id"):
-        return redirect(url_for("options_view"))
+        return redirect(_discord_link_done_url())
     return redirect(url_for("login", network_target=target) if target else url_for("login"))
 
 
@@ -2063,13 +2085,13 @@ def auth_discord_callback():
         if not ok:
             msg = T(err_key) if err_key and T(err_key) != err_key else T("discord_link_failed")
             flash(msg, "error")
-            return redirect(url_for("options_view"))
+            return redirect(_discord_link_done_url())
 
         if err_key == "discord_already_linked":
             flash(T("discord_already_linked"), "info")
         else:
             flash(T("msg_discord_link_success"), "success")
-        return redirect(url_for("options_view"))
+        return redirect(_discord_link_done_url())
 
     ok, err_key, user = discord_auth_logic.complete_discord_callback(
         code,
@@ -11170,6 +11192,17 @@ def api_options_account_reset():
         status = 409 if err == "options_error_safety_blockers" else 400
         return _options_api_response(False, err, data, status)
     return _options_api_response(True, err, data)
+
+
+@app.route("/api/account/discord-ask-off", methods=["POST"])
+@require_login_api
+def api_account_discord_ask_off():
+    pid = _current_player_id()
+    if not pid:
+        return _options_api_response(False, "not_logged_in", None, 401)
+    discord_auth_logic.set_discord_ask_off(int(pid))
+    session["discord_ask_done"] = int(session["user_id"])
+    return jsonify({"ok": True})
 
 
 @app.route("/api/account/unlink-discord", methods=["POST"])
