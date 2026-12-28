@@ -174,7 +174,7 @@ const Space = (() => {
   const heavy = k => clamp(Math.pow(8 / dim(k).z, .45), .6, 1.15); // grosse Schiffe etwas kleiner, sonst fuellen sie das Bild
   // Verband: Keile hintereinander, Jaeger vorn, Schwere in der Mitte, Frachter hinten. Jeder Platz ist so gross wie das Schiff, das ihn hat
   function group(ships, sc, cap, wide = 5) {
-    const L = []; let z = 0, r = 0; for (const k of ORDER) { const n = shown(Number(ships[k]) || 0, cap); if (!n) continue; const d = dim(k), s = sc * heavy(k), w = d.x * s * 1.3 + sc * .5, l = d.z * s * 1.18 + sc * .5, m = Math.max(1, Math.min(wide, Math.round(11 * sc / w) * 2 + 1)); let left = n; z += l / 2;
+    const L = []; let z = 0, r = 0; for (const k of ORDER) { const n = shown(Number(ships[k]) || 0, cap); if (!n) continue; const d = dim(k), s = sc * heavy(k), w = d.x * s * 1.3 + sc * .5, l = d.z * s * 1.12 + sc * .4 + w * .21, m = Math.max(1, Math.min(wide, Math.round(11 * sc / w) * 2 + 1)); let left = n; z += l / 2;
       while (left > 0) { const c = Math.min(m, left); for (let i = 0; i < c; i++) { const x = (i - (c - 1) / 2) * w, y = -Math.abs(x) * .1; L.push({ k, x, y, z: z + Math.abs(x) * .42, s, p: hash(L.length, 7) * TAU }); } left -= c; z += l; } z -= l / 2; }
     const mid = z / 2; for (const e of L) { e.z -= mid; const d = dim(e.k); r = Math.max(r, Math.hypot(Math.abs(e.x) + d.x * e.s / 2, Math.abs(e.z) + d.z * e.s / 2)); } return { L, r };
   }
@@ -186,8 +186,8 @@ const Space = (() => {
   const flashes = (P, dt) => { for (const e of FLASH) if (e.t < 1) { e.t += dt * 1.1; const k = Math.max(0, 1 - e.t); P.puff(e.p, e.s * (.35 + e.t * 1.6), e.c, k * k * 2.2); P.puff(e.p, e.s * 2.8 * k, e.c, k * k * .7); } };
 
   // ---------- Orbit ----------
-  const SUN = new T.Vector3(-.9, .16, -.1).normalize(), OUT = new T.Object3D(), LV = Q.by(.5, .75, 1);
-  const SLIP = new T.Vector3(0, -4.4, 17), PARK = { falcon_interceptor: 9, ironclad_frigate: 4, eclipse_runner: 5, planet_breaker: 2, mule_courier: 6, atlas_hauler: 3, deep_vault_ark: 2, harvest_reclaimer: 3, veil_probe: 5, spark_drone: 7, solar_skiff: 5, seed_ark: 1 };
+  const SUN = new T.Vector3(-.9, .16, -.1).normalize(), OUT = new T.Object3D(), LV = Q.by(.5, .7, 1);
+  const SLIP = new T.Vector3(.5, -5, 11), PARK = { falcon_interceptor: 9, ironclad_frigate: 4, eclipse_runner: 5, planet_breaker: 2, mule_courier: 6, atlas_hauler: 3, deep_vault_ark: 2, harvest_reclaimer: 3, veil_probe: 5, spark_drone: 7, solar_skiff: 5, seed_ark: 1 };
   const GHOST = new T.ShaderMaterial({ ...add, vertexShader: 'varying vec3 n,v;void main(){vec4 q=modelViewMatrix*instanceMatrix*vec4(position,1.);n=normalize(mat3(modelViewMatrix)*mat3(instanceMatrix)*normal);v=normalize(-q.xyz);gl_Position=projectionMatrix*q;}', fragmentShader: 'varying vec3 n,v;void main(){float f=pow(1.-abs(dot(normalize(n),normalize(v))),2.);gl_FragColor=vec4(vec3(.10,.42,.6)*(.02+f*.34),1.);}' });
   // Eigene Bauten im selben Satz wie die Schiffe: Lotsenboot, Baugeruest, Station samt Ring, Piratenfestung
   const once = f => { let e; return () => e ??= f(); };
@@ -212,7 +212,7 @@ const Space = (() => {
   function reseed(id) { const o = orb, m = o.planet.material; if (o.seed === id && o.lit === m) return; o.seed = id; o.lit = m; surface(o.key, id % 97 + 1, Q.by(320, 640, 1024), t => { if (orb !== o || o.planet.material !== m || o.seed !== id) return; m.uniforms.m.value = t; m.uniforms.ep.value = 1.6 / t.image[0].width; o.spin = view(o.key, id % 97 + 1); o.planet.visible = true; }); }
   // Bestand: so viele Schiffe je Typ, wie die Flotte gross ist; dazu Werftstufe und das Schiff, das gerade gebaut wird
   function parked(n, s) {
-    const o = orb; if (!o) return; for (const k in o.ships) { const e = o.ships[k], c = Number(n[k]) || 0; if (c === e.n) continue; e.n = c; e.f = c ? group({ [k]: c }, e.sc * .66, Math.max(1, Math.round(PARK[k] * LV)), 5) : null; }
+    const o = orb; if (!o) return; for (const k in o.ships) { const e = o.ships[k], c = Number(n[k]) || 0; if (c === e.n) continue; e.n = c; e.f = c ? group({ [k]: c }, e.sc * .66, Math.ceil(PARK[k] * LV), 5) : null; }
     if (!s) return; o.lv = Number(s.lv?.orbital_shipyard) || 0; o.yard = s.yard && CRAFT[s.yard] ? s.yard : null; reseed(Number(s.home) || 1); const own = Object.keys(o.ships).filter(k => o.ships[k].n > 0);
     o.inDock = o.lv ? own.filter(k => ['falcon_interceptor', 'mule_courier', 'spark_drone', 'veil_probe', 'solar_skiff'].includes(k)).slice(0, 2).map((k, i) => { const d = dim(k); return { k, s: Math.min(2.5 / d.x, 1.15 / d.y, 4.6 / d.z), a: i }; }) : [];
     o.boats = o.lv && !calm ? [Math.min(6, 1 + (o.lv / 8 | 0)), Math.min(4, 1 + (o.lv / 12 | 0))] : [0, 0];
@@ -229,7 +229,7 @@ const Space = (() => {
     o.st.updateMatrixWorld(true); P.ship('dock', o.lv ? '' : 'ghost', o.st.matrixWorld, 0); M.makeRotationY(t * .12).setPosition(hub().ring.position).premultiply(o.st.matrixWorld); P.ship('ring', o.lv ? '' : 'ghost', M, 0);
     for (const e of o.inDock || []) { OUT.position.set(0, 1.75, e.a ? -5.2 : 5.2); OUT.rotation.set(0, e.a ? 0 : Math.PI, 0); OUT.scale.setScalar(e.s); OUT.updateMatrix(); M.multiplyMatrices(o.st.matrixWorld, OUT.matrix); P.ship(e.k, '', M, 0); }
     if (o.boats) for (let l = 0; l < 2; l++) for (let b = 0; b < o.boats[l]; b++) { const L = LANES[l], u0 = t * 2.1 / L.len + b / o.boats[l]; onLane(L, u0, OUT.position); onLane(L, u0 + .9 / L.len, W); OUT.scale.setScalar(.8); OUT.up.copy(UP); OUT.lookAt(W); OUT.rotateY(Math.PI); OUT.updateMatrix(); P.ship('shuttle', '', OUT.matrix, 1.1); if (Math.sin(t * 5 + b * 2) > .6) { V.copy(OUT.position); V.y += .5; P.puff(V, .7, RED, .9); } }
-    if (o.yard) { const d = dim(o.yard), s = Math.min(8.6 / d.z, 4.2 / d.x, 3.2 / d.y); OUT.position.copy(SLIP); OUT.rotation.set(0, X90, 0); OUT.scale.setScalar(1); OUT.updateMatrix(); P.ship('slip', '', OUT.matrix, 0); OUT.scale.setScalar(s); OUT.updateMatrix(); P.ship(o.yard, 'raw', OUT.matrix, 0); if (!calm) for (let q = 0; q < 4; q++) { const f = t * 1.3 + q * 7.3, c = Math.floor(f); if (hash(c, q + 5) < .35) continue; V.set((hash(c, q) - .5) * d.z * s * .8, (hash(c, q + 11) - .5) * d.y * s * .7, (hash(c, q + 23) - .5) * d.x * s * .6).add(SLIP); const w = .35 + .65 * hash(t * 40 | 0, q); P.puff(V, 1.1 * w, COL.setRGB(.7, .9, 1.5), 1.5 * w); } }
+    if (o.yard) { const d = dim(o.yard), s = Math.min(7 / d.z, 3.4 / d.x, 2.6 / d.y); OUT.position.copy(SLIP); OUT.rotation.set(0, X90, 0); OUT.scale.setScalar(.8); OUT.updateMatrix(); P.ship('slip', '', OUT.matrix, 0); OUT.scale.setScalar(s); OUT.updateMatrix(); P.ship(o.yard, 'raw', OUT.matrix, 0); if (!calm) for (let q = 0; q < 4; q++) { const f = t * 1.3 + q * 7.3, c = Math.floor(f); if (hash(c, q + 5) < .35) continue; V.set((hash(c, q) - .5) * d.z * s * .8, (hash(c, q + 11) - .5) * d.y * s * .7, (hash(c, q + 23) - .5) * d.x * s * .6).add(SLIP); const w = .35 + .65 * hash(t * 40 | 0, q); P.puff(V, 1.1 * w, COL.setRGB(.7, .9, 1.5), 1.5 * w); } }
     drawAir(P, air, t); flashes(P, dt); P.end();
   }
 
@@ -336,5 +336,5 @@ const Space = (() => {
   const count = m => Object.fromEntries((Array.isArray(m?.ships_breakdown) ? m.ships_breakdown.map(s => [s.ship_key || s.key, Number(s.count) || 1]) : Object.entries(m?.ships_breakdown || {})).filter(([k]) => CRAFT[k]));
   // Fremde Flotte: genaue Schiffe, wenn das Radar sie kennt, sonst die gemeldete Menge auf die ueblichen Typen verteilt
   function foe(q, usual) { const s = q.radar?.ships; if (s && Object.keys(s).some(k => CRAFT[k])) return Object.fromEntries(Object.entries(s).filter(([k]) => CRAFT[k])); const n = Object.values(q.radar?.ships_by_role || {}).reduce((a, b) => a + (Number(b) || 0), 0), K = Object.keys(usual); return Object.fromEntries(K.map((k, i) => [k, Math.max(1, Math.round(n * [.7, .22, .08][i] || 1))])); }
-  return { warm, use(r) { R = r; }, orbit, parked, crew, tickOrbit, system, flights, tickSystem, count, foe, _d: { warm, group, shown, LANES, dim, store, todo, PARK, jets, get orb() { return orb; }, get sys() { return sys; } } };
+  return { warm, use(r) { R = r; }, orbit, parked, crew, tickOrbit, system, flights, tickSystem, count, foe, _d: { mem: () => ({ ...R.info.memory, prog: R.info.programs.length }), warm, group, shown, LANES, dim, store, todo, PARK, jets, get orb() { return orb; }, get sys() { return sys; } } };
 })();
