@@ -777,3 +777,66 @@ def test_order_bar_offers_boosts_and_the_goal_card_is_on_the_page(client, monkey
     hud = (V2 / "hud.js").read_text(encoding="utf-8")
     assert "v2_boost" in hud and "v2_goal" in hud
     assert 'id="goal"' in client.get("/v2").get_data(as_text=True)
+
+
+# ---------------------------------------------------------------- GC-V2-SPEED-001: switching planets
+
+def _second_planet(player_id: int, **levels) -> int:
+    conn = dbmod.db()
+    try:
+        row = dict(conn.execute("SELECT * FROM planets WHERE player_id = ? LIMIT 1;", (player_id,)).fetchone())
+        row.pop("id")
+        row.update(name="Zweite", is_homeworld=0, position=int(row["position"] or 1) % 15 + 1)
+        cur = conn.execute(f"INSERT INTO planets ({','.join(row)}) VALUES ({','.join('?' * len(row))})", list(row.values()))
+        planet_id = int(cur.lastrowid)
+        data = {"planet_id": planet_id, **levels}
+        conn.execute("DELETE FROM planet_buildings WHERE planet_id = ?;", (planet_id,))
+        conn.execute(f"INSERT INTO planet_buildings ({','.join(data)}) VALUES ({','.join('?' * len(data))})", list(data.values()))
+        conn.commit()
+        return planet_id
+    finally:
+        conn.close()
+
+
+def test_planet_switch_answers_everything_in_one_trip(client, monkeypatch):
+    other = _second_planet(client.uid, metal_mine=7)
+    assert client.post("/api/v2/planet", json={"planet_id": other}).status_code == 404  # flag off
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    body = client.post("/api/v2/planet", json={"planet_id": other}).get_json()
+    state = body["state"]
+    assert body["ok"] and state["active_planet_id"] == other
+    rows = {r["key"]: r for group in state["buildings_panel"].values() for r in group or []}
+    assert rows["metal_mine"]["level"] == 7 == body["levels"][str(other)]["metal_mine"]
+    assert [p["planet_id"] for p in body["planets"] if p["is_active"]] == [other] and len(body["planets"]) == 2
+    assert not {"codex", "battle_pass", "commander"} & set(state)
+    # same facts as the classic pair of requests
+    classic = client.get("/api/game-state?include_panel=1&panel_page=buildings").get_json()
+    for key in ("storage", "production_per_hour", "energy", "build_queue"):
+        assert classic[key] == state[key]
+
+
+def test_planet_switch_refuses_foreign_and_broken_ids(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    ok, err, info = models.create_user("v2_other", "secret123")
+    assert ok, err
+    mine = client.post("/api/v2/planet", json={"planet_id": _second_planet(client.uid)}).get_json()["state"]["active_planet_id"]
+    foreign = _second_planet(int(info["id"]))
+    for bad in ({"planet_id": foreign}, {"planet_id": 0}, {"planet_id": "x"}, {}, [1]):
+        res = client.post("/api/v2/planet", json=bad)
+        assert res.status_code == 400 and res.get_json()["ok"] is False
+    assert client.get("/api/game-state").get_json()["active_planet_id"] == mine
+
+
+def test_page_knows_the_levels_of_own_planets_only(client, monkeypatch):
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    other = _second_planet(client.uid, crystal_mine=4)
+    models.create_user("v2_other", "secret123")
+    html = client.get("/v2").get_data(as_text=True)
+    levels = json.loads(re.search(r'<script id="gc-v2"[^>]*>(.*?)</script>', html, re.S).group(1))["levels"]
+    assert levels[str(other)]["crystal_mine"] == 4 and len(levels) == 2
+
+
+def test_orders_wait_for_a_running_planet_switch():
+    live = (V2 / "live.js").read_text(encoding="utf-8")
+    assert "if (moving && url !== HOP) await moving;" in live
+    assert "run !== era && url !== HOP" in live
