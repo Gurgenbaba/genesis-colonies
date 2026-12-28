@@ -722,6 +722,51 @@ def test_reward_outlook_payout_clarity(wb_db):
         conn.close()
 
 
+def test_card_reads_every_list_once_and_rank_101_can_claim(wb_db):
+    """One read of the contributions per boss; places after the first hundred keep their reward."""
+    import game.world_boss as wb
+
+    last = _player("wb_last")
+    others = [_player(f"wb_many_{i}") for i in range(100)]
+    conn = db()
+    try:
+        begin_write_transaction(conn)
+        event_id = int(
+            spawn_world_boss("planet_eater", conn=conn, galaxy=1, system=1, position=1, announce=False)["event"]["id"]
+        )
+        now = time.time()
+        for i, pid in enumerate([*others, last]):
+            conn.execute(
+                """
+                INSERT INTO world_boss_contributions (
+                    event_id, player_id, alliance_id, damage, waves, last_attack_at, created_at, updated_at, alliance_xp
+                ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 0);
+                """,
+                (event_id, pid, 1000 - i, 1 + i, now, now, now),
+            )
+        conn.execute(
+            "UPDATE world_boss_events SET status = 'defeated', current_hp = 0, defeated_at = ?, "
+            "resonance_initiator_player_id = ?, finisher_player_id = ? WHERE id = ?;",
+            (now, others[1], others[2], event_id),
+        )
+        commit(conn)
+        sent = []
+        conn.set_trace_callback(sent.append)
+        card = wb.build_world_boss_payload(last, conn=conn)["events"][0]
+        conn.set_trace_callback(None)
+        assert sum("LEFT JOIN players p ON p.id = c.player_id" in q for q in sent) == 1
+        assert sum("SUM(c.damage)" in q for q in sent) == 1
+        assert card["player"]["can_claim"] and len(card["contributions"]) == 100
+        assert card["player"]["contribution"]["rank"] == card["reward_outlook"]["rank"] == 101
+        # what was handed on gives the same answer as reading again
+        event = wb.get_event_by_id(event_id, conn=conn)
+        assert card["recognition"] == wb.build_world_boss_recognition(event_id, conn=conn)
+        assert card["recognition"]["finisher"]["player_id"] == others[2]
+        assert card["reward_outlook"] == wb.build_player_reward_outlook(event, last, conn=conn)
+    finally:
+        conn.close()
+
+
 def test_schedule_expire_and_spawn(wb_db):
     conn = db()
     try:
