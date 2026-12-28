@@ -271,3 +271,82 @@ def test_changed_language_file_is_read_again(monkeypatch):
     after = i18n.get_locale_dict("fr")
     assert after is not before and after == before
     i18n.clear_locale_cache()
+
+
+def _call(app, monkeypatch, bundles, ids=(1, 2, 3, 4, 5, 6), lock=False, path="/api/x?since=1", player=7):
+    """One request that reads the same planets as ever; returns what was sent one by one."""
+    from flask import session
+
+    def read_ahead(self, keys, store):
+        bundles.append([key[1][0] for key in keys])
+        for key in keys:
+            store[key] = (reads.time.perf_counter(), None, 1, [{"n": 0}])
+        return True
+
+    monkeypatch.setattr(PgConnection, "read_ahead", read_ahead)
+    with app.test_request_context(path):
+        session["user_id"] = player
+        raw = RawConn()
+        conn = PgConnection(raw)
+        g.gc_pg_request_connection = conn
+        reads.enable_for_request(conn)
+        for i in ids:
+            conn.execute(PLANET, (i,))
+        if lock:
+            conn.execute("SELECT pg_advisory_xact_lock(1)")
+            for i in ids:
+                conn.execute(PLANET, (i,))
+        reads.keep_habit()
+        return raw.sent
+
+
+@pytest.fixture
+def habits(monkeypatch):
+    monkeypatch.delenv("GC_PG_REQUEST_READS", raising=False)
+    monkeypatch.delenv("GC_PG_READ_AHEAD", raising=False)
+    monkeypatch.setattr(reads, "_HABITS", type(reads._HABITS)())
+    app = Flask(__name__)
+    app.secret_key = "test"
+    return app
+
+
+def test_third_call_reads_ahead_also_behind_a_lock(habits, monkeypatch):
+    bundles = []
+    assert len(_call(habits, monkeypatch, bundles, lock=True)) == 13
+    assert len(_call(habits, monkeypatch, bundles, lock=True, path="/api/x?since=2")) == 13
+    assert bundles == []
+    sent = _call(habits, monkeypatch, bundles, lock=True)
+    assert bundles == [[3, 4, 5, 6], [1, 2, 3, 4, 5, 6]]  # the second bundle leaves after the lock, never before
+    assert len(sent) == 3
+
+
+def test_only_what_two_calls_in_a_row_needed_is_read_ahead(habits, monkeypatch):
+    bundles = []
+    _call(habits, monkeypatch, bundles, ids=(1, 2, 3, 4, 5, 6, 100))
+    _call(habits, monkeypatch, bundles, ids=(1, 2, 3, 4, 5, 6, 200))
+    _call(habits, monkeypatch, bundles, ids=(1, 2, 3, 4, 5, 6, 300))
+    assert bundles == [[3, 4, 5, 6]]
+    _call(habits, monkeypatch, bundles, player=8)  # another player knows nothing of it
+    assert len(bundles) == 1
+
+
+def test_idle_poll_stays_one_read_and_keeps_the_habit(habits, monkeypatch):
+    bundles = []
+    for _ in range(2):
+        _call(habits, monkeypatch, bundles)
+    for _ in range(3):
+        assert len(_call(habits, monkeypatch, bundles, ids=(1,))) == 1
+    assert bundles == []
+    _call(habits, monkeypatch, bundles)
+    assert bundles == [[3, 4, 5, 6]]
+
+
+def test_read_ahead_switch_and_limit(habits, monkeypatch):
+    bundles = []
+    for player in range(1, reads.MAX_HABITS + 9):
+        _call(habits, monkeypatch, bundles, player=player)
+    assert len(reads._HABITS) == reads.MAX_HABITS
+    monkeypatch.setenv("GC_PG_READ_AHEAD", "off")
+    for _ in range(4):
+        _call(habits, monkeypatch, bundles)
+    assert bundles == []

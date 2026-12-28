@@ -1,7 +1,7 @@
 """GC-PERF-V2-SERVER-001 on a real PostgreSQL: the request store changes the work, never the answer.
 
 Every read of the V2 page is asked three ways at one frozen moment (store off, on, on again) and has to
-come back equal. Then orders are placed with the store on and the next read has to show them.
+come back equal, also once the reads go out as a bundle. Then orders are placed with the store on and the next read has to show them.
 Runs in .github/workflows/pg-navigation-performance.yml.
 """
 
@@ -95,11 +95,53 @@ def test_answers_are_equal_with_and_without_the_store(client, monkeypatch):
         _get(client, path)
         plain = _get(client, path)
         monkeypatch.setenv("GC_PG_REQUEST_READS", "on")
-        for _ in range(2):
+        for _ in range(5):  # from the third call on the process reads ahead
             found = _differences(plain, _get(client, path))
             if found:
                 wrong[path] = found[:5]
     assert wrong == {}
+
+
+@requires_postgres
+def test_known_reads_travel_together_and_a_broken_one_does_no_harm(client, monkeypatch):
+    from game import db_pg, pg_request_reads
+
+    path = "/api/game-state?include_panel=1&panel_page=buildings&slim=1"
+    monkeypatch.setattr(pg_request_reads, "_HABITS", type(pg_request_reads._HABITS)())
+    sent, bundles = [], []
+    ahead = db_pg.PgConnection.read_ahead
+
+    def count_bundle(self, keys, store):
+        done = ahead(self, keys, store)
+        bundles.append((len(keys), done))
+        return done
+
+    import psycopg
+
+    execute = psycopg.Cursor.execute
+    monkeypatch.setattr(db_pg.PgConnection, "read_ahead", count_bundle)
+    monkeypatch.setattr(psycopg.Cursor, "execute", lambda self, *a, **k: (sent.append(1), execute(self, *a, **k))[1])
+    _get(client, path)
+    sent.clear()
+    _get(client, path)
+    alone = len(sent)
+    assert not bundles
+    sent.clear()
+    _get(client, path)
+    assert bundles and all(done for _n, done in bundles)
+    trips = len(sent) - sum(n for n, _done in bundles)
+    print(f"round trips {alone} -> {trips}, bundles {bundles}")
+    assert trips < alone * 0.6
+
+    # a read that can not work any more (as after a migration): the answer still comes, learning starts again
+    name = next(iter(pg_request_reads._HABITS))
+    for wave in pg_request_reads._HABITS[name]:
+        wave[("SELECT nothing FROM no_such_table;", (), ())] = 9
+    bundles.clear()
+    _get(client, path)
+    assert bundles[0][1] is False
+    assert not any("no_such_table" in key[0] for wave in pg_request_reads._HABITS.get(name, []) for key in wave)
+    _get(client, path)
 
 
 @requires_postgres
