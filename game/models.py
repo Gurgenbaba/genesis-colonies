@@ -352,6 +352,11 @@ def init_db() -> None:
         ("discord_username", "TEXT"),
         ("discord_avatar", "TEXT"),
         ("discord_email", "TEXT"),
+        # create_user() writes these (migration 131), so a fresh DB needs them.
+        ("notify_attack_sound", "TEXT NOT NULL DEFAULT '0.1'"),
+        ("notify_message_sound", "TEXT NOT NULL DEFAULT '0.1'"),
+        ("sfx_ui_sound", "TEXT NOT NULL DEFAULT '0.1'"),
+        ("sfx_combat_sound", "TEXT NOT NULL DEFAULT '0.1'"),
     ):
         try:
             cur.execute(f"ALTER TABLE users ADD COLUMN {col} {typedef};")
@@ -371,6 +376,15 @@ def init_db() -> None:
             FOREIGN KEY(id) REFERENCES users(id) ON DELETE CASCADE
         );
     """)
+    # Older players tables: migration 159 reads last_seen.
+    for col, typedef in (
+        ("banned_until", "INTEGER DEFAULT NULL"),
+        ("last_seen", "INTEGER NOT NULL DEFAULT 0"),
+    ):
+        try:
+            cur.execute(f"ALTER TABLE players ADD COLUMN {col} {typedef};")
+        except sqlite3.OperationalError:
+            pass
 
     # ------------------------------------------------------------
     # PLANETS
