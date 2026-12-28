@@ -990,7 +990,9 @@ def build_player_timeline(
             if major:
                 release_date = str(major.get("published_label") or "")
                 intro = _sanitize_player_text(major.get("body") or "")
-                if not intro or intro == _sanitize_player_text(major.get("title") or ""):
+                # The import stored its intro in one language; the reader gets it in theirs.
+                stored = _is_changelog_row(major) and intro == _major_release_intro(clean_label or version_label, locale="de")
+                if stored or not intro or intro == _sanitize_player_text(major.get("title") or ""):
                     intro = _major_release_intro(clean_label or version_label, locale=locale)
                 if pack_slice and pack_slice.get("intro") and _is_changelog_row(major):
                     intro = str(pack_slice["intro"]).strip()

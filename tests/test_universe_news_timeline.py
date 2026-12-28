@@ -133,6 +133,7 @@ def test_imported_changelog_is_readable_in_every_language(timeline_db):
     from game.universe_news_packs import get_pack_locale
 
     import_changelog_markdown(path=CHANGELOG)
+    intros = []
     for locale in ("de", "en", "ru"):
         pages = news_page_payload(locale=locale)["timeline"]
         versions = {v["version_tag"]: v for year in pages for v in year["versions"]}
@@ -141,7 +142,8 @@ def test_imported_changelog_is_readable_in_every_language(timeline_db):
         assert len(shown["added"]) == len(pack["added"]) and versions["v0.9.2"]["intro"] == pack["intro"]
         assert _sanitize_player_text(pack["added"][0]) in shown["added"]
         assert bool(versions["v0.5"]["sections"]) is (locale == "de")
-        assert versions["v0.5"]["intro"]
+        intros.append(versions["v0.5"]["intro"])
+    assert len(set(intros)) == 3 and all(intros)
 
 
 def test_whats_new_payload_latest_version(timeline_db):
