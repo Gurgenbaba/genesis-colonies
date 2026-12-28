@@ -544,13 +544,23 @@ def list_news(
             """,
             tuple(params),
         )
-        return [
-            _maybe_localize_entry(_row_to_entry(row), locale=locale, conn=conn)
-            for row in cur.fetchall()
-        ]
+        entries = [_row_to_entry(row) for row in cur.fetchall()]
+        bosses = _boss_events_of(entries, conn=conn)
+        return [_maybe_localize_entry(entry, locale=locale, conn=conn, boss_events=bosses) for entry in entries]
     finally:
         if own:
             conn.close()
+
+
+def _boss_events_of(entries: List[Dict[str, Any]], *, conn: sqlite3.Connection) -> Dict[int, Dict[str, Any]] | None:
+    """All boss events the news talk about in one read; one read per entry took over a second."""
+    from game.world_boss import get_events_by_ids, world_boss_news_ref
+
+    ids = {world_boss_news_ref(str(entry.get("source_ref") or ""))[1] for entry in entries if entry} - {0}
+    try:
+        return get_events_by_ids(ids, conn=conn) if ids else {}
+    except Exception:
+        return None  # every entry looks for itself
 
 
 def get_news_entry(
@@ -584,6 +594,7 @@ def _maybe_localize_entry(
     *,
     locale: str | None = None,
     conn: sqlite3.Connection | None = None,
+    boss_events: Dict[int, Dict[str, Any]] | None = None,
 ) -> Optional[Dict[str, Any]]:
     if not entry:
         return entry
@@ -600,7 +611,7 @@ def _maybe_localize_entry(
     try:
         from game.world_boss import localize_world_boss_news_entry
 
-        return localize_world_boss_news_entry(entry, locale=locale, conn=conn)
+        return localize_world_boss_news_entry(entry, locale=locale, conn=conn, events=boss_events)
     except Exception:
         return entry
 

@@ -99,6 +99,20 @@ def test_page_starts_the_opening_tasks_without_the_classic_shell(client, monkeyp
         conn.close()
 
 
+def test_inventory_hall_leaves_out_the_rolls_of_old_battles(client, monkeypatch):
+    import game.case_battles as cb
+
+    monkeypatch.setenv("GC_V2_WORLD", "on")
+    battle = {"id": 5, "status": "finished", "mode": "standard", "players": [], "rolls": [{"x": "y" * 1000}] * 50}
+    monkeypatch.setattr(cb, "case_battles_schema_ready", lambda conn: True)
+    monkeypatch.setattr(cb, "list_my_battles", lambda *a, **k: [dict(battle)])
+    answer = client.get("/api/v2/page/inventory")
+    mine = answer.get_json()["data"]["inventory"]["case_battles"]["mine"]
+    assert [b["id"] for b in mine] == [5] and "rolls" not in mine[0]
+    halls = "".join(p.read_text(encoding="utf-8") for p in V2.glob("*.js"))
+    assert ".rolls" not in halls  # a hall that shows them has to load them
+
+
 def test_page_has_exactly_one_state_poller(client, monkeypatch):
     monkeypatch.setenv("GC_V2_WORLD", "on")
     html = client.get("/v2").get_data(as_text=True)
