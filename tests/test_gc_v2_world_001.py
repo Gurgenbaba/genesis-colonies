@@ -569,7 +569,10 @@ def test_admin_rooms_read_known_addresses_and_leave_the_dangerous_ones_alone(cli
         for url in re.findall(r"'([^']+)'", urls):
             assert f"/api/admin/{url}" in readable
             assert client.get(f"/api/admin/{url}").get_json()["ok"], url
-    assert not re.search(r"wipe|reset|balance|migrations|grant-all|catchall|queues/clear|/delete", source.split("const ROOM")[1].replace("/ban|delete|wipe|reset|clear/", ""))
+    writes = re.findall(r"\$\{A\}([^`]+)`|A \+ '([^']+)'", source)
+    writes = {a or b for a, b in writes}
+    assert writes and {address.split("/")[0] for address in writes} == {"events", "queue", "fleet-mission-locks"}
+    assert not [address for address in writes if "delete" in address]
     # everything that changes something asks twice
     acts = re.findall(r"act\(t\((?:[^()]|\([^()]*\))*\)[^\n]*?(?=act\(|\] )", source)
     assert acts and all("sure: true" in act for act in acts)
