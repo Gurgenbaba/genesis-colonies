@@ -480,6 +480,9 @@
   "admin_maint_mode_off": "OFF",
   "admin_maint_mode_sidecar": "Sidecar",
   "admin_messages_broadcast_btn": "Send broadcast",
+  "admin_messages_broadcast_en_hint": "Optional: English version for everyone whose game is not set to German.",
+  "admin_messages_broadcast_subject_en": "Subject (English)",
+  "admin_messages_broadcast_body_en": "Message (English)",
   "admin_messages_broadcast_confirm": "Send system broadcast to all players",
   "admin_messages_broadcast_confirm_required": "Confirmation checkbox required.",
   "admin_messages_broadcast_hint": "Appears in inbox under System category (not MOTD).",
@@ -9686,5 +9689,14 @@
   "v2_titan_too_fast": "The flight could not be scored",
   "v2_titan_busy": "The flight is being scored",
   "v2_titan_failed": "That did not work, please try again",
-  "v2_titan_max_level": "Highest level reached"
+  "v2_titan_max_level": "Highest level reached",
+  "discord_ask_title": "Connect your Discord",
+  "discord_ask_lead": "One click and you are part of everything that happens in Genesis Colonies.",
+  "discord_ask_news": "Hear about new versions and events first",
+  "discord_ask_games": "Win Timekeeper on Discord every day on the beta",
+  "discord_ask_help": "Quick help and a direct line to the team",
+  "discord_ask_link": "Connect Discord",
+  "discord_ask_none": "I have no Discord or do not want to connect it",
+  "discord_ask_continue": "Continue",
+  "discord_ask_error": "That did not work. Please try again."
 }

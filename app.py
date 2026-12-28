@@ -1946,6 +1946,22 @@ def _home_url() -> str:
 
 
 @app.context_processor
+def inject_discord_ask():
+    """GC-DISCORD-ASK-001: after signing in, ask once per page load until linked or declined."""
+    user_id = session.get("user_id")
+    if not user_id or session.get("discord_ask_done") == int(user_id) or request.endpoint in ("discord_welcome", "options_view"):
+        return {"DISCORD_ASK": False}
+    try:
+        ask = discord_auth_logic.discord_ask_needed(int(user_id))
+    except Exception:
+        logger.exception("discord ask check failed")
+        return {"DISCORD_ASK": False}
+    if not ask and discord_auth_logic.discord_oauth_configured():
+        session["discord_ask_done"] = int(user_id)
+    return {"DISCORD_ASK": generate_csrf_token() if ask else ""}
+
+
+@app.context_processor
 def inject_v2_shell():
     """Signed-out pages (login, register, legal, ...) sit in the 3D scene once the world is on for everyone."""
     from game.v2_world import THREE_JS_URL, v2_world_mode
@@ -2022,12 +2038,18 @@ def auth_discord_link_start():
         return redirect(url_for("options_view"))
 
     state = discord_auth_logic.start_oauth_session(session, link=True)
+    # The sign-in reminder sends the player back to the game instead of the options page.
+    session["discord_link_home"] = str(request.args.get("back") or "") == "game"
     return redirect(discord_auth_logic.build_authorize_url(state))
+
+
+def _discord_link_done_url() -> str:
+    return _home_url() if session.pop("discord_link_home", False) else url_for("options_view")
 
 
 def _discord_callback_redirect_on_error(is_link: bool, target: str = ""):
     if is_link and session.get("user_id"):
-        return redirect(url_for("options_view"))
+        return redirect(_discord_link_done_url())
     return redirect(url_for("login", network_target=target) if target else url_for("login"))
 
 
@@ -2065,13 +2087,13 @@ def auth_discord_callback():
         if not ok:
             msg = T(err_key) if err_key and T(err_key) != err_key else T("discord_link_failed")
             flash(msg, "error")
-            return redirect(url_for("options_view"))
+            return redirect(_discord_link_done_url())
 
         if err_key == "discord_already_linked":
             flash(T("discord_already_linked"), "info")
         else:
             flash(T("msg_discord_link_success"), "success")
-        return redirect(url_for("options_view"))
+        return redirect(_discord_link_done_url())
 
     ok, err_key, user = discord_auth_logic.complete_discord_callback(
         code,
@@ -2632,7 +2654,7 @@ def research_view():
 def v2_world_view():
     """GC-V2-WORLD-001: 3D world on the live game APIs. Flag off -> 404."""
     from game.titan_missions import is_titan_missions_enabled_for
-    from game.v2_world import THREE_JS_URL, build_v2_pages, build_v2_texts, is_v2_world_enabled_for
+    from game.v2_world import THREE_JS_URL, build_v2_levels, build_v2_pages, build_v2_texts, is_v2_world_enabled_for
 
     user_id = int(session["user_id"])
     if not is_v2_world_enabled_for(user_id):
@@ -2643,7 +2665,7 @@ def v2_world_view():
     return render_template(
         "v2_world.html",
         three_js_url=THREE_JS_URL,
-        v2_boot={"csrf": generate_csrf_token(), "player_id": user_id, "text": build_v2_texts(), "pages": build_v2_pages(), "alarm": get_notify_sound_settings(user_id).get("notify_attack_sound", 0), "titans": is_titan_missions_enabled_for(user_id)},
+        v2_boot={"csrf": generate_csrf_token(), "player_id": user_id, "text": build_v2_texts(), "pages": build_v2_pages(), "levels": build_v2_levels(user_id), "alarm": get_notify_sound_settings(user_id).get("notify_attack_sound", 0), "titans": is_titan_missions_enabled_for(user_id)},
     )
 
 
@@ -2659,6 +2681,46 @@ def api_v2_page(key: str):
         abort(404)
     note_v2_visit(key, user_id)
     return jsonify({"ok": True, "data": data, "text": v2_page_texts(key)})
+
+
+@app.route("/api/v2/planet", methods=["POST"])
+@require_login_api
+def api_v2_planet():
+    """GC-V2-SPEED-001: switch the active planet and answer with everything the 3D colony shows, in one trip."""
+    from game.galaxy import sync_galaxy_view_session_for_planet
+    from game.planet_evolution.repository import get_context_planet
+    from game.planet_evolution.service import list_player_planets_for_switcher, set_active_planet
+    from game.planet_visuals import apply_herocard_urls_to_switcher_planets
+    from game.v2_world import build_v2_levels, is_v2_world_enabled_for
+
+    user_id = int(session["user_id"])
+    if not is_v2_world_enabled_for(user_id):
+        abort(404)
+    data = request.get_json(silent=True)
+    try:
+        planet_id = int((data if isinstance(data, dict) else {}).get("planet_id") or 0)
+    except (TypeError, ValueError):
+        planet_id = 0
+    if planet_id <= 0:
+        return jsonify({"ok": False, "reason": "missing_planet_id"}), 400
+    ok, reason = set_active_planet(user_id, planet_id)
+    if not ok:
+        return jsonify({"ok": False, "reason": reason, "retry": reason == "lock_busy"}), 409 if reason == "lock_busy" else 400
+    state, _ = _build_game_state_payload(
+        include_panel=True, finish_source="game_state_panel", force_include_panel=True, panel_page="buildings"
+    )
+    for unused in ("codex", "battle_pass", "commander"):  # large, and the halls load them themselves
+        state.pop(unused, None)
+    conn = db()
+    try:
+        sync_galaxy_view_session_for_planet(session, get_context_planet(user_id, conn=conn))
+        planets = apply_herocard_urls_to_switcher_planets(
+            list_player_planets_for_switcher(user_id, conn=conn), versioned_static_url
+        )
+        levels = build_v2_levels(user_id, conn=conn)
+    finally:
+        conn.close()
+    return jsonify({"ok": True, "state": state, "planets": planets, "levels": levels})
 
 
 @app.route("/api/v2/visit/<key>", methods=["POST"])
@@ -11132,6 +11194,17 @@ def api_options_account_reset():
         status = 409 if err == "options_error_safety_blockers" else 400
         return _options_api_response(False, err, data, status)
     return _options_api_response(True, err, data)
+
+
+@app.route("/api/account/discord-ask-off", methods=["POST"])
+@require_login_api
+def api_account_discord_ask_off():
+    pid = _current_player_id()
+    if not pid:
+        return _options_api_response(False, "not_logged_in", None, 401)
+    discord_auth_logic.set_discord_ask_off(int(pid))
+    session["discord_ask_done"] = int(session["user_id"])
+    return jsonify({"ok": True})
 
 
 @app.route("/api/account/unlink-discord", methods=["POST"])
