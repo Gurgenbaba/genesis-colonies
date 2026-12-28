@@ -351,7 +351,7 @@ function flight(R) {
     big.textContent = '×' + m.toFixed(2); pay.textContent = C.dur(R.bet_sec * m); go.disabled = m < 1.01; if (p >= 1) settle(true); else if (auto >= 1.01 && m >= auto) settle(false); })();
 }
 const reload = plain => D ? update(true, plain === true) : null;
-const SIZE = { bay: 27, podium: 15, council: 20, get bridge() { return Halls.wall; }, star: 999, table: 99 };
+const SIZE = { get bay() { return Halls.shelf; }, podium: 15, council: 20, get bridge() { return Halls.wall; }, star: 999, table: 99 };
 // Was der Raum von einem Eintrag zeigt. Aendert sich davon nichts, bleibt der Raum stehen und nur die Schrift wird neu.
 const LOOKS = ['id', 'kind', 'img', 'tint', 'dim', 'ready', 'big', 'hero', 'back', 'titan', 'mods', 'globe', 'ship', 'house', 'empty', 'me', 'x', 'y', 'links', 'paths', 'state', 'ext', 'px', 'py', 'scale', 'busy', 'lv'];
 function draw(keep) {
@@ -371,7 +371,7 @@ function scenery(spec, look) {
 }
 function arrive() { if (!D?.view) return; tags(); if (D.view.sift) sieve(); if (D.view.skel) return; const f = wish; wish = null; if (f && D.map[f]) focus(f); else if (f && D.old) wish = f; else if (D.item && Halls.now?.at[D.item]) { World.focus(D.item); Halls.trace(D.item); } if (D?.cheer) { Halls.cheer(D.cheer); D.cheer = null; } }
 function tags() { // vorhandene Schilder bleiben stehen, damit nichts flackert
-  if (!D?.view || C.view() !== 'hall') return; /* der naechste Raum laedt noch */ const box = $('#labels'), H = Halls.now, few = D.view.items.length <= 10, old = new Map([...box.querySelectorAll('[data-h]')].map(e => [e.dataset.h, e])); if (D.view.scene === 'bridge') { World.unlabel(() => true); box.innerHTML = ''; return; }
+  if (!D?.view || C.view() !== 'hall') return; /* der naechste Raum laedt noch */ const box = $('#labels'), H = Halls.now, few = Object.keys(H.at).length <= 10, old = new Map([...box.querySelectorAll('[data-h]')].map(e => [e.dataset.h, e])); if (D.view.scene === 'bridge') { World.unlabel(() => true); box.innerHTML = ''; return; }
   for (const id in H.at) { const it = D.map[id]; if (!it) continue; let e = old.get(id); old.delete(id); const cls = `tag ${few || D.view.scene === 'podium' || D.view.tree || it.big || it.kind === 'seat' ? 'big' : ''} ${it.dim ? 'none' : ''} ${it.ready ? 'up' : ''} ${it.me ? 'own' : ''} ${D.view.tree ? 'node ' + it.state + (it.ext ? ' ext' : '') : ''}`, html = `<span>${esc(it.label ? it.label + '. ' : '')}${esc(it.name)}</span>${it.value !== undefined && it.value !== '' && it.value !== null ? `<b>${esc(typeof it.value === 'number' ? n(it.value) : it.value)}</b>` : ''}`;
     if (!e) { e = document.createElement('button'); e.dataset.h = id; box.append(e); World.label('h' + id, { el: e, view: 'hall', t: 'h', k: id }); } if (e.className !== cls) e.className = cls; if (e._h !== html) { e.innerHTML = e._h = html; e.setAttribute('aria-label', it.name); } }
   World.unlabel(l => l.t !== 'h' || old.has(l.k));

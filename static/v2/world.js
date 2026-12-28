@@ -321,7 +321,7 @@ const World = (() => {
   let tick = 0, ease = 1, eased = 0; const taken = [];
   function dodge(l, x, y) {
     if (l.w) x = l.w > W - 12 ? W / 2 : clamp(x, l.w / 2 + 6, W - l.w / 2 - 6); else return [x, y];
-    let to = y; const way = Halls.now?.spec.scene === 'table' ? 1 : -1; for (let i = 0; i < 14; i++) { const hit = taken.find(q => Math.abs(q[0] - x) < (q[2] + l.w) / 2 + 3 && Math.abs(q[1] - to) < (q[3] + l.h) / 2 + 2); if (!hit) break; to = hit[1] + way * ((hit[3] + l.h) / 2 + 2.5); }
+    let to = y; const free = x, side = () => { x = W <= 820 && to > 190 && to < 262 ? Math.min(free, W - 78 - l.w / 2) : free; }; /* auf dem Handy sitzt rechts oben die Planetenwahl */ side(); const way = Halls.now?.spec.scene === 'table' ? 1 : -1; for (let i = 0; i < 14; i++) { const hit = taken.find(q => Math.abs(q[0] - x) < (q[2] + l.w) / 2 + 3 && Math.abs(q[1] - to) < (q[3] + l.h) / 2 + 2); if (!hit) break; to = hit[1] + way * ((hit[3] + l.h) / 2 + 2.5); side(); }
     taken.push([x, to, l.w, l.h]); l.up = l.up === undefined ? to - y : l.up + (to - y - l.up) * ease; return [x, y + l.up];
   }
   function paintLabels() {
