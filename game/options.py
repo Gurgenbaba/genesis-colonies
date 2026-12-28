@@ -110,12 +110,35 @@ def check_sensitive_rate_limit(player_id: int, kind: str) -> bool:
     return True
 
 
+_ACCOUNT_OPTIONS_READY_FOR: set = set()  # PostgreSQL databases this process already checked
+_ACCOUNT_OPTIONS_COLUMNS = (
+    "email", "notify_attack_sound", "notify_message_sound", "sfx_ui_sound", "sfx_combat_sound",
+    "default_spy_probes", "buildings_ui_mode", "buildings_ui_choice_done",
+)
+
+
 def ensure_account_options_schema(conn=None) -> None:
     """Idempotent schema for tests and fresh DBs."""
+    from .db import get_db_backend, table_exists
+
+    # Every page reads these settings: on PostgreSQL the DDL (it locks users) runs only when something is missing.
+    target = os.environ.get("DATABASE_URL", "") if get_db_backend() == "postgres" else ""
+    if target and target in _ACCOUNT_OPTIONS_READY_FOR:
+        return
     own = conn is None
     c = conn or db()
     cur = c.cursor()
     try:
+        if (
+            target
+            and all(column_exists(c, "users", col) for col in _ACCOUNT_OPTIONS_COLUMNS)
+            and table_exists(c, "account_audit_log")
+            and index_exists(c, "idx_users_email_lower")
+            and index_exists(c, "idx_account_audit_player")
+        ):
+            ensure_account_safety_schema(c)
+            _ACCOUNT_OPTIONS_READY_FOR.add(target)
+            return
         ensure_column(c, "users", "email", "TEXT")
         ensure_column(
             c, "users", "notify_attack_sound", "TEXT NOT NULL DEFAULT '0.1'"

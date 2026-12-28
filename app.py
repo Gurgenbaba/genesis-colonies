@@ -644,6 +644,10 @@ def _is_landing_request() -> bool:
     return str(request.endpoint or "") == "landing"
 
 
+def _is_v2_world_request() -> bool:
+    return str(request.endpoint or "") == "v2_world_view"
+
+
 @app.context_processor
 def inject_globals():
     auth_user = None
@@ -668,7 +672,8 @@ def inject_globals():
     # shell keeps GAME_SETTINGS from the full page. Avoid two redundant pool
     # checkouts before the lightweight-layout guards below.
     pjax_layout = _is_pjax_request()
-    simple_layout = _is_lightweight_layout_request()
+    # The V2 page brings its own data: the shell of the classic view (rank, HUD, codex, news) cost 45 reads for nothing.
+    simple_layout = _is_lightweight_layout_request() or _is_v2_world_request()
 
     # current user (safe)
     try:
@@ -2676,6 +2681,16 @@ def v2_world_view():
     from game.options import get_notify_sound_settings
 
     comeback = comeback_pending(user_id)
+    try:  # the first page of a new player starts the opening tasks
+        from game.live_state import initiation_for_game_state
+
+        conn = db()
+        try:
+            initiation_for_game_state(user_id, conn=conn)
+        finally:
+            conn.close()
+    except Exception:
+        app.logger.exception("initiation start failed on /v2")
 
     return render_template(
         "v2_world.html",

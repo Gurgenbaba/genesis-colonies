@@ -194,10 +194,11 @@ def test_switch_off_and_scope(monkeypatch):
     app = Flask(__name__)
     for path, kwargs, wanted in (
         ("/api/x", {}, True),
+        ("/v2", {}, True),
+        ("/overview", {}, False),
         ("/api/x", {"method": "POST"}, False),
         ("/api/admin/x", {}, False),
         ("/api/ws", {"headers": {"Upgrade": "websocket"}}, False),
-        ("/v2", {}, False),
     ):
         with app.test_request_context(path, **kwargs):
             assert reads.wanted_for_request() is wanted
