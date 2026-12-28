@@ -217,8 +217,11 @@ def on_attack_arrival(movement: Mapping[str, Any], *, defender_id: int, conn, no
     """Let the stationed fleet leave if its owner wants that. Call before the fight reads the planet.
 
     Returns ``{}`` (fleet stays by rule), ``{"evade": {...}}`` (gone) or ``{"evade_failed": {...}}``
-    (wanted to leave but could not). Any error is undone and means: the fleet stays and fights.
+    (wanted to leave but could not). An error is undone and means: the fleet stays and fights. A
+    lock conflict is raised instead, then the whole attack is tried again (GC-COMBAT-ONCE-002).
     """
+    from .db import is_retryable_db_error
+
     if not enabled_for(defender_id) or not schema_ready(conn):
         return {}
     point = f"gc_fleet_evade_{int(movement['id'])}"
@@ -227,10 +230,12 @@ def on_attack_arrival(movement: Mapping[str, Any], *, defender_id: int, conn, no
         out = _evade(movement, defender_id=int(defender_id), conn=conn, now=now)
         conn.execute(f"RELEASE SAVEPOINT {point}")
         return out
-    except Exception:
-        logger.exception("fleet evade failed, fleet stays attack=%s", movement["id"])
+    except Exception as exc:
         conn.execute(f"ROLLBACK TO SAVEPOINT {point}")
         conn.execute(f"RELEASE SAVEPOINT {point}")
+        if is_retryable_db_error(exc):
+            raise
+        logger.exception("fleet evade failed, fleet stays attack=%s", movement["id"])
         return {}
 
 

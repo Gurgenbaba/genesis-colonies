@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import sqlite3
 import time
 
 import pytest
@@ -278,6 +279,28 @@ def test_an_error_undoes_everything_and_the_fleet_fights(world, monkeypatch):
     assert not _flights(conn, other) and theirs["defending_ships"] == FLEET
     looted = _reports(me[0])[0][1]["loot"].get("fuel_cells") or 0
     assert _fuel(conn, other[1]) + looted >= 1_000_000
+
+
+def test_a_lock_conflict_delays_the_attack_instead_of_costing_the_escape(world, monkeypatch):
+    conn, me, other = world
+    _colony(conn, other)
+    _setup(conn, other, "evade_always")
+    original = fe._insert_movement
+
+    def conflict(*_a, **_k):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(fe, "_insert_movement", conflict)
+    ok, reason, result = _send(conn, me, other, dict(STRONG))
+    assert ok, reason
+    fleet_id = result["fleet"]["id"]
+    _arrive(conn, me, fleet_id)
+    status = "SELECT status FROM fleet_movements WHERE id = ?;"
+    assert conn.execute(status, (fleet_id,)).fetchone()["status"] == "outbound"
+    assert not _flights(conn, other) and get_planet_ships(other[1], conn=conn) == FLEET
+    monkeypatch.setattr(fe, "_insert_movement", original)
+    _arrive(conn, me, fleet_id)
+    assert len(_flights(conn, other)) == 1 and not get_planet_ships(other[1], conn=conn)
 
 
 def test_only_ships_leave_and_a_planet_without_ships_does_nothing(world):
