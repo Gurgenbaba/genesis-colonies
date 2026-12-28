@@ -42,6 +42,6 @@
 <script id="gc-v2" type="application/json">{{ v2_boot|tojson }}</script>
 <script>window.GC_V2_FLASH = {{ get_flashed_messages(with_categories=true)|tojson }}; window.GC_V2_MESHES = {{ {"ships": asset("v2/meshes/ships.bin"), "city": asset("v2/meshes/city.bin"), "deck": asset("v2/meshes/deck.bin")}|tojson }}; window.GC_V2_PACKS = {{ {"gear": asset("v2/meshes/gear.bin"), "loot": asset("v2/meshes/loot.bin")}|tojson }}; window.GC_V2_TITANS = { {% for k in ('ancient_leviathan', 'planet_eater', 'rogue_ai_nexus', 'void_titan') %}{{ k }}: {{ (asset("v2/meshes/titan_" ~ k ~ ".bin"))|tojson }}, {% endfor %}};</script>
 <script src="{{ asset('vendor/three-0.147.0.min.js') }}"></script>
-{% for name in ('core', 'mesh', 'models', 'titans', 'grow', 'gear', 'fit', 'halls', 'dig', 'life', 'show', 'war', 'space', 'world', 'titansim', 'ride', 'pages', 'voice', 'comeback', 'decks', 'hud', 'sheet', 'duel', 'live') %}<script src="{{ asset('v2/' ~ name ~ '.js') }}"></script>
+{% for name in ('core', 'mesh', 'models', 'titans', 'grow', 'gear', 'fit', 'halls', 'dig', 'life', 'show', 'war', 'space', 'world', 'titansim', 'ride', 'pages', 'voice', 'comeback', 'decks', 'hud', 'sheet', 'duel', 'live') %}{% if name == 'decks' and v2_boot.pages.list|selectattr('key', 'equalto', 'admin')|list %}<script src="{{ asset('v2/desk.js') }}"></script>{% endif %}<script src="{{ asset('v2/' ~ name ~ '.js') }}"></script>
 {% endfor %}</body>
 </html>
