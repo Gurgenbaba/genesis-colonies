@@ -573,6 +573,8 @@ def test_admin_rooms_read_known_addresses_and_leave_the_dangerous_ones_alone(cli
     writes = {a or b for a, b in writes}
     assert writes and {address.split("/")[0] for address in writes} == {"events", "queue", "fleet-mission-locks"}
     assert not [address for address in writes if "delete" in address]
+    # lists hang on the wall of screens: there every entry shows its name, also with more than ten of them
+    assert "{ ...base, scene: 'bridge', ...v," in (V2 / "decks.js").read_text(encoding="utf-8")
     # everything that changes something asks twice
     acts = re.findall(r"act\(t\((?:[^()]|\([^()]*\))*\)[^\n]*?(?=act\(|\] )", source)
     assert acts and all("sure: true" in act for act in acts)
