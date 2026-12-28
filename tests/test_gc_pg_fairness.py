@@ -25,6 +25,7 @@ from game import fleet_evade as fe
 from game.db import db
 from game.fleet import add_planet_ships, get_planet_ships, process_fleet_tick, send_fleet
 from game.models import init_db
+from game.presence_store import set_presence_last_seen
 from tests.test_combat_types import _new_player, _reports, _send
 
 BACKEND = os.environ.get("GC_FAIRNESS_TEST_BACKEND", "").strip().lower()
@@ -113,7 +114,7 @@ def _score(conn, player, total):
         """,
         (player[0], str(total)),
     )
-    conn.execute("UPDATE players SET last_seen = ? WHERE id = ?;", (int(time.time()), player[0]))
+    set_presence_last_seen(conn, player[0], last_seen=int(time.time()))  # inactive players never cost honour
     conn.commit()
 
 
