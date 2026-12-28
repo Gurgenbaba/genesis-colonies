@@ -108,6 +108,16 @@ def touch_player_online(player_id: int) -> None:
         if backend == "postgres":
             conn.execute("SET LOCAL lock_timeout = '250ms'")
 
+        from .comeback_event import may_be_return, note_return
+
+        if may_be_return(previous_seen, need_roster, now):
+            _run_optional_savepoint(
+                conn,
+                name="gc_presence_comeback",
+                callback=lambda: note_return(conn, pid, previous_seen, on_roster=need_roster, now=now),
+                failure_message="comeback note_return failed player=%s — presence preserved",
+                player_id=pid,
+            )
         touch_presence(
             conn,
             pid,

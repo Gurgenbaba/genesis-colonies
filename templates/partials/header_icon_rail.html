@@ -34,6 +34,19 @@
     </div>
   </div>
 
+  {% set _comeback = comeback_entry() %}
+  {% if _comeback and _comeback['count'] %}
+  <a class="gc-header-icon-btn"
+     href="{{ url_for('comeback_view') }}"
+     data-gc-nav
+     data-pjax
+     title="{{ T('comeback_title') }}"
+     aria-label="{{ T('comeback_title') }}">
+    <span class="gc-header-icon-btn__glyph" aria-hidden="true">🎁</span>
+    <span class="gc-nav-badge gc-nav-badge--alert gc-header-icon-btn__badge" data-comeback-badge>{{ _comeback['count'] }}</span>
+  </a>
+  {% endif %}
+
   <a class="gc-header-icon-btn"
      href="{{ url_for('login_rewards_view') }}"
      data-gc-nav
