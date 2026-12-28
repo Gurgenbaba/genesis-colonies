@@ -37,3 +37,41 @@ def test_an_unknown_message_falls_back_to_the_error_code():
     source = (ROOT / "static" / "v2" / "live.js").read_text(encoding="utf-8")
     why = next(line for line in source.splitlines() if line.startswith("const why = "))
     assert "why({ error: r.error })" in why
+
+
+def _live():
+    return (ROOT / "static" / "v2" / "live.js").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("locale", LOCALES)
+def test_mail_and_referral_refusals_have_their_own_sentence(locale):
+    from game.v2_pages import V2_PAGE_TEXTS
+
+    text = json.loads((ROOT / "locales" / f"{locale}.json").read_text(encoding="utf-8"))
+    for key in ("cooldown", "recipient_not_found", "recipient_ambiguous", "validation"):
+        assert " " in text["messages.error_" + key], key
+    assert "messages.error_cooldown".startswith(V2_PAGE_TEXTS["messages"])
+    for code, key in re.findall(r"(\w*referral\w*): '(referral_err_\w+)'", _live()):
+        assert text[key].strip(), code
+
+
+def test_expeditions_are_only_offered_at_the_expedition_slot():
+    # the server refuses them on every other position (mission_blocked_not_expedition_slot)
+    block = _live().split("function missions(p)", 1)[1].split("const BEST", 1)[0]
+    assert block.count("'expedition'") == 1 and "s.position === 16) return ['expedition']" in block
+
+
+def test_a_refused_alliance_broadcast_is_an_answer_not_a_crash(monkeypatch):
+    import app as gc_app
+
+    def refuse(user_id, source, mutate):
+        return gc_app.jsonify({"ok": False, "reason": "no_recipients"}), 400
+
+    monkeypatch.setattr(gc_app, "_run_alliance_mutation", refuse)
+    with gc_app.app.test_request_context("/api/alliance/broadcast", method="POST", json={"subject": "Orders", "body": "Hello all"}):
+        gc_app.session["user_id"] = 1
+        view = gc_app.api_alliance_broadcast
+        while hasattr(view, "__wrapped__"):
+            view = view.__wrapped__
+        body, status = view()
+    assert status == 400 and body.get_json()["reason"] == "no_recipients"

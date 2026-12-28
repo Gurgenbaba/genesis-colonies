@@ -4126,6 +4126,8 @@ def api_alliance_broadcast():
         )
 
     resp = _run_alliance_mutation(user_id, "api_alliance_broadcast", mutate)
+    if isinstance(resp, tuple):  # refused: answer and status code
+        return resp
     payload = resp.get_json()
     if payload and payload.get("ok"):
         payload["broadcast_count"] = sent_holder["count"]
