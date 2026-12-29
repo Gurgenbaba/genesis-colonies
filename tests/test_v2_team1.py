@@ -110,3 +110,15 @@ def test_report_is_opened_only_when_the_card_can_be_seen():
 
 def test_recall_needs_a_second_press():
     assert "data-turn=\"${m.movement_id}\"" in LIVE and "data-recall=\"${m.movement_id}\"" not in LIVE
+
+
+def test_quick_targets_and_coordinates_field():
+    code = between("const near = () =>", "function drawPop(placeIt)")
+    html = run_js(
+        "const bare=c=>String(c).replace(/[\\[\\]]/g,''),coords=p=>p.coordinates_formatted.match(/\\d+/g).map(Number),esc=String,t=String,"
+        "G={gs:{active_planet_id:1},planets:[{planet_id:1,name:'A',coordinates_formatted:'[3:50:14]'},{planet_id:2,name:'B',coordinates_formatted:'[4:7:3]'}]},"
+        f"home=()=>G.planets[0];{code};console.log(JSON.stringify(near()))"
+    )
+    assert 'data-far="4:7:3"' in html and 'data-far="3:50:16"' in html
+    assert 'data-far="3:50:14"' not in html, "the planet itself is no target"
+    assert "$('#coord').inputMode = 'decimal'" in LIVE
