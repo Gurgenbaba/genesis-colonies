@@ -360,5 +360,6 @@ button.busy:not(.tag)::after{content:"";position:absolute;inset:auto 0 0;width:a
 /* iPhone: a field below 16px makes Safari zoom the whole page in, and it stays that way */
 @media(pointer:coarse){input:not([type=range]):not([type=checkbox]),select,textarea{font-size:16px!important}}
 /* team 3 */
+#labels .tag.aim span{transition:none}
 @media(pointer:coarse),(max-width:820px){#labels .tag:not(.hint)::before{content:"";position:absolute;inset:-7px -8px}}
 #labels.close .tag[data-b] span{transition:none;max-width:200px;padding:0 9px;background:#07111fd0}

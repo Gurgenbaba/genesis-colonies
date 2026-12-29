@@ -23,7 +23,7 @@ const World = (() => {
   for (const k in CAM) { const h = CAM[k].home; CAM[k].cur = h.slice(); CAM[k].to = h.slice(); }
   const labels = new Map();
   // Hochformat: steiler und etwas weiter weg, sonst stehen alle Gebaeude in einem schmalen Streifen hintereinander und der halbe Schirm ist Himmel
-  const WIDE = CAM.colony.home, TALL = [0, 8, -5, 114, 0, 1.17];
+  const WIDE = CAM.colony.home, TALL = [0, 3, -5, 114, 0, 1.17];
   function stand() { const c = CAM.colony, h = cam.aspect < .8 ? TALL : WIDE; if (c.home === h) return; const still = c.to.every((v, i) => v === c.home[i]); c.home = h; if (still) { c.to = h.slice(); if (view !== 'colony') c.cur = h.slice(); } }
 
   // ---------- Kolonie ----------
@@ -176,6 +176,7 @@ const World = (() => {
   // ---------- Feste Teile aller Gebaeude: je Stoff ein Netz ----------
   // Einzeln waeren es weit ueber hundert Zeichenaufrufe je Bild und ebenso viele je Schattenbild. Die Einzelteile bleiben unsichtbar stehen, Umriss und
   // Hoehe lesen sie weiter. Aendert sich ein Gebaeude, faellt es sofort aus den Netzen heraus und kommt nach seiner Bewegung Stoff fuer Stoff wieder hinein.
+  const BIAS = 32; // Hoehe des Sockels reist als Anteil davon in den Punkten mit, siehe core.js und grow.js
   const eyes = new T.Frustum(), sight = new T.Matrix4(), seal = m => { const A = m.geometry.attributes; return [m.material.uuid, m.castShadow, !!m.geometry.index, ...Object.keys(A).sort().map(k => k + A[k].itemSize + A[k].array.constructor.name)].join(); };
   function solid(b) { // was sich an diesem Gebaeude nie bewegt
     if (b.fix) return b.fix; const L = b.fix = [], go = new Set(b.a.map(e => e[0])), walk = o => { if (go.has(o) || o === b.hit || !o.visible) return; const A = o.isMesh && !o.isInstancedMesh && o.material.visible !== false && o.geometry.attributes; if (A && (A.aO?.itemSize === 4 || A.color?.itemSize === 4 || o.material.isShaderMaterial)) L.push(o); o.children.forEach(walk); }; walk(b.g); return L;
@@ -184,7 +185,7 @@ const World = (() => {
     const A0 = E[0][2].geometry.attributes, first = E[0][2], n = E.reduce((s, e) => s + e[2].geometry.attributes.position.count, 0), ni = first.geometry.index ? E.reduce((s, e) => s + e[2].geometry.index.count, 0) : 0, out = {}, I = ni ? new (n > 65535 ? Uint32Array : Uint16Array)(ni) : null, part = []; let v = 0, q = 0;
     for (const k in A0) out[k] = new A0[k].array.constructor(n * A0[k].itemSize);
     for (const [k, b, m] of E) {
-      m.updateWorldMatrix(true, false); const e = m.matrixWorld.elements, A = m.geometry.attributes, c = A.position.count, ix = m.geometry.index?.array, base = clamp(e[13] / 32), last = part[part.length - 1], cnt = ix ? ix.length : c;
+      m.updateWorldMatrix(true, false); const e = m.matrixWorld.elements, A = m.geometry.attributes, c = A.position.count, ix = m.geometry.index?.array, base = clamp(e[13] / BIAS), last = part[part.length - 1], cnt = ix ? ix.length : c;
       if (last?.k === k) last.n += cnt; else part.push({ k, b, from: ix ? q : v, n: cnt });
       for (const a in out) { const S = A[a].array, w = A[a].itemSize, D = out[a], o = v * w; D.set(S, o);
         if (a === 'position') for (let i = 0; i < c; i++) { const j = i * w, x = S[j], y = S[j + 1], z = S[j + 2]; D[o + j] = e[0] * x + e[4] * y + e[8] * z + e[12]; D[o + j + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; D[o + j + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; }
@@ -370,23 +371,23 @@ const World = (() => {
   let tick = 0, ease = 1, eased = 0; const taken = [];
   let busy = 0; function dodge(l, x, y) {
     if (l.w) x = l.w > W - 12 ? W / 2 : clamp(x, l.w / 2 + 6, W - l.w / 2 - 6); else return [x, y];
-    let to = y; const free = x, side = () => { x = W <= 820 && busy && to > 190 && to < 262 ? Math.min(free, W - 142 - l.w / 2) : free; }; /* auf dem Handy sitzt rechts oben die Auftragsliste */ side(); const way = Halls.now?.spec.scene === 'table' ? 1 : -1; for (let i = 0; i < 14; i++) { const hit = taken.find(q => Math.abs(q[0] - x) < (q[2] + l.w) / 2 + 3 && Math.abs(q[1] - to) < (q[3] + l.h) / 2 + 2); if (!hit) break; to = hit[1] + way * ((hit[3] + l.h) / 2 + 2.5); side(); }
+    let to = y; const free = x, side = () => { x = W <= 820 && busy && !Halls.now?.grid && to > 190 && to < 262 ? Math.min(free, W - 142 - l.w / 2) : free; }; /* auf dem Handy sitzt rechts oben die Auftragsliste */ side(); const way = Halls.now?.spec.scene === 'table' ? 1 : -1; for (let i = 0; i < 14; i++) { const hit = taken.find(q => Math.abs(q[0] - x) < (q[2] + l.w) / 2 + 3 && Math.abs(q[1] - to) < (q[3] + l.h) / 2 + 2); if (!hit) break; to = hit[1] + way * ((hit[3] + l.h) / 2 + 2.5); side(); }
     taken.push([x, to, l.w, l.h]); l.up = l.up === undefined ? to - y : l.up + (to - y - l.up) * ease; return [x, y + l.up];
   }
   // Gebaeudeschilder: das vordere bleibt ueber seinem Haus, die dahinter ruecken nach oben, bis nichts mehr uebereinander liegt. Neben der Planetenleiste statt darunter
   const row = []; let rail = null, close = false;
   function stack() {
     row.sort((a, b) => a.z - b.z); for (const { l, x: x0, y } of row) {
-      let x = x0, to = y; if (rail && x > -l.w && x < rail[0] + l.w / 2 && y > rail[1] && y < rail[2]) x = rail[0] + l.w / 2; else if (x > 0 && x < W) x = clamp(x, l.w / 2 + 4, W - l.w / 2 - 4); for (let i = 0; i < 9; i++) { const hit = taken.find(q => Math.abs(q[0] - x) < (q[2] + l.w) / 2 + 3 && Math.abs(q[1] - to) < (q[3] + l.h) / 2 + 3); if (!hit) break; to = hit[1] - (hit[3] + l.h) / 2 - 3.5; }
+      const aim = l.el.classList.contains('aim'); let x = x0, to = y; if (rail && (aim || x > -l.w) && x < rail[0] + l.w / 2 && y > rail[1] && y < rail[2]) x = rail[0] + l.w / 2; else if (x > 0 && x < W || aim) x = clamp(x, l.w / 2 + 4, W - l.w / 2 - 4); for (let i = 0; i < 9; i++) { const hit = taken.find(q => Math.abs(q[0] - x) < (q[2] + l.w) / 2 + 3 && Math.abs(q[1] - to) < (q[3] + l.h) / 2 + 3); if (!hit) break; to = hit[1] - (hit[3] + l.h) / 2 - 3.5; }
       taken.push([x, to, l.w, l.h]); l.up = l.up === undefined ? to - y : l.up + (to - y - l.up) * ease; l.el.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${(y + l.up).toFixed(1)}px)`;
     } row.length = 0;
   }
   function paintLabels() {
     taken.length = 0; if (view === 'colony' && tick % 30 === 0) { const q = document.getElementById('worlds')?.getBoundingClientRect(); rail = q?.width && q.left < 40 && q.height > q.width ? [q.right + 4, q.top - 14, q.bottom + 14] : null; }
     if (view === 'colony' && CAM.colony.cur[3] < 74 !== close) { document.getElementById('labels')?.classList.toggle('close', close = !close); tick = 0; } // nah dran stehen die Namen dabei
-    if (view === 'hall' || view === 'colony') { const all = tick++ % 30 === 0, at = performance.now(); ease = 1 - Math.exp(-Math.min(500, at - eased) / 70); eased = at; if (all) busy = document.getElementById('jobs')?.offsetWidth; for (const l of labels.values()) if (all || !l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; } } // neue Schilder sofort messen, auf langsamen Rechnern gleich schnell ausweichen
+    if (view === 'hall' || view === 'colony') { const all = tick++ % 30 === 0, at = performance.now(); ease = 1 - Math.exp(-Math.min(500, at - eased) / 70); eased = at; if (all) busy = document.getElementById('jobs')?.offsetWidth; for (const l of labels.values()) if (all || !l.w || l.cls !== l.el.className) { l.cls = l.el.className; l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; } } // neue Schilder sofort messen, auf langsamen Rechnern gleich schnell ausweichen
     for (const [k, l] of labels) { let v = null; if (l.view === view && !fight && !(l.t === 'p' && !sy.b?.[l.k])) { if (l.t === 'b' && view === 'colony') { const b = col.b[l.k]; if (b) v = V.set(b.g.position.x, b.g.position.y + Math.min(b.top, 24) + 1.6, b.g.position.z); } else if (l.t === 'b') { v = V.copy(orb.st.position); v.y += 17; } else if (l.t === 'titan') { if (!col.levAway) { v = V.copy(col.levHit.position); v.y += 6; } } else if (l.t === 'dig') { const p = Dig.at(l.k); if (p) v = V.copy(p); } else if (l.t === 'air') { const e = view === 'system' ? sy.fl.get(l.k) : air.get(l.k); if (e) { v = V.copy(e.g.position); v.y += view === 'system' ? 3.4 : 4.6; } } else if (l.t === 'ship') { v = V.copy(orb.ships[l.k].g.position); v.y -= 4.2 * SLOT[l.k][3]; } else if (l.t === 'h') { const e = Halls.now?.at[l.k]; if (e) { v = V.copy(e.g.position); if (Halls.now.spec.scene === 'table') v.z += 3.2; else v.y += Halls.now.tree ? -2.75 : Halls.now.spec.scene === 'star' ? -2.6 : e.top + .5; } } else if (l.t === 'p') { const e = sy.b[l.k]; v = V.copy(e.g.position).addScaledVector(ray3.set(0, 1, 0).applyQuaternion(cam.quaternion), -e.R * 1.12 - 2.6); } }
-      if (v) { v.project(cam); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) v = null; } if (!v || focus) { l.el.style.visibility = 'hidden'; continue; } let x = (v.x * .5 + .5) * W, y = (.5 - v.y * .5) * H; if (l.t === 'h') { if (Halls.now.tree && y < (W <= 820 ? 232 : 60)) { l.el.style.visibility = 'hidden'; continue; } [x, y] = dodge(l, x, y); } else if (l.t === 'b' && view === 'colony') { l.el.style.visibility = 'visible'; l.el.style.zIndex = 1000 - v.z * 900 | 0; row.push({ l, x, y, z: v.z }); continue; } else if (l.t === 'p') { l.w ||= l.el.offsetWidth; const m = l.w / 2 + 4; if (W > 2 * m) x = clamp(x, m, W - m); } l.el.style.visibility = 'visible'; l.el.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; l.el.style.zIndex = 1000 - v.z * 900 | 0; }
+      if (v) { v.project(cam); const must = l.t === 'b' && v.z <= 1 && l.el.classList.contains('aim'); /* das naechste Ziel zeigt sein Schild am Rand, auch wenn das Haus daneben liegt */ if (must) v.y = clamp(v.y, -.5, .6); else if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) v = null; } if (!v || focus) { l.el.style.visibility = 'hidden'; continue; } let x = (v.x * .5 + .5) * W, y = (.5 - v.y * .5) * H; if (l.t === 'h') { if (Halls.now.tree && y < (W <= 820 ? 232 : 60)) { l.el.style.visibility = 'hidden'; continue; } [x, y] = dodge(l, x, y); } else if (l.t === 'b' && view === 'colony') { l.el.style.visibility = 'visible'; l.el.style.zIndex = 1000 - v.z * 900 | 0; row.push({ l, x, y, z: v.z }); continue; } else if (l.t === 'p') { l.w ||= l.el.offsetWidth; const m = l.w / 2 + 4; if (W > 2 * m) x = clamp(x, m, W - m); } l.el.style.visibility = 'visible'; l.el.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; l.el.style.zIndex = 1000 - v.z * 900 | 0; }
     if (row.length) stack();
   }
   const full = () => Math.min(devicePixelRatio || 1, Q.by(1.3, 1.4, 1.6));
