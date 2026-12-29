@@ -211,7 +211,7 @@ const War = (() => {
   let turn = 0, busy = 0; const LIMIT = 20000;
   // Geschuetzmodelle holen. false: Laden fehlgeschlagen oder dauert zu lange
   async function load(m) {
-    const L = Object.keys(m?.defending_defense || {}).filter(k => GUN[k]), here = () => L.every(k => Gear.ready(k)); let late; const slow = setTimeout(() => C.busy(true), 250); busy++;
+    const L = Object.keys(m?.defending_defense || {}).filter(k => GUN[k]), here = () => typeof DecompressionStream === 'undefined' /* alter Browser: Film ohne Geschuetzmodelle */ || L.every(k => Gear.ready(k)); let late; const slow = setTimeout(() => C.busy(true), 250); busy++;
     try { await Promise.race([Gear.need(L), new Promise(f => { late = setTimeout(f, LIMIT); })]); return here(); } catch { return false; } finally { clearTimeout(slow); clearTimeout(late); if (!--busy) C.busy(false); }
   }
   // true: laeuft. false: geht nicht. null: der Spieler ist inzwischen woanders, dann bleibt alles, wie er es hat

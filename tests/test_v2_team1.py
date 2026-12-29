@@ -559,6 +559,10 @@ def test_film_that_cannot_load_ends_cleanly(gear, times):
     assert got[2]["hint"] == got[2]["body"] == "" and got[3:] == [True, 0, ["v2_failed"]]
 
 
+def test_old_browser_without_unpacker_sees_the_film_without_gun_models():
+    assert film("gear='empty';delete globalThis.DecompressionStream;return [await War.play(REPORT),F.films]") == [True, 1]
+
+
 def test_film_shows_the_loading_hint_only_while_it_loads():
     got = film("TIMES=100;const here=held('gear'),run=War.play(REPORT);await here;await sleep(15);const a=[hint.classList.contains('reel'),document.body.classList.contains('wait')];F.go();await run;return [a,hint.classList.contains('reel'),document.body.classList.contains('wait'),War.on]")
     assert got == [[True, True], False, False, True]
