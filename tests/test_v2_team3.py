@@ -133,7 +133,7 @@ const list=(...a)=>{const s=new Set(a);return {contains:k=>s.has(k),add:k=>s.add
 const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height}),HUD={worlds:rect(8,100,46,208),top:rect(0,0,W,62),jobs:rect(W-138,112,130,44),nav:rect(62,H-98,266,66)},pad={classList:list()};
 globalThis.document={getElementById:k=>k==='labels'?pad:HUD[k]?{getBoundingClientRect:()=>HUD[k],offsetWidth:HUD[k].width}:null};
 const named=()=>pad.classList.contains('close');
-for(const k in PLACE){const top=18,p=PLACE[k];col.b[k]={g:{position:new T.Vector3(p[0],0,p[1])},top};const c=list('tag');labels.set('b'+k,{t:'b',k,view:'colony',el:{style:{},classList:c,className:'tag',get offsetWidth(){return c.contains('aim')?190:named()?170:38},offsetHeight:30}})}
+for(const k in PLACE){const top=18,p=PLACE[k];col.b[k]={g:{position:new T.Vector3(p[0],0,p[1])},top};const c=list('tag');labels.set('b'+k,{t:'b',k,view:'colony',el:{style:{},dataset:{},querySelector:()=>({offsetWidth:38}),classList:c,className:'tag',get offsetWidth(){return 'bare' in this.dataset?38:c.contains('aim')?190:named()?170:38},offsetHeight:30}})}
 """ + _between(world, "  const WIDE = CAM.colony.home", "\n  function stand()") + "\n" + _between(world, "  function stand()", "\n") + "\n" + _between(world, "  let tick = 0, ease = 1", "  const full = () =>") + """
 function look(){const c=CAM.colony;""" + cam + """cam.updateMatrixWorld()}
 stand();CAM.colony.cur=CAM.colony.home.slice();if(DIST)CAM.colony.cur[3]=DIST;
@@ -159,7 +159,7 @@ const own=see();CAM.colony.cur=WIDE.slice();console.log(JSON.stringify([own,see(
 @pytest.mark.parametrize("size", [(360, 700), (390, 664), (430, 932)])
 def test_portrait_signs_keep_apart_and_near_their_building(size, dist):
     got = _run(_signs(size, dist) + "for(let i=0;i<90;i++)run(16);console.log(JSON.stringify({...check(),close:named()}))")
-    assert got["n"] >= (3 if dist else 9), "hiding everything is no answer"
+    assert got["n"] >= (4 if dist else 9), "hiding everything is no answer"
     assert got["near"] == got["under"] == got["out"] == 0, got
     assert got["up"] <= 56.1 and got["side"] <= 56.1, got
     assert got["close"] is bool(dist), "names stand there when the camera is near"
@@ -173,6 +173,57 @@ for(let t=0;t<1500;t+=MS)run(MS);const a=shown();run(MS);const rest=Math.max(...
 let late=0;for(const l of labels.values())if(l.spot)late=Math.max(late,Math.hypot(l.dx-l.spot[0],l.dy-l.spot[1]));console.log(JSON.stringify({jump,rest,late}))""" % ms)
     assert got["jump"] < 48 * (1 - 2.718 ** (-ms / 120)) * 1.6 + 3, got
     assert got["rest"] < 0.2 and got["late"] < 0.1, "no sign may trail behind for good"
+
+
+# One sign over a building at 200/300, with whatever else is in the way: [x, y, width, height]
+ONE = """
+run(16);const l=labels.get('bmetal_mine');let now=5000;const el=l.el;function put(wall,panel,trip=false,ms=16){now+=ms;taken.length=0;row.length=0;hud.length=0;rail=null;taken.push(...wall);hud.push(...panel);row.push({l,x:200,y:300,z:0,aim:false});stack(now,.13,trip);return el.style.visibility==='visible'}
+const fresh=()=>{el.style.visibility='hidden';l.spot=null;l.gone=undefined},ALL=[[200,300,4000,4000]];
+"""
+
+
+def test_a_sign_keeps_its_place_until_another_is_clearly_better():
+    got = _run(_signs((390, 664)) + ONE + """
+const wall=[[200,300,38,10]];fresh();put(wall,[]);const best=l.spot,also=SPOTS.filter(e=>e!==best&&e[2]<best[2]+10&&Math.abs(e[1])>=26),far=SPOTS.filter(e=>e[2]>best[2]+10&&Math.abs(e[1])>=26);
+const stay=also.map(e=>{l.spot=e;put(wall,[]);return l.spot===e}),go=far.map(e=>{l.spot=e;put(wall,[]);return l.spot===best});
+fresh();put([],[]);l.spot=SPOTS.find(e=>e[0]===0&&e[1]===-48);const tight=[[200,1272,4000,2000]],held=[];for(let i=0;i<60;i++)held.push(put(tight,[]));console.log(JSON.stringify({stay,go,held:held.every(Boolean)}))""")
+    assert got["stay"] and all(got["stay"]), "small gains are not worth a move"
+    assert got["go"] and all(got["go"]), "a clearly better place is taken"
+    assert got["held"], "who stands there already may stand a little closer, or it blinks at the border"
+
+
+def test_signs_do_not_blink():
+    got = _run(_signs((390, 664)) + ONE + """
+const until=(want,wall,panel,trip)=>{let t=0;while(t<3000){const v=put(wall,panel,trip,10);t+=10;if(v===want)return t}return -1};
+fresh();put(ALL,[]);const shows=until(true,[],[]),holds=until(false,ALL,[]);put(ALL,[]);const back=until(true,[],[],true);const under=until(false,[],ALL);
+fresh();put([],[]);for(let i=0;i<80;i++)put([],[],false,10);const old=until(false,ALL,[]);console.log(JSON.stringify({shows,holds,back,under,old}))""")
+    assert 250 <= got["shows"] <= 270, "a free place must last a moment before the sign comes"
+    assert 480 <= got["holds"] <= 510, "a sign that just came stays readable"
+    assert got["old"] == 10, "a sign that stood long enough makes room at once"
+    assert got["back"] == 10, "no waiting after a camera ride"
+    assert got["under"] == 10, "never hold a sign under a panel"
+
+
+def test_all_signs_are_back_at_once_after_closing_a_building():
+    got = _run(_signs((390, 664)) + """
+for(let i=0;i<60;i++)run(16);const all=shown().length;focus='academy';for(let i=0;i<60;i++)run(16);const none=shown().length;focus=null;CAM.colony.cur[0]+=40;CAM.colony.cur[3]=60;run(16);const ride=trip;
+CAM.colony.cur=CAM.colony.home.slice();CAM.colony.cur[0]+=.2;run(16);const back=shown().length;for(let i=0;i<60;i++){CAM.colony.cur=CAM.colony.home.slice();run(16)}console.log(JSON.stringify({all,none,back,ride,rest:trip}))""")
+    assert got["none"] == 0 and got["back"] >= got["all"] >= 9, got
+    assert got["ride"] is True, "on the way back no sign has to wait"
+    assert got["rest"] is False, "the ride ends when the camera stands"
+
+
+@pytest.mark.parametrize("size", [(360, 700), (390, 664)])
+def test_near_signs_without_room_for_the_name_show_the_level(size):
+    got = _run(_signs(size, 62) + """
+for(let i=0;i<60;i++)run(16);const L=[...labels.values()].filter(l=>l.el.style.visibility==='visible'),bare=L.filter(l=>'bare' in l.el.dataset);
+const widths=L.map(l=>[l.w,'bare' in l.el.dataset?38:170]);CAM.colony.cur=CAM.colony.home.slice();run(16);const away=shown().map(e=>e.w);
+console.log(JSON.stringify({n:L.length,bare:bare.length,widths,away,left:[...labels.values()].filter(l=>'bare' in l.el.dataset).length}))""")
+    assert 0 < got["bare"] < got["n"], "names where they fit, else the level"
+    assert all(a == b for a, b in got["widths"]), "the place is worked out for the width on screen"
+    assert set(got["away"]) == {38}, "measured anew without the names"
+    assert got["left"] == 0, "away from the houses there is nothing to shorten"
+    assert '#labels.close .tag[data-b][data-bare] span{max-width:0;padding:0}' in (V2 / "world.css").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("size", [(844, 390), (1280, 800)])
