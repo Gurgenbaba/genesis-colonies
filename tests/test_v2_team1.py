@@ -1,0 +1,646 @@
+"""V2, fleet and combat: target window, sending, recall and report cards. The real functions of live.js run in node."""
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+LIVE = (ROOT / "static/v2/live.js").read_text(encoding="utf-8")
+LANGS = ("de", "en", "es", "fr", "pl", "pt", "ru", "tr")
+
+
+def run_js(code: str):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    out = subprocess.run([node, "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def between(start: str, end: str) -> str:
+    assert LIVE.count(start) == 1, start
+    tail = LIVE.split(start, 1)[1]
+    assert end in tail, end
+    return start + tail.split(end, 1)[0]
+
+
+SHIPS = between("const CARRY = ", "function mission(mis)")
+LOADING = between("function load(k)", "// Schnellknoepfe")
+SEND = between("async function send()", "// eigene Flotte unterwegs.")
+TURN = between("function turn(b)", "function openFly(id)")
+REPORTS = between("const called = new Set()", "async function planets()")
+CARD = between("const sum = o =>", "let card = null;")
+
+# A tiny page: only the fields the functions touch.
+PAGE = """
+const BOOT={player_id:7},RES=[['metal'],['crystal'],['fuel_cells']],store={},calls=[],told=[];
+globalThis.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}};
+const G={ships:{},gs:{},view:'system'},stock={metal:0,crystal:0,fuel_cells:0};let pop=null;
+const have=k=>stock[k],t=k=>k==='v2_recall_sure'?'back{time}':k,esc=String,fmt=String,tight=String,num=v=>parseInt(v)||0,rid=()=>'r',why=r=>r.reason;
+const some=o=>Object.fromEntries(Object.entries(o).filter(e=>e[1]>0)),bare=c=>String(c||'').replace(/[\\[\\]]/g,'');
+const cls=()=>({add(){},remove(){},contains:()=>false});
+const field=data=>({dataset:data,value:'',classList:cls()}),
+ F={res:RES.map(([k])=>field({res:k})),ship:['atlas_hauler','mule_courier','deep_vault_ark'].map(k=>field({shipN:k}))};
+const sendButton={disabled:false},pre={classList:cls()};
+const $$=s=>s.includes('data-res')?F.res:F.ship;
+const $=s=>s.includes('data-send')?sendButton:s.includes('.pre')?pre:F.res.find(e=>s.includes('='+e.dataset.res));
+const readPop=()=>{F.res.forEach(e=>{pop.res[e.dataset.res]=num(e.value)});F.ship.forEach(e=>{pop.n[e.dataset.shipN]=num(e.value)})};
+const order=()=>({mission_type:pop.mis,ships:some(pop.n),resources:some(pop.res)});
+const drawPop=()=>calls.push('draw'),preview=()=>calls.push('preview'),toast=(m,bad)=>told.push([m,!!bad]);
+const say=o=>console.log(JSON.stringify(o));
+"""
+
+
+def page(*parts: str) -> str:
+    return PAGE + "\n".join(parts[:-1]) + "\n(async()=>{" + parts[-1] + "})().catch(e=>{console.error(e);process.exit(1)});"
+
+
+# ---------- choosing ships ----------
+def preselect(ships: dict, last: dict, calls: str):
+    return run_js(page(SHIPS, f"G.ships={json.dumps(ships)};store.gc_v2_last_7={json.dumps(json.dumps(last))};say([{calls}])"))
+
+
+def test_target_window_preselects_only_what_the_mission_needs():
+    ships = {"veil_probe": 20, "harvest_reclaimer": 30, "seed_ark": 2, "atlas_hauler": 4, "falcon_interceptor": 9}
+    spy, few, many, rock, ark = preselect(
+        ships,
+        {"spy": {"veil_probe": 5}},
+        "first('spy',{}),first('recycle',{debris:{recycler_slots_needed:17}}),"
+        "first('recycle',{debris:{recycler_slots_needed:99}}),"
+        "first('recycle',{has_asteroid:true,asteroid:{recycler_slots_needed:3}}),first('colonize',{})",
+    )
+    assert spy == {"veil_probe": 5}
+    assert few == {"harvest_reclaimer": 17}
+    assert many == {"harvest_reclaimer": 30}, "never more than are there"
+    assert rock == {"harvest_reclaimer": 3}
+    assert ark == {"seed_ark": 1}
+
+
+@pytest.mark.parametrize("mission", ["attack", "transport", "deploy", "collect", "hold", "expedition"])
+def test_one_tap_never_sends_a_fleet_the_player_did_not_choose(mission):
+    ships = {"atlas_hauler": 4, "mule_courier": 12, "falcon_interceptor": 9}
+    assert preselect(ships, {}, f"first('{mission}',{{}})") == [{}]
+
+
+def test_switching_the_mission_takes_nothing_along():
+    code = between("function mission(mis)", "let opening = 0;")
+    got = run_js(page(
+        SHIPS, code,
+        "G.ships={atlas_hauler:4};pop={mis:'transport',p:{slot:{}},n:{},res:{},by:{},wish:['metal']};"
+        "F.ship[0].value='3';F.res[0].value='500';mission('deploy');const a=[pop.mis,{...pop.n},{...pop.res},pop.wish];"
+        "F.ship.forEach(e=>e.value='');F.res.forEach(e=>e.value='');mission('transport');say([...a,some(pop.n),some(pop.res)])",
+    ))
+    assert got == ["deploy", {}, {}, [], {"atlas_hauler": 3}, {"metal": 500}]
+
+
+def test_choose_like_last_time_never_exceeds_the_stock():
+    got = run_js(page(
+        SHIPS,
+        "G.ships={falcon_interceptor:9,ironclad_frigate:2,mule_courier:5};"
+        "store.gc_v2_last_7=JSON.stringify({attack:{falcon_interceptor:40,ironclad_frigate:1,eclipse_runner:6}});"
+        "pop={mis:'attack',n:{},res:{},wish:[]};choose('last');const a=some(pop.n);choose('fight');const b=some(pop.n);"
+        "choose('none');const c=some(pop.n);choose('rest');say([a,b,c,pop.all])",
+    ))
+    assert got == [{"falcon_interceptor": 9, "ironclad_frigate": 1}, {"falcon_interceptor": 9, "ironclad_frigate": 2}, {}, True]
+
+
+def test_other_ships_stay_reachable():
+    assert 'data-pick="rest"' in LIVE and "pop.all || !B || B.includes(k) || pop.n[k] > 0" in LIVE
+
+
+# ---------- cargo ----------
+WEIGHTS = "api=async(u,b)=>{asked.push(Object.keys(b.ships)[0]);return{data:{preview:{cargo_total:{atlas_hauler:5000,mule_courier:300}[Object.keys(b.ships)[0]]}}}};"
+
+
+def test_transport_takes_as_many_freighters_as_the_cargo_needs():
+    got = run_js(page(
+        "const asked=[];let api;", SHIPS,
+        WEIGHTS + "G.ships={atlas_hauler:4,mule_courier:12};pop={L:[1],mis:'transport',n:{},res:{},wish:[]};const out=[];"
+        "for(const m of [0,500,3601,10100]){F.res[0].value=String(m);await suit();out.push(some(pop.n))}"
+        "pop.own=true;F.res[0].value='9999';await suit();out.push(some(pop.n));say([out,asked])",
+    ))
+    assert got[0] == [{}, {"mule_courier": 2}, {"atlas_hauler": 1}, {"atlas_hauler": 2, "mule_courier": 1}, {"atlas_hauler": 2, "mule_courier": 1}]
+    assert got[1] == ["atlas_hauler", "mule_courier"], "each ship type is weighed once"
+
+
+def test_max_keeps_the_fuel_for_the_flight_and_shares_the_hold():
+    got = run_js(page(
+        LOADING, SHIPS,
+        "Object.assign(stock,{metal:400,crystal:300,fuel_cells:200});"
+        "pop={mis:'deploy',own:true,n:{},res:{},wish:['metal','crystal','fuel_cells'],v:{cargo_total:5000,fuel_cost:30}};stow();const a={...pop.res};"
+        "pop.v.cargo_total=600;pop.wish=['metal','crystal','fuel_cells'];stow();say([a,{...pop.res},pop.wish])",
+    ))
+    assert got[0] == {"metal": 400, "crystal": 300, "fuel_cells": 170}
+    assert got[1] == {"metal": 400, "crystal": 200, "fuel_cells": 0}
+    assert got[2] == []
+
+
+def test_three_quick_presses_on_max_lose_none():
+    got = run_js(page(
+        LOADING, SHIPS,
+        "Object.assign(stock,{metal:400,crystal:300,fuel_cells:200});pop={mis:'deploy',own:true,late:true,n:{},res:{},wish:[],v:null};"
+        "want('metal');want('crystal');want('fuel_cells');want('metal');say(pop.wish)",
+    ))
+    assert got == ["metal", "crystal", "fuel_cells"]
+
+
+# ---------- sending and recall ----------
+def sending(answer: str, between_calls: str):
+    return run_js(page(
+        "const other={L:[1],mis:'attack',n:{},res:{}},LAST='last',past=()=>({});let sent=0;const api=async(u,b)=>{sent++;await null;" + between_calls + f"return {answer}}};"
+        "const closePop=()=>{pop=null;calls.push('close')},fleetState=async()=>calls.push('ships'),refresh=async()=>calls.push('refresh');",
+        SEND,
+        "pop={L:[1],mis:'spy',n:{},res:{}};F.ship[0].value='2';"
+        "const a=send(),b=send();await a;await b;say([told,calls,store,sent,pop&&pop.mis])",
+    ))
+
+
+def test_send_finishes_when_the_window_is_closed_meanwhile():
+    told, calls, store, sent, _ = sending("{ok:true}", "pop=null;")
+    assert told == [["v2_sent", False]]
+    assert calls == ["ships", "refresh"]
+    assert json.loads(store["last"]) == {"spy": {"atlas_hauler": 2}}
+    assert sent == 1
+
+
+def test_send_leaves_another_open_window_alone():
+    _, calls, store, _, mission = sending("{ok:true}", "pop=other;")
+    assert "close" not in calls and mission == "attack"
+    assert json.loads(store["last"]) == {"spy": {"atlas_hauler": 2}}
+
+
+def test_send_closes_its_own_window_and_goes_out_once():
+    told, calls, _, sent, _ = sending("{ok:true}", "")
+    assert (told, calls, sent) == ([["v2_sent", False]], ["close", "ships", "refresh"], 1)
+
+
+def test_refused_order_is_reported_even_without_a_window():
+    told, calls, store, _, _ = sending("{ok:false,reason:'nope'}", "pop=null;")
+    assert (told, calls, store) == ([["nope", True]], [], {})
+
+
+@pytest.mark.parametrize("movement, back", [
+    ({"status": "outbound", "departure_at": 900, "flight_seconds": 600}, 1100),
+    ({"status": "outbound", "departure_at": 100, "flight_seconds": 600}, 1600),
+    ({"status": "holding", "departure_at": 100, "flight_seconds": 600}, 1600),
+])
+def test_recall_names_the_time_the_server_will_use(movement, back):
+    got = run_js(page(
+        f"const now=()=>1000,clock=String,jobs=()=>[{{id:'f',m:{json.dumps(movement)}}}];", TURN, "pop={fly:'f'};"
+        "const b={dataset:{turn:'5'},classList:{add(){}}};let text='';Object.defineProperty(b,'textContent',{set(v){text=v}});"
+        "turn(b);say([text,b.dataset.recall,'turn' in b.dataset,typeof pop.turned])",
+    ))
+    assert got == [f"back{back}", "5", False, "number"]
+
+
+def test_double_tap_does_not_recall():
+    rule = between("else if (d.recall) {", " } else if (d.to)").removeprefix("else if (d.recall) {")
+    got = run_js(page(
+        f"const d={{recall:'5'}},recall=()=>calls.push('recall'),press=()=>{{{rule}}};",
+        "pop={turned:Date.now()};press();const a=calls.length;pop={turned:Date.now()-900};press();say([a,calls.length])",
+    ))
+    assert got == [0, 1]
+
+
+# ---------- report cards ----------
+def fleet(i: int, mission: str, status: str = "outbound"):
+    return {"movement_id": i, "mission": mission, "status": status, "departure_at": 100, "target_coords": "[3:50:2]"}
+
+
+def post(i: int, fleet_id, read=False, created=200, **meta):
+    return {"id": i, "created_at": created, "is_read": read, "subject": f"S{i}", "metadata": {"fleet_id": fleet_id, **meta}}
+
+
+def reports(steps: str, inbox: dict):
+    """steps may use land([ids..]) = these fleets are now on their way back, and round() = one look for reports."""
+    return run_js(page(
+        f"const inbox={json.dumps(inbox)},asked=[];let broken=0;"
+        "const api=async u=>{asked.push(u);if(broken>0){broken--;return{ok:false}}const list=u.match(/category=(\\w+)/);"
+        "if(list)return{ok:true,data:{messages:(inbox[list[1]]||[]).map(({metadata,...q})=>q)}};"
+        "return{ok:true,data:{message:Object.values(inbox).flat().find(q=>q.id===Number(u.match(/messages\\/(\\d+)/)[1]))}}};",
+        REPORTS,
+        "let air=[];const start=(...L)=>{air=L;landings(air)},land=ids=>{air=air.map(m=>ids.includes(m.movement_id)?{...m,status:'returning'}:m);landings(air)};"
+        "const cards=()=>news.map(q=>[q.m.movement_id,q.id]);" + steps,
+    ))
+
+
+def test_card_only_for_fleets_that_reached_their_target():
+    air = [fleet(1, "attack"), fleet(2, "spy"), fleet(3, "transport"), fleet(4, "expedition", "holding"), fleet(5, "recycle"),
+           fleet(6, "attack", "returning"), fleet(8, "hold", "holding")]
+    got = reports(f"start(...{json.dumps(air)});called.add(3);land([1,3,4,5,8]);say([landed.map(e=>e.m.movement_id),asked])", {})
+    assert got == [[1, 4, 5], []]
+
+
+def test_nothing_is_asked_without_a_landing():
+    got = reports(f"start(...{json.dumps([fleet(1, 'attack')])});land([]);await letters();say([asked,news])", {})
+    assert got == [[], []]
+
+
+def test_card_belongs_to_the_fleet_and_never_marks_as_read():
+    inbox = {"combat": [post(12, 99), post(11, None), post(10, 1)]}
+    cards, asked = reports(f"start(...{json.dumps([fleet(1, 'attack')])});land([1]);await letters();say([cards(),asked])", inbox)
+    assert cards == [[1, 10]], "a report of another fleet or without a fleet gets no card"
+    assert all(u.endswith("?peek=1") for u in asked if "/messages/" in u)
+    assert LIVE.count("api(`/api/messages/${") == 2 and LIVE.count("?peek=1`") == 2
+
+
+def test_reports_already_read_or_older_than_the_flight_get_no_card():
+    inbox = {"combat": [post(12, 1, read=True), post(11, 1, created=50)]}
+    got = reports(f"start(...{json.dumps([fleet(1, 'attack')])});land([1]);await letters();say([cards(),asked.length])", inbox)
+    assert got == [[], 1]
+
+
+def test_second_wave_keeps_its_report_although_it_was_fetched_early():
+    inbox = {"combat": [post(12, 2), post(11, 1)]}
+    air = json.dumps([fleet(1, "attack"), fleet(2, "attack")])
+    first, second, asked = reports(
+        f"start(...{air});land([1]);await letters();const a=cards();news.length=0;land([2]);await letters();say([a,cards(),asked.length])", inbox)
+    assert (first, second) == ([[1, 11]], [[2, 12]])
+    assert asked == 3, "one list, two reports, nothing twice"
+
+
+def test_three_waves_in_the_same_second_give_three_cards():
+    inbox = {"combat": [post(13, 3), post(12, 2), post(11, 1)]}
+    air = json.dumps([fleet(i, "attack") for i in (1, 2, 3)])
+    assert reports(f"start(...{air});land([1,2,3]);await letters();say([cards(),asked.length])", inbox) == [[[1, 11], [2, 12], [3, 13]], 4]
+
+
+def test_many_landings_ask_little_and_count_the_rest():
+    inbox = {"combat": [post(20 + i, i) for i in range(8, 0, -1)]}
+    air = json.dumps([fleet(i, "attack") for i in range(1, 9)])
+    count, more, asked, waiting = reports(
+        f"start(...{air});land([1,2,3,4,5,6,7,8]);await letters();say([news.length,news.map(q=>q.more||0),asked.length,landed.length])", inbox)
+    assert (count, more, asked, waiting) == (3, [0, 0, 5], 4, 0)
+
+
+def test_failed_request_is_repeated_once_and_then_given_up():
+    inbox = {"combat": [post(11, 1)]}
+    air = json.dumps([fleet(1, "attack")])
+    assert reports(f"start(...{air});land([1]);broken=1;await letters();const a=landed.length;await letters();say([a,cards()])", inbox) == [1, [[1, 11]]]
+    assert reports(f"start(...{air});land([1]);broken=9;await letters();await letters();await letters();say([landed.length,asked.length])", inbox) == [0, 2]
+
+
+def test_colony_report_lies_among_the_battle_reports():
+    inbox = {"combat": [post(11, 1)], "system": [post(12, 2)]}
+    air = json.dumps([fleet(1, "colonize"), fleet(2, "collect")])
+    got = reports(f"start(...{air});land([1,2]);await letters();const a=cards();news.length=0;await letters();say([a,cards(),asked[0]])", inbox)
+    assert got[:2] == [[[1, 11]], [[2, 12]]] and "category=combat" in got[2]
+
+
+def test_summary_and_homecoming_messages_are_no_result():
+    inbox = {"expedition": [post(12, 1, mass_expedition_summary=True), post(11, 1)], "system": [post(14, 2, report_phase="logistics_collect_return"), post(13, 2)]}
+    air = json.dumps([fleet(1, "expedition"), fleet(2, "collect")])
+    got = reports(f"start(...{air});land([1,2]);await letters();const a=cards();news.length=0;await letters();say([a,cards()])", inbox)
+    assert got == [[[1, 11]], [[2, 13]]]
+
+
+def card(mission: str, meta: dict, **more):
+    entry = {"m": fleet(1, mission), "d": meta, **more}
+    return run_js(page(
+        "const costHtml=o=>'<cost>'+[o.metal,o.crystal,o.fuel_cells].map(v=>v||0).join('/')+'</cost>',"
+        "signs=L=>L.map(q=>`{${q[0]}=${q[1]}}`).join('');", CARD, f"say(letter({json.dumps(entry)}))"))
+
+
+BATTLE = {"attacking_ships": {"a": 90}, "attacker_losses": {"a": 3}, "defending_ships": {"b": 20}, "defending_defense": {"c": 22},
+          "defender_losses": {"b": 20, "c": 21}, "loot": {"metal": 4350}}
+
+
+@pytest.mark.parametrize("winner, title, colour", [
+    ("attacker", "v2_victory", "ok"), ("defender", "v2_defeat", "bad"), ("draw", "v2_war_draw", "bad")])
+def test_battle_card_tells_who_won_and_what_was_lost(winner, title, colour):
+    html = card("attack", {**BATTLE, "winner": winner})
+    assert f'<h2 class="{colour}">{title}</h2>' in html
+    assert "{v2_own_losses=3 / 90}" in html and "{v2_enemy_losses=41 / 42}" in html
+    assert "<cost>4350/0/0</cost>" in html and 'data-news="recycle"' not in html
+    assert 'data-news="recycle"' in card("attack", {**BATTLE, "winner": winner, "debris": {"metal": 5}})
+
+
+def test_colony_card_uses_the_title_of_the_report():
+    assert '<h2 class="ok">Founded</h2>' in card("colonize", {}, subject="Founded")
+    assert '<h2 class="bad">Failed</h2>' in card("colonize", {"reason": "slot_taken"}, subject="Failed")
+
+
+def test_unknown_spy_values_are_shown_as_unknown():
+    html = card("spy", {"resources": {"metal": 5}, "intel_tiers": {"fleet": False, "defense": True}, "defense": {"total_units": 7}})
+    assert "{v2_ships=?}" in html and "{v2_defenses=7}" in html and 'data-news="attack"' in html
+
+
+# ---------- targets ----------
+def test_quick_targets_leave_out_the_planet_itself():
+    html = run_js(page(
+        "const coords=p=>p.coordinates_formatted.match(/\\d+/g).map(Number),home=()=>G.planets[0];",
+        between("const near = () =>", "function drawPop(placeIt)"),
+        "G.gs.active_planet_id=1;G.planets=[{planet_id:1,name:'A',coordinates_formatted:'[3:50:14]'},{planet_id:2,name:'B',coordinates_formatted:'[4:7:3]'}];say(near())"))
+    assert 'data-far="4:7:3"' in html and 'data-far="3:50:16"' in html and 'data-far="3:50:14"' not in html
+
+
+def test_coordinates_field_refuses_places_that_do_not_exist():
+    got = run_js(page(
+        "const coords=()=>[3,50,14],home=()=>0,draw=()=>{},aimAtTarget=(...a)=>calls.push(a),goSys=(...a)=>calls.push(a);",
+        between("const inside = (g, s, p = 1)", "async function aimAtTarget("),
+        "G.at=[3,50];G.max={galaxy_max:9,system_max:499};for(const v of ['99:999:3','3:50:77','3:500','0:0:0','','51','3.49','3:50:9','3:50:16'])jump(v);say([calls,told.length])"))
+    assert got == [[[3, 51], [3, 49], [3, 50, 9], [3, 50, 16]], 4]
+    assert "$('#coord').inputMode = 'decimal'" in LIVE
+
+
+def test_texts_exist_in_all_languages():
+    keys = (
+        "v2_inactive v2_too_strong v2_too_weak v2_victory v2_defeat v2_own_losses v2_enemy_losses v2_all_warships "
+        "v2_like_last v2_deselect v2_other_ships v2_report v2_reports_more v2_attacks_24h v2_fleet_to v2_recall_sure "
+        "v2_send_recyclers v2_back_at v2_ships v2_defenses"
+    ).split()
+    for lang in LANGS:
+        texts = json.loads((ROOT / f"locales/{lang}.json").read_text(encoding="utf-8"))
+        assert all(texts.get(k) for k in keys), lang
+        assert "{time}" in texts["v2_recall_sure"], lang
+        assert "{n}" in texts["v2_other_ships"] and "{n}" in texts["v2_reports_more"], lang
+
+
+# ---------- the player's own choice of ships ----------
+MISSION = between("function mission(mis)", "let opening = 0;")
+TYPED = between("document.addEventListener('input'", "\n$('#coord')").strip()
+TAPPED = between("else if (d.all) {", " } else if (d.fill)").removeprefix("else if (d.all) {")
+
+
+def test_own_choice_in_one_mission_does_not_block_the_next():
+    got = run_js(page(
+        "const asked=[];let api;", SHIPS, MISSION,
+        WEIGHTS + "G.ships={atlas_hauler:4,mule_courier:12};pop={L:[1],mis:'deploy',p:{slot:{}},n:{},res:{},by:{},wish:[],own:true};"
+        "mission('transport');F.ship.forEach(e=>e.value='');F.res[0].value='500';await suit();const a=[pop.own,some(pop.n)];"
+        "mission('deploy');const b=pop.own;pop.own=true;mission('transport');say([...a,b,pop.own])",
+    ))
+    assert got == [False, {"mule_courier": 2}, True, False]
+
+
+@pytest.mark.parametrize("way", ["typed", "tapped"])
+def test_cargo_never_overwrites_ships_the_player_chose(way):
+    act = {
+        "typed": "F.ship[1].value='7';await type(F.ship[1])",
+        "tapped": "F.ship[1].dataset.of='12';press({all:'mule_courier'})",
+    }[way]
+    got = run_js(page(
+        "const asked=[];let api,type;const document={addEventListener:(n,f)=>{type=async e=>{f({target:{...e,dataset:e.dataset,matches:()=>false,closest:()=>({})}});for(let i=0;i<20;i++)await null}}};",
+        SHIPS, TYPED.replace("\r", ""),
+        f"const press=d=>{{const $=()=>F.ship[1];{TAPPED}}};"
+        + WEIGHTS + "G.ships={atlas_hauler:4,mule_courier:12};pop={L:[1],mis:'transport',n:{},res:{},wish:[],own:false};"
+        + act + ";F.res[0].value='9000';await type(F.res[0]);readPop();say(some(pop.n))",
+    ))
+    assert got == {"mule_courier": 7 if way == "typed" else 12}
+
+
+# ---------- battle film ----------
+WAR = (ROOT / "static/v2/war.js").read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
+def war(start: str, end: str) -> str:
+    assert WAR.count(start) == 1, start
+    return start + WAR.split(start, 1)[1].split(end, 1)[0]
+
+
+FILM = (
+    "const T={Vector3:class{constructor(x,y,z){Object.assign(this,{x,y,z})}}},mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,v)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t)},hash=()=>.5;"
+    + war("const SMALL = ", "\n") + "\n" + war("function share(", "  function build(m, S)").replace("const sizes = {}", "const SIZE={falcon_interceptor:7,ironclad_frigate:13,planet_breaker:19},sizes = SIZE")
+    + war("const verdict = ", "\n") + "\nconst say=o=>console.log(JSON.stringify(o));"
+)
+
+
+def real_battle(attack: dict, ships: dict, defense: dict, seed: int) -> dict:
+    """A report as the server writes it: the real fight, the real rounds."""
+    from random import Random
+
+    from game.combat import attacker_stacks_from_fleet, combat_rounds_for_metadata, defender_stacks_from_planet, simulate_battle
+
+    got = simulate_battle(attacker_stacks_from_fleet(attack), defender_stacks_from_planet(ships, defense), rng=Random(seed))
+    return {"attacking_ships": attack, "defending_ships": ships, "defending_defense": defense, "winner": got.winner,
+            "attacker_losses": dict(got.attacker_losses), "defender_losses": dict(got.defender_losses), "rounds": combat_rounds_for_metadata(got)}
+
+
+@pytest.mark.parametrize("attack, ships, defense", [
+    ({"falcon_interceptor": 900, "ironclad_frigate": 120}, {"falcon_interceptor": 195}, {"slug_launcher": 60}),
+    ({"falcon_interceptor": 60}, {"falcon_interceptor": 55}, {}),
+    ({"falcon_interceptor": 1}, {}, {"slug_launcher": 300}),
+    ({"falcon_interceptor": 5}, {}, {}),
+])
+def test_film_shows_the_strength_of_every_real_round(attack, ships, defense):
+    meta = real_battle(attack, ships, defense, 4)
+    foe, own = run_js(FILM + f"const n=score({json.dumps(meta)}),all=q=>[q.left,q.left.map((v,i)=>strength(q.left,i)),strength(q.left,99),q.lost];say([all(n.foe),all(n.own)])")
+    for (left, shown, end, lost), stock, key in ((foe, attack, "attacker_losses"), (own, {**ships, **defense}, "defender_losses")):
+        want = [sum(stock.values())]
+        for row in meta["rounds"]:
+            want.append(want[-1] - sum(row[key].values()))
+        assert left == shown == want and end == want[-1] and lost == sum(meta[key].values())
+
+
+def test_film_strength_only_falls_and_stays_between_two_rounds():
+    seen = run_js(FILM + "const L=[100,70,70,10];say([...Array(301)].map((_,i)=>strength(L,i/100)))")
+    assert seen[0] == 100 and seen[100] == seen[200] == 70 and seen[300] == 10
+    assert all(a >= b for a, b in zip(seen, seen[1:]))
+
+
+@pytest.mark.parametrize("me, winner, loot, want", [
+    ("own", "defender", 0, ["win", "v2_war_win"]), ("own", "attacker", 1, ["lost", "v2_war_lost"]),
+    ("own", "attacker", 0, ["lost", "v2_war_broken"]), ("foe", "attacker", 1, ["win", "v2_victory"]),
+    ("foe", "defender", 0, ["lost", "v2_defeat"]), ("foe", "draw", 0, ["draw", "v2_war_draw"]), ("own", "undecided", 0, ["draw", "v2_war_draw"])])
+def test_film_ends_from_the_view_of_the_player(me, winner, loot, want):
+    """"Plundered" is only said when the report names loot."""
+    assert run_js(FILM + f"say(verdict('{me}','{winner}',{loot}))") == want
+
+
+def test_ships_of_the_film_have_their_own_places():
+    code = "say([[42,0,0],[30,10,2],[3,1,0],[9,15,15],[0,4,0]].map(n=>{const K=Object.keys(SIZE),L=n.flatMap((c,i)=>Array.from({length:c},()=>({k:K[i]})));wedge(L);return L.map(u=>[u.at.x,u.at.y,u.at.z,u.big])}))"
+    for fleet_ in run_js(FILM + code):
+        for i, (x, y, z, big) in enumerate(fleet_):
+            assert y - 5.5 - big / 2 > 49  # even falling, above the ring of the defenders
+            for a, b, c, other in fleet_[i + 1:]:
+                assert ((x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2) ** .5 > (big + other) / 2
+
+
+def test_every_unit_that_falls_in_the_film_fell_in_the_report():
+    meta = real_battle({"falcon_interceptor": 900, "ironclad_frigate": 120}, {"falcon_interceptor": 195}, {"slug_launcher": 60}, 4)
+    units = run_js(FILM + f"const m={json.dumps(meta)},L=share(m.attacking_ships,20,()=>1);doom(L,m.rounds,m.attacker_losses,'attacker_losses');say(L.map(u=>[u.k,u.fall??-1]))")
+    for key, stock in meta["attacking_ships"].items():
+        mine = [fall for k, fall in units if k == key]
+        lost = meta["attacker_losses"].get(key, 0)
+        fallen = sum(f >= 0 for f in mine)
+        assert mine and (fallen == len(mine)) == (lost >= stock) and abs(fallen / len(mine) - lost / stock) <= 1 / len(mine)
+
+
+def test_film_starts_alone_only_for_players_who_like_motion_and_opens_for_every_report():
+    raid = between("async function raid(q) {", "// Eigene Kolonie")
+    code = page("let room=null,boss=null;const spot=()=>'',Decks={},Pages={},War={play:d=>calls.push(d)};const document={visibilityState:'visible'};let report=async()=>({id:1}),defended=()=>({planet_id:1}),api=async()=>({data:{messages:[{id:1,created_at:9}]}}),still=STILL;G.view='colony';G.gs.active_planet_id=1;globalThis.setTimeout=f=>f();",
+                raid.replace("$('#menu').hidden", "true"), "await raid({at:9});say(calls)")
+    assert run_js(code.replace("STILL", "true")) == [] and run_js(code.replace("STILL", "false")) == [{"id": 1}]
+    filmed = between("const filmed = d =>", "let reel = 0;")
+    got = run_js("const CRAFT={falcon_interceptor:1};" + filmed + "const a={attacking_ships:{falcon_interceptor:2},winner:'draw'};console.log(JSON.stringify([a,{...a,combat_kind:'expedition_pirate'},{...a,combat_kind:'world_boss'},{...a,attacking_ships:{}},{resources:{}},null].map(filmed)))")
+    assert got == [True, True, False, False, False, False]
+
+
+# The whole film without the 3D world: real start, buttons, numbers and result card; ships and shots are left out.
+def stage_code() -> str:
+    code = WAR.replace("const calm = matchMedia('(prefers-reduced-motion:reduce)').matches", "const calm = false")
+    head = war("  function build(m, S) {", "    B.K = pools(g);")
+    body = code.split("  function build(m, S) {", 1)
+    code = body[0] + head + "Object.assign(B,{T1:1,T2:2,T3:3,take:1,ships:[],crowd:[]}); S.s.add(g); }\n" + body[1].split("\n  }\n", 1)[1]
+    for name in ("space(s, m)", "march()", "jets(into, off)", "effects(dt)", "wipe(b)"):
+        assert code.count("  function " + name + " {") == 1, name
+        code = code.replace("  function " + name + " {", "  function " + name.split("(")[0] + "_real" + name[name.index("("):] + " {")
+    return code.replace("  let B = null, C = null", "  const space=s=>({...World.stage(),s,far:true}),march=()=>{},jets=march,effects=march,wipe=()=>{F.wiped++;};\n  let B = null, C = null", 1)
+
+
+STAGE = r"""
+const F={films:0,wiped:0,busy:[],toast:[],opened:[],asked:[]},real=setTimeout,sleep=n=>new Promise(f=>real(f,n));const gate=n=>F.hold===n?new Promise(f=>{F.go=f;F.hold=null;F.held()}):sleep(0),held=n=>{F.hold=n;return new Promise(f=>{F.held=f})};let TIMES=1;globalThis.setTimeout=(f,n,...a)=>real(f,n/TIMES,...a);
+globalThis.addEventListener=(k,f)=>{(F.on??={})[k]=f};
+class V3{constructor(){}makeScale(){return this}add(){}remove(){}}const T=new Proxy({},{get:()=>V3}),Q={l:1,by:(a,b)=>b};
+const names=()=>{const s=new Set();return {add:(...k)=>k.forEach(q=>s.add(q)),remove:(...k)=>k.forEach(q=>s.delete(q)),contains:k=>s.has(k),toggle:(k,v)=>v?s.add(k):s.delete(k),get list(){return [...s]}}};
+const node=()=>{const kids={},e={classList:names(),style:{},dataset:{},textContent:'',innerHTML:'',disabled:false,listeners:{},querySelector:k=>kids[k]??=node(),querySelectorAll:()=>[],addEventListener:(k,f)=>{e.listeners[k]=f},remove(){if(document.film===e)document.film=null},get isConnected(){return document.film===e},set className(v){for(const k of e.classList.list)e.classList.remove(k);e.classList.add(...v.split(' '))},get className(){return e.classList.list.join(' ')}};return e};
+const document={visibilityState:'visible',film:null,body:{classList:names(),append(e){document.film=e;F.films++}},createElement:node};const menu={hidden:true},hint=node();
+document.querySelector=s=>s==='#film'?document.film:s.startsWith('#film ')?document.film?.querySelector(s.slice(6)):s==='#menu'?menu:hint;
+const $=document.querySelector,CRAFT={falcon_interceptor:1},clamp=v=>v,mix=(a,b,t)=>a+(b-a)*t,smooth=()=>1,TAU=6.28,MAT={},glowTex=0;
+let view='colony',far=false;const World={moving:false,info:()=>({view:far?'ride':view}),stage:()=>({s:new V3(),quiet(){}}),film(){},arena(o){far=!!o;if(o)o.build(new V3())}};
+let gear='ok',have=false;const Gear={ready:()=>have,need:async()=>{if(gear==='hang')return new Promise(()=>{});await gate('gear');if(gear==='throw')throw new Error('x');have=gear==='ok'}};
+const G={gs:{active_planet_id:1},view:'colony',planets:[{planet_id:1,coordinates_formatted:'[1:1:1]'},{planet_id:2,coordinates_formatted:'[1:1:2]'}]},BOOT={player_id:2,alarm:0},bare=c=>String(c||'').replace(/[\[\]]/g,'');
+let room=null,pop=null,boss=null;const Pages={on:false},Sheet={on:false},Duel={on:false},Ride={on:false},Decks={on:false,key:null,open(k,o){F.opened.push([k,o?.tab]);Decks.on=true;Decks.key=k},close(){Decks.on=false;Decks.key=null}};
+const draw=()=>{view=G.view},toast=m=>F.toast.push(m),t=k=>k+(k==='v2_war_winner'||k==='v2_war_loot'?' {name}':k==='v2_war_of'?' {n}/{all}':''),esc=String,fmt=String;
+let letter=null;const api=async u=>{F.asked.push(u.includes('peek')?'letter':'list');await gate(u.includes('peek')?'letter':'list');return {data:u.includes('peek')?{message:{metadata:letter}}:{messages:[{id:5,created_at:F.at??100}]}}};
+const toPlanet=async id=>{Decks.close();G.gs.active_planet_id=id;await gate('hop')};
+const REPORT={attacker_id:9,defender_id:2,attacker_name:'Rot',defender_name:'Blau',target_coords:'[1:1:1]',attacking_ships:{falcon_interceptor:50},defending_ships:{falcon_interceptor:4},defending_defense:{slug_launcher:30},attacker_losses:{falcon_interceptor:7},defender_losses:{slug_launcher:30,falcon_interceptor:4},winner:'attacker',rounds:[{attacker_losses:{falcon_interceptor:5},defender_losses:{slug_launcher:20}},{attacker_losses:{falcon_interceptor:1},defender_losses:{}}],loot:{metal:111},debris:{crystal:222}};
+const press=(k,b=node())=>{document.film.listeners.click({target:{closest:s=>s==='button'?b:{dataset:{war:k}}}});return b};
+const shown=()=>({film:!!document.film,on:War.on,body:document.body.classList.list.join(' '),toast:F.toast.length,hint:hint.classList.list.join(' '),opened:F.opened.length,at:G.gs.active_planet_id,view:G.view});
+const finish=()=>{War._b().t=9;for(let i=0;i<4;i++)War.tick(0,.01)};
+"""
+
+
+def film(body: str):
+    live = between("const defended = m =>", "// Nachfragen beim Server").replace("matchMedia('(prefers-reduced-motion:reduce)').matches", "false")
+    return run_js(STAGE + stage_code() + "\n" + live + "\n(async()=>{" + body + "})().then(v=>{console.log(JSON.stringify(v));process.exit(0)},e=>{console.error(e);process.exit(1)});")
+
+
+MOVES = {"hall": "Decks.on=true;Decks.key='fleet'", "colony": "G.gs.active_planet_id=2", "window": "pop={id:'metal_mine'}", "menu": "menu.hidden=false",
+         "view": "G.view='orbit'", "room": "room={key:'research_lab'}", "page": "Pages.on=true", "boss": "boss={}"}
+QUIET = {"film": False, "on": False, "body": "", "toast": 0, "hint": "", "opened": 0}
+
+
+@pytest.mark.parametrize("move", MOVES)
+@pytest.mark.parametrize("start", ["War.play(REPORT)", "War.play(REPORT,true,()=>F.opened.push(1))", "raid({at:100})"])
+def test_film_never_starts_when_the_player_moved_on_while_it_loads(start, move):
+    got = film(f"letter=REPORT;TIMES=100;const here=held('gear'),run={start};await here;{MOVES[move]};F.go();const r=await run;await sleep(20);return [shown(),F.films,r??null,have]")
+    assert {k: got[0][k] for k in QUIET} == QUIET and got[1:] == [0, None, True]
+
+
+@pytest.mark.parametrize("wait", ["list", "letter"])
+@pytest.mark.parametrize("move", MOVES)
+def test_raid_film_never_starts_when_the_player_moved_on_while_the_report_loads(wait, move):
+    got = film(f"letter=REPORT;TIMES=100;const here=held('{wait}'),run=raid({{at:100}});await here;{MOVES[move]};F.go();await run;await sleep(20);return [shown(),F.films,F.asked]")
+    assert {k: got[0][k] for k in QUIET} == QUIET and got[1:] == [0, ["list", "letter"][:1 + (wait == "letter")]]
+
+
+@pytest.mark.parametrize("own", [1, 0])
+@pytest.mark.parametrize("move", ["Decks.close()", "Decks.key='fleet'", "menu.hidden=false", "Decks.close();G.gs.active_planet_id=2"])
+def test_film_from_a_report_is_dropped_when_the_player_moved_on(own, move):
+    got = film(f"const here=held('gear');Decks.on=true;Decks.key='messages';const m={{...REPORT,defender_id:{2 if own else 8},attacker_id:{9 if own else 2}}},run=watch(m);await here;{move};const before=JSON.stringify([shown(),Decks.on,Decks.key,menu.hidden]);F.go();await run;await sleep(20);return [before===JSON.stringify([shown(),Decks.on,Decks.key,menu.hidden]),F.films]")
+    assert got == [True, 0]
+
+
+def test_film_from_a_report_of_another_colony_goes_there_and_plays():
+    got = film("Decks.on=true;Decks.key='messages';await watch({...REPORT,target_coords:'[1:1:2]'});return [shown(),F.films]")
+    assert got[1] == 1 and got[0]["film"] and got[0]["at"] == 2 and got[0]["toast"] == 0
+    left = film("Decks.on=true;Decks.key='messages';const here=held('hop'),run=watch({...REPORT,target_coords:'[1:1:2]'});await here;pop={id:'p3'};F.go();await run;return F.films")
+    assert left == 0
+
+
+@pytest.mark.parametrize("gear, times", [("throw", 1), ("empty", 1), ("hang", 1000)])
+def test_film_that_cannot_load_ends_cleanly(gear, times):
+    got = film(f"gear='{gear}';TIMES={times};const a=await War.play(REPORT),b=shown();Decks.on=true;Decks.key='messages';await watch(REPORT);return [a,b,shown(),Decks.on,F.films,F.toast]")
+    assert got[0] is False and {k: got[1][k] for k in QUIET} == QUIET
+    assert got[2]["hint"] == got[2]["body"] == "" and got[3:] == [True, 0, ["v2_failed"]]
+
+
+def test_old_browser_without_unpacker_sees_the_film_without_gun_models():
+    assert film("gear='empty';delete globalThis.DecompressionStream;return [await War.play(REPORT),F.films]") == [True, 1]
+
+
+def test_film_shows_the_loading_hint_only_while_it_loads():
+    got = film("TIMES=100;const here=held('gear'),run=War.play(REPORT);await here;await sleep(15);const a=[hint.classList.contains('reel'),document.body.classList.contains('wait')];F.go();await run;return [a,hint.classList.contains('reel'),document.body.classList.contains('wait'),War.on]")
+    assert got == [[True, True], False, False, True]
+
+
+def test_raid_film_only_for_the_right_colony_and_a_new_report_and_never_over_a_hall():
+    run = "letter={m};TIMES=100;{pre};await raid({{at:100}});await sleep(20);return F.films"
+    assert film(run.format(m="REPORT", pre="0")) == 1
+    assert film(run.format(m="{...REPORT,target_coords:'[1:1:2]'}", pre="0")) == 0
+    assert film(run.format(m="{...REPORT,defender_id:8}", pre="0")) == 0
+    assert film(run.format(m="REPORT", pre="F.at=70")) == 0
+    for move in MOVES.values():
+        if "active_planet_id" not in move:
+            assert film(run.format(m="REPORT", pre=move)) == 0, move
+
+
+def test_film_marks_you_in_your_colour_and_names_losses_loot_and_winner_like_the_report():
+    code = "await War.play({...REPORT,%s});finish();return [document.film.innerHTML,document.film.querySelector('.fin').innerHTML]"
+    for me, extra in (("own", "attacker_id:9"), ("foe", "attacker_id:2,defender_id:9")):
+        top, end = film(code % extra)
+        for html, tag in ((top, 'class="team {} {}"'), (end, 'class="{1}"')):
+            for q in ("foe", "own"):
+                part = html.split(tag.format(q, "mine" if q == me else "them"), 1)[1].split("</div>", 1)[0]
+                assert ("v2_you" in part) == (q == me) and ("Rot" if q == "foe" else "Blau") in part
+        foe, own = re.findall(r"v2_war_of (\S+?)<", end)
+        assert (foe, own) == ("7/50", "34/34")
+        assert "v2_war_winner Rot" in end
+        loot, left = re.findall(r'<p class="loot">(.*?)</p>', end)
+        assert "v2_war_loot Rot" in loot and "111" in loot and "222" not in loot
+        assert "v2_debris" in left and "222" in left and "111" not in left
+    assert "v2_war_winner Blau" in film(code % "winner:'defender'")[1]
+
+
+def test_film_leaves_the_black_screen_and_goes_back_to_the_reports():
+    got = film("""Decks.on=true;Decks.key='messages';await watch({...REPORT,defender_id:8,attacker_id:2});const a=[document.film.classList.contains('wait'),War.far];for(let i=0;i<4;i++)War.tick(0,.01);
+        const b=document.film.classList.contains('wait');press('off');return [a,b,shown(),F.opened,F.wiped]""")
+    assert got[0] == [True, True] and got[1] is False and got[3] == [["messages", "combat"]] and got[4] == 1
+    assert got[2]["film"] is False and got[2]["body"] == ""
+
+
+def test_film_again_counts_once_and_can_be_closed_at_once():
+    got = film("""let n=0;await War.play(REPORT,true,()=>n++);finish();const b=press('again');press('again');press('again');await sleep(5);const a=[b.disabled,F.films,War.on,n];
+        finish();press('again');press('off');await sleep(5);return [a,shown(),F.films,n]""")
+    assert got[0] == [True, 2, True, 0]
+    assert got[1]["film"] is False and got[1]["on"] is False and got[1]["body"] == "" and got[2:] == [2, 1]
+
+
+def test_film_report_without_rounds_ends_with_its_losses():
+    lost = run_js(FILM + "const m={attacking_ships:{a:50},defending_defense:{b:30},attacker_losses:{a:7},defender_losses:{b:30}},n=score(m),z=score({attacking_ships:{a:5}});m.rounds=[{attacker_losses:{a:2}},{attacker_losses:{a:1}}];say([n.foe.left,n.own.left,strength(n.own.left,99),z.foe.left,score(m).foe.left])")
+    assert lost == [[50, 43], [30, 0], 0, [5], [50, 48, 43]]  # the last value is always the end of the report
+
+
+def test_the_map_buttons_close_an_open_room_and_the_menu():
+    code = "let room={key:'x'},boss=null,trip=0;const Pages={menu:v=>calls.push('menu'+v)},Decks={on:false},closePop=()=>{},closeRoom=()=>{room=null;calls.push('room')},draw=()=>calls.push(G.view);"
+    assert run_js(page(code, between("async function go(v) {", "\n"), "await go('colony');say(calls)")) == ["menufalse", "room", "colony"]
+
+
+def test_film_frees_what_it_made_and_never_the_shared_ship_models():
+    wipe = war("  function wipe(b) {", "  function back()")
+    made = war("return { P, bolt:", "\n").split("return", 1)[1]
+    assert all(f"'{k}'" in wipe for k in ("bolt", "beam", "bit", "ring", "lamp")) and all(k + ": {" in made for k in ("bolt", "beam", "bit", "ring", "lamp"))
+    crowd = wipe.split("b.crowd", 1)[1].split("b.S.gone", 1)[0]
+    assert "c.m.dispose()" in crowd and "geometry" not in crowd and "material" not in crowd
+    assert "new T.Mesh(" not in war("  function ring(p", "  const bolt = ") and "halo(" not in WAR
+
+
+def test_film_texts_are_complete():
+    for lang in LANGS:
+        data = json.loads((ROOT / f"locales/{lang}.json").read_text(encoding="utf-8"))
+        for key, marks in {"v2_you": (), "v2_attacker": (), "v2_war_round": ("{n}", "{all}"), "v2_war_head": ("{a}", "{b}"), "v2_war_of": ("{n}", "{all}"),
+                           "v2_war_winner": ("{name}",), "v2_war_broken": (), "v2_war_loot": ("{name}",)}.items():
+            assert data[key].strip() and all(data[key].count(m) == 1 for m in marks), (lang, key)
+
+
+def test_small_pictures_are_painted_beside_the_scene():
+    """A picture that is not ready leaves its place empty, is asked for once and then drawn again."""
+    small = between("const BLANK = ", "function jobs()")
+    got = run_js("const ready={},log=[];const World={pic:(a,k)=>ready[a+k],thumb:(a,k)=>{log.push('now'+k);ready[a+k]??='late'},thumbSoon:async(a,k)=>{log.push('soon'+k);await null;if(k!=='bad')ready[a+k]='pic'}};let n=0;const draw=()=>n++;"
+                 + small + "(async()=>{const a=[small('p','ice'),small('p','ice'),small('p','bad')].map(v=>v===BLANK);await new Promise(f=>setTimeout(f,5));console.log(JSON.stringify([a,log.filter(q=>q.startsWith('soon')),small('p','ice'),small('p','bad'),n]))})()")
+    assert got == [[True, True, True], ["soonice", "soonbad"], "pic", "late", 2]
+    assert "World.thumb(" not in between("function jobs()", "const shipKeys")

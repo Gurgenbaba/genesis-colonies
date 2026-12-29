@@ -13,7 +13,9 @@
     note.textContent = r?.ok ? box.dataset.sent : box.dataset.error; go.disabled = false;
     if (r?.ok) { go.hidden = true; quiet(3); setTimeout(() => { box.hidden = true; }, 7000); }
   });
-  const load = document.getElementById('load'), calm = () => load.classList.contains('off') && document.body.dataset.v === 'colony' && !document.querySelector('dialog[open]') && !document.body.matches('.in,.deck,.film') && document.visibilityState === 'visible';
+  // Neue Spieler zuerst in Ruhe die ersten sechs Startziele machen lassen
+  const fresh = () => { const g = document.getElementById('goal'); return !!g && !g.hidden && Number(g.go?.step_index) < 6; };
+  const load = document.getElementById('load'), calm = () => !fresh() && load.classList.contains('off') && document.body.dataset.v === 'colony' && !document.querySelector('dialog[open]') && !document.body.matches('.in,.deck,.film') && document.visibilityState === 'visible';
   (async function wait(n) {
     if (!calm()) return setTimeout(wait, 2000, 0); if (n < 4) return setTimeout(wait, 2000, n + 1);
     if (box.dataset.state === 'ask') {
