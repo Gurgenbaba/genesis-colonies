@@ -173,7 +173,7 @@ const War = (() => {
     front: (u, o, l) => { o.set(mix(16, -10, u), mix(56, 60, u), mix(104, 98, u)); l.set(0, 61, -30); },
     side: (u, o, l) => { const w = mix(.95, .62, u); o.set(Math.sin(w) * 112, mix(52, 58, u), Math.cos(w) * 100 - 10); l.set(0, 55, -18); },
     left: (u, o, l) => { const w = mix(-.9, -.55, u); o.set(Math.sin(w) * 114, mix(62, 55, u), Math.cos(w) * 102 - 8); l.set(0, 55, -18); },
-    foe: (u, o, l) => { o.set(mix(40, 16, u), mix(110, 106, u), mix(-122, -114, u)); l.set(0, 46, 8); },
+    foe: (u, o, l) => { o.set(mix(40, 16, u), mix(110, 106, u), mix(-122, -114, u)); l.set(0, 55, 8); },
     own: (u, o, l) => { o.set(mix(-26, 8, u), 44, mix(72, 66, u)); l.set(0, 60, -34); },
     leave: (u, o, l) => { o.set(mix(52, 30, u), mix(50, 56, u), mix(96, 108, u)); l.set(0, mix(46, 50, u), mix(-20, -46, u)); } };
   const ORDER = ['front', 'gun', 'foe', 'side', 'own', 'left', 'gun', 'foe'], P0 = new T.Vector3(), L0 = new T.Vector3();
@@ -197,13 +197,13 @@ const War = (() => {
   // Runde und Staerke: immer die Zahlen aus dem Bericht
   function hud() {
     const e = $('#film'); if (!e) return; const at = B.t >= B.T2 ? 99 : Math.max(0, (B.t - B.T1) / B.len), r = Math.min(B.fought, Math.floor(at) + 1);
-    for (const q of ['foe', 'own']) { const n = B.n[q], v = B.t < B.T1 ? n.all : strength(n.left, at); if (B['at' + q] === v) continue; B['at' + q] = v; const d = e.querySelector('.' + q); d.querySelector('i').style.width = (n.all ? v / n.all * 100 : 0) + '%'; d.querySelector('b').textContent = C.fmt(v); }
+    for (const q of ['foe', 'own']) { const n = B.n[q], L = q === 'foe' ? B.foe : [...B.gun, ...B.ace], k = Math.floor(at), v = B.t < B.T1 ? n.all : L.length === n.all && k + 1 < n.left.length ? clamp(n.all - L.filter(u => u.dead).length, n.left[k + 1], n.left[k]) /* jedes Schiff ist zu sehen: Zahl und Bild fallen zusammen */ : strength(n.left, at); if (B['at' + q] === v) continue; B['at' + q] = v; const d = e.querySelector('.' + q); d.querySelector('i').style.width = (n.all ? v / n.all * 100 : 0) + '%'; d.querySelector('b').textContent = C.fmt(v); }
     const now = B.t < B.T1 ? 0 : r; if (B.round !== now) { B.round = now; e.querySelector('.when b').textContent = B.fought && now ? said('v2_war_round', { n: now, all: B.fought }) : ''; e.querySelectorAll('.when i').forEach((q, i) => q.classList.toggle('on', i < now)); } if (B.t > B.T1 - .6 && !B.met) { B.met = true; e.classList.add('met'); } if (B.t > B.T2 - .02 && !B.over) { B.over = true; e.classList.add('over'); }
   }
   // Ausgang aus Sicht des Spielers
   const verdict = (me, winner, loot) => winner === 'draw' || !['attacker', 'defender'].includes(winner) ? ['draw', 'v2_war_draw'] : me === 'foe' ? winner === 'attacker' ? ['win', 'v2_victory'] : ['lost', 'v2_defeat'] : winner === 'defender' ? ['win', 'v2_war_win'] : ['lost', loot ? 'v2_war_lost' : 'v2_war_broken'];
   function card() {
-    const m = B.m, e = $('#film .fin'); if (!e) return; const img = { metal: 'Ferronit', crystal: 'Crytite', fuel_cells: 'Brennzellen' }, goods = o => Object.entries(o || {}).filter(q => img[q[0]] && q[1] > 0).map(([q, v]) => `<span><img src="/static/img/res/${img[q]}.webp" alt="${said(q)}">${C.fmt(v)}</span>`).join(''), loot = goods(m.loot), left = goods(m.debris), [k, title] = verdict(B.me, m.winner, !!loot); e.className = 'fin ' + k;
+    const m = B.m, e = $('#film .fin'); if (!e) return; const img = { metal: 'Ferronit', crystal: 'Crytite', fuel_cells: 'Brennzellen' }, goods = o => Object.keys(img).map(q => [q, Number(o?.[q]) || 0]).filter(q => q[1] > 0).map(([q, v]) => `<span><img src="/static/img/res/${img[q]}.webp" alt="${said(q)}">${C.fmt(v)}</span>`).join(''), loot = goods(m.loot), left = goods(m.debris), [k, title] = verdict(B.me, m.winner, !!loot); e.className = 'fin ' + k;
     const half = q => `<div class="${side(q)}">${role(q)}<p>${said('v2_losses')}: <b>${said('v2_war_of', { n: C.fmt(B.n[q].lost), all: C.fmt(B.n[q].all) })}</b></p></div>`;
     e.innerHTML = `<h2>${said(title)}</h2>${k === 'draw' ? '' : `<p>${said('v2_war_winner', { name: nameOf(B.lost ? 'foe' : 'own') })}</p>`}<div class="both">${half('foe')}${half('own')}</div>${loot ? `<p class="loot">${said('v2_war_loot', { name: nameOf('foe') })}: ${loot}</p>` : ''}${left ? `<p class="loot">${said('v2_debris')}: ${left}</p>` : ''}<div class="keys"><button data-war="again">${said('v2_war_again')}</button><button class="go" data-war="off">${said('v2_ok')}</button></div>`;
   }
