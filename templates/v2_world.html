@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Genesis Colonies</title>
+<script>/* the models are the biggest files: ask for them before styles and scripts, not after them */ window.GC_V2_EARLY = {}; if (window.fetch) for (const u of {{ [asset("v2/meshes/city.bin"), asset("v2/meshes/ships.bin")]|tojson }}) GC_V2_EARLY[u] = fetch(u).catch(() => null);</script>
 <link rel="icon" href="{{ url_for('static', filename='img/res/Energie.webp') }}" type="image/webp">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&family=Orbitron:wght@600;800&family=Inter:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="{{ asset('v2/world.css') }}">

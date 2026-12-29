@@ -13,7 +13,7 @@ _TEXT_PREFIXES = (
     "building_", "fleet_ship_", "fleet_mission_", "fleet_err", "fleet_recall", "mission_blocked_",
     "defense_", "troop_", "fleet_role_", "wb_attack", "wb_boss_", "wb_catch", "wb_claim", "asteroid_type_", "v2_", "reserve_", "stellar_forge_",
     "timekeeper_", "initiation_step_", "technical_", "techcard_", "research_effect_", "ship_detail_stat_", "troop_detail_stat_", "unit_technical_", "desc_",
-    "combat_type", "combat_honor_", "fleet_evade_",
+    "combat_type", "combat_honor_", "fleet_evade_", "expedition_event_",
 )
 _TEXT_KEYS = ("initiation_go_btn", "metal", "crystal", "fuel_cells", "galaxy_pirate_base_field", "fleet_expedition_hours_label", "research_network_ascend", "wb_status_defeated", "fleet_preset_save", "fleet_preset_saved",
     "fleet_troops_title", "fleet_troops_berths", "fleet_troops_hint", "fleet_troops_train_cta", "fleet_arrival_at", "fleet_return_at", "fleet_expedition_daily_efficiency_label", "fleet_presets_title")
