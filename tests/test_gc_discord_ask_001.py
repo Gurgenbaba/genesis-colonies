@@ -135,6 +135,26 @@ def test_new_players_are_asked_only_after_the_first_goals(client):
     assert _asked(client)  # same sign-in: waiting must not count as an answer
 
 
+def test_old_accounts_cost_no_extra_query(client):
+    from game.discord_auth import discord_ask_needed
+
+    def queries():
+        conn, seen = dbmod.db(), []
+        try:
+            conn.set_trace_callback(seen.append)
+            answer = discord_ask_needed(client.uid, conn=conn)
+        finally:
+            conn.close()
+        return answer, len([q for q in seen if q.lstrip().upper().startswith("SELECT")])
+
+    assert _asked(client)  # starts the first goals
+    assert queries() == (True, 1)
+    _set(client, registered_at=int(time.time()))
+    assert queries() == (None, 2)
+    _set(client, discord_id="42")
+    assert queries() == (False, 1)
+
+
 def test_a_new_player_who_stops_early_is_asked_after_two_weeks(client):
     _set(client, registered_at=int(time.time()) - 13 * 86400)
     assert not _asked(client)

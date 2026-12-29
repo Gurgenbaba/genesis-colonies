@@ -288,8 +288,8 @@ def test_german_story_texts_use_real_umlauts():
 # ---------- attack alarm ----------
 ALARM = """
 class El{constructor(){this.dataset={};this.hidden=true;this.innerHTML='';this.offsetWidth=1;const s=new Set();this.style={setProperty:(k,v)=>{this[k]=v}};this.classList={toggle:(k,o)=>o?s.add(k):s.delete(k),add:k=>{s.add(k);if(k==='new')flashes++},remove:k=>s.delete(k),contains:k=>s.has(k)}}getBoundingClientRect(){return{left:300}}}
-let flashes=0,sounds=0,quiet='',seen='',near='',foes=[],title='GC',innerWidth=390,innerHeight=664;const els={'#alarm':new El(),'#res':new El(),'#pop':new El()},$=k=>els[k]||null;
-const document={body:new El(),title:'GC'},addEventListener=()=>{},Halls={},Decks={on:false,refits:0,refit(){this.refits++}},get=()=>'',put=()=>{},sound=()=>sounds++,tick=()=>{},mark=k=>k,detail=()=>'',read=a=>a;class MutationObserver{observe(){}}
+let slides=0,flashes=0,sounds=0,quiet='',seen='',near='',foes=[],title='GC',innerWidth=390,innerHeight=664;const els={'#alarm':new El(),'#res':new El(),'#pop':new El()},$=k=>els[k]||null;
+const Taps={slide(){slides++}},document={body:new El(),title:'GC'},addEventListener=()=>{},Halls={},Decks={on:false,refits:0,refit(){this.refits++}},get=()=>'',put=()=>{},sound=()=>sounds++,tick=()=>{},mark=k=>k,detail=()=>'',read=a=>a;class MutationObserver{observe(){}}
 const C={t:k=>k,esc:String,world:id=>({name:'P'+id,coordinates_formatted:'1:2:3'}),planet:()=>1,now:()=>0,building:k=>k,toast(){},strike(){}},foe=(id,at,kind='attack',planet=1)=>({id,at,kind,planet,mission:kind});
 """ + cut("hud.js", "  function dock(", "  function tick()")
 E_ = "const e=els['#alarm'],bar=()=>[e.innerHTML.includes('class=\"main\"'),/data-eta=\"(\\d+)/.exec(e.innerHTML)?.[1]];"
@@ -308,12 +308,33 @@ def test_the_alarm_keeps_all_its_buttons():
     assert out == [[False, True, True, True, True], [True, False, False, True, True], 3]
 
 
+def test_title_and_last_minute_siren_follow_every_attack_that_is_not_quiet():
+    out = run_js((ALARM + cut("hud.js", "  function tick()", "  // Sirene aus zwei")).replace("near=''", "near=[]").replace(",tick=()=>{}", "").replace("now:()=>0", "now:()=>clockNow,refresh(){}") + """
+    var clockNow=0,asked=0;const purse=()=>{},clock=s=>'T'+s;document.querySelectorAll=()=>[];const A=foe(5,900),B=foe(6,930),o=[];
+    alarm([A]);quiet='5';alarm([A,B]);sounds=0;o.push(document.title);clockNow=850;tick();o.push(sounds);clockNow=880;tick();tick();o.push(sounds);
+    quiet='';near=[];sounds=0;clockNow=850;tick();clockNow=860;tick();o.push(sounds);clockNow=880;tick();clockNow=890;tick();o.push(sounds,document.title);console.log(JSON.stringify(o))""")
+    assert out == ["T930 v2_alarm_attack", 0, 1, 1, 2, "T40 v2_alarm_attack"]
+
+
+def test_only_a_jolt_by_the_alarm_itself_starts_the_tap_guard():
+    out = run_js(ALARM + """const o=[];alarm([foe(5,900)]);o.push(slides);Decks.on=true;berth();o.push(slides);quiet='5';alarm([foe(5,900)]);o.push(slides);alarm([foe(5,900),foe(6,950)]);o.push(slides);alarm([]);o.push(slides);console.log(JSON.stringify(o))""")
+    assert out == [1, 1, 1, 2, 3]
+
+
+def test_taps_right_after_the_jolt_are_dropped_but_the_bottom_bar_works():
+    out = run_js("const document={elementFromPoint:()=>null};" + cut("hud.js", "const Taps = (() => {", "for (const [k, f]") + """
+    let now=1000;globalThis.performance={now:()=>now};const btn=nav=>{const b={isConnected:true,dataset:{},tagName:'BUTTON',id:'',contains:()=>false,getBoundingClientRect:()=>({left:0,top:0,width:10,height:10}),querySelector:()=>null};b.closest=s=>s==='#nav'?nav?b:null:s.startsWith('.side')?null:b;return b};
+    const tap=(b,at,detail=1)=>{let stopped=false;const e={target:b,isTrusted:true,isPrimary:true,detail,clientX:0,clientY:0,type:'click',preventDefault(){},stopImmediatePropagation(){stopped=true}};Taps.press({...e,timeStamp:at});Taps.guard({...e,timeStamp:at+60});return !stopped};
+    const o=[tap(btn(),900)];Taps.slide();o.push(tap(btn(),1100),tap(btn(),1290),tap(btn(true),1100),tap(btn(),1100,0),tap(btn(),1310));console.log(JSON.stringify(o))""")
+    assert out == [True, False, False, True, True, True]
+
+
 def test_a_key_of_the_alarm_leaves_the_room_and_folds_the_details():
     keys = cut("hud.js", "    if (b.closest('#alarm') && (d.v", "    if (d.goal)")
     out = run_js(ALARM + E_ + """
     const did=[],Pages={on:true,menu:v=>did.push('menu '+v),close:()=>did.push('page')};els['#room']=new El();els['#room'].classList.add('on');els['#room [data-close]']={click:()=>did.push('room')};
-    const press=d=>{more=true;const was=e.innerHTML,b={closest:()=>e.innerHTML===was};/* neu gezeichnet: der Knopf haengt nicht mehr in der Seite */""" + keys + """};more=true;alarm([foe(5,900)]);press({page:'defense'});const o=[more,foes.length,did.slice()];more=true;alarm([foe(5,900)]);press({v:'system'});o.push(did);console.log(JSON.stringify(o))""")
-    assert out == [False, 1, [], ["menu false", "page", "room"]]
+    const press=d=>{more=true;const was=e.innerHTML,b={closest:()=>e.innerHTML===was};/* neu gezeichnet: der Knopf haengt nicht mehr in der Seite */""" + keys + """};more=true;alarm([foe(5,900)]);press({page:'defense'});const o=[more,foes.length,did.slice()];did.length=0;more=true;alarm([foe(5,900)]);press({v:'system'});o.push(did);console.log(JSON.stringify(o))""")
+    assert out == [False, 1, ["menu false", "page", "room"], ["menu false", "page", "room"]]
 
 
 def test_the_alarm_pushes_the_page_down_or_stays_in_the_free_strip():
@@ -342,6 +363,19 @@ def test_no_half_row_of_a_tree_hides_behind_the_footer():
     const o=[];for(const [W,H,up,low,tall,step] of [[390,664,196,64,true,[7.4,7.8]],[360,700,196,64,true,[7.4,7.8]],[844,390,148,56,false,[12,7.8]]]){const q=treePlan(W,H,up,low,tall,tall?3:9,step);o.push([q.rows,q.first-q.pitch*.42>=up,q.first+(q.rows-1)*q.pitch+q.pitch*.5<=H-low,q.pitch>=80,!tall||W/2+q.pitch*step[0]/step[1]+50<=W])}console.log(JSON.stringify(o))""")
     assert [q[0] for q in out] == [3, 3, 2]
     assert all(all(q[1:]) for q in out)
+
+
+# ---------- item models after a network hiccup ----------
+def test_a_failed_model_pack_is_tried_again_but_not_hammered_or_loaded_twice():
+    code = cut("gear.js", "  const wait = {}", "  // '#' Schiff") + cut("gear.js", "  const own = k =>", "  const MOVE")
+    out = run_js("""
+    let now=1e6,loads=[],mode='false';Date.now=()=>now;const window={GC_V2_PACKS:{gear:'g.bin',loot:'l.bin'},DecompressionStream:1},have=new Set(),LOOT=/^xp$/,needTitan=()=>true;
+    const Mesh={has:k=>have.has(k),load:async u=>{loads.push(u);await null;if(mode==='throw')throw Error('net');if(mode==='ok'){have.add('laser');return true}return false}};
+    """ + code + """
+    (async()=>{const o=[];await Promise.all([need(['laser']),need(['laser']),need(['laser'])]);o.push(loads.length);await need(['laser']);now+=4900;await need(['laser']);o.push(loads.length);
+    now+=200;mode='throw';await Promise.all([need(['laser']),need(['laser'])]);o.push(loads.length);now+=5100;mode='ok';await Promise.all([need(['laser']),need(['laser'])]);o.push(loads.length,ready('laser'));now+=9e6;await need(['laser','other']);o.push(loads.length);
+    await need(['xp']);o.push(loads.at(-1));console.log(JSON.stringify(o))})()""")
+    assert out == [1, 1, 2, 3, True, 3, "l.bin"]
 
 
 # ---------- marking messages ----------

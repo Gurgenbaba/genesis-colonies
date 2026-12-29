@@ -1976,24 +1976,6 @@ def inject_comeback_event():
     return {"comeback_entry": comeback_entry}
 
 
-def _still_starting(user_id: int) -> bool:
-    """New player (first 14 days) who has not finished the first six start goals: leave them alone for now."""
-    conn = db()
-    try:
-        row = conn.execute(
-            """
-            SELECT 1 FROM users u JOIN player_initiation p ON p.player_id = u.id
-            WHERE u.id = ? AND p.status = 'active' AND p.step_index < 6 AND COALESCE(u.registered_at, 0) > ?;
-            """,
-            (user_id, int(time.time()) - 14 * 86400),
-        ).fetchone()
-        return row is not None
-    except sqlite3.OperationalError:
-        return False
-    finally:
-        conn.close()
-
-
 @app.context_processor
 def inject_discord_ask():
     """GC-DISCORD-ASK-001: after signing in, ask once per page load until linked or declined."""
@@ -2002,12 +1984,10 @@ def inject_discord_ask():
         return {"DISCORD_ASK": False}
     try:
         ask = discord_auth_logic.discord_ask_needed(int(user_id))
-        if ask and _still_starting(int(user_id)):
-            return {"DISCORD_ASK": ""}
     except Exception:
         logger.exception("discord ask check failed")
         return {"DISCORD_ASK": False}
-    if not ask and discord_auth_logic.discord_oauth_configured():
+    if ask is False and discord_auth_logic.discord_oauth_configured():
         session["discord_ask_done"] = int(user_id)
     return {"DISCORD_ASK": generate_csrf_token() if ask else ""}
 

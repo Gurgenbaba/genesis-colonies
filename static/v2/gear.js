@@ -27,7 +27,13 @@ const Gear = (() => {
     if (k) return k; if (d === 'ships') return CRAFT[f] ? '#' + f : null; if (d === 'buildings') return PLACE[f] ? '@' + f : null; return MAP[d] === 0 || d === 'pass' ? f : null;
   }
   const own = k => k && !/^[#@!]/.test(k), ready = k => !!k && (own(k) ? Mesh.has(k) : k[0] !== '!' || Mesh.has(k.slice(1)));
-  const need = L => Promise.all([...[...new Set(L)].filter(k => k?.[0] === '!').map(k => needTitan(k.slice(1))), ...[...new Set(L.filter(k => own(k) && !Mesh.has(k)).map(pack))].map(p => wait[p] ??= urls()[p] ? Mesh.load(urls()[p]) : false)]);
+  // Ein Paket wird nur einmal geholt. Hakt das Netz, darf der naechste Aufruf es nach kurzer Pause noch einmal versuchen
+  const failed = {}, PAUSE = 5000;
+  function fetchPack(p) {
+    if (wait[p]) return wait[p]; if (!urls()[p] || Date.now() - failed[p] < PAUSE) return false;
+    return wait[p] = Promise.resolve(Mesh.load(urls()[p])).catch(() => false).then(ok => { if (!ok && window.DecompressionStream) { failed[p] = Date.now(); delete wait[p]; } return ok; }); // ohne Entpacker im Browser hilft kein neuer Versuch
+  }
+  const need = L => Promise.all([...[...new Set(L)].filter(k => k?.[0] === '!').map(k => needTitan(k.slice(1))), ...[...new Set(L.filter(k => own(k) && !Mesh.has(k)).map(pack))].map(fetchPack)]);
   const MOVE = { spin: (o, t) => { o.rotation.y = t * .5; }, back: (o, t) => { o.rotation.y = -t * .7; }, ring: (o, t) => { o.rotation.y = t * .9; }, roll: (o, t) => { o.rotation.z = t * .8; }, bob: (o, t) => { o.position.y = o.userData.y + Math.sin(t * 1.3) * .09; }, aim: (o, t) => { o.rotation.y = Math.sin(t * .45) * .55; } };
   function make(k) {
     if (k[0] === '#') return craft(k.slice(1)); if (k[0] === '@') return house(k.slice(1), 2, []); if (k[0] === '!') return titan(k.slice(1), 4);

@@ -2,7 +2,7 @@
 // hinterher an das, was jetzt unter dem Finger liegt. Verworfen wird nur ein Klick auf einen Knopf, der beim Aufsetzen des
 // Fingers dort noch nicht zu sehen war. Tastatur, Vorleseprogramme und Klicks aus dem Programm gehen immer durch.
 const Taps = (() => {
-  const ACT = 'button,a[href],input,select,textarea,label,summary,[role=button],[data-go],[data-way]', LATE = 1500, NEAR = 24, AMOUNT = ['max', 'until', 'eta', 'prog', 'end']; let down = null;
+  const ACT = 'button,a[href],input,select,textarea,label,summary,[role=button],[data-go],[data-way]', LATE = 1500, NEAR = 24, SLIP = 300, AMOUNT = ['max', 'until', 'eta', 'prog', 'end']; let down = null, slid = -1e9;
   const act = e => e?.closest?.(ACT) || null, plain = x => String(x || '').replace(/\d[\d.,\s]*\p{L}*/gu, '').trim(), mid = e => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
   // Was ein Knopf tut: Ueberschrift seines Fensters und data-Felder. Mengen und die Schrift darauf duerfen sich beim Neuzeichnen aendern
   const mark = a => [a.tagName, a.id, plain(a.closest('.side,#pop,#room,#deck')?.querySelector('h2')?.textContent), ...Object.keys(a.dataset).sort().map(k => AMOUNT.includes(k) ? k : k + '=' + a.dataset[k])].join('|');
@@ -11,21 +11,22 @@ const Taps = (() => {
     const L = new Set(a ? [a] : []); for (let r = 8; r <= NEAR; r += 8) for (let i = 0; i < 8; i++) { const b = act(document.elementFromPoint(e.clientX + r * Math.cos(i * Math.PI / 4), e.clientY + r * Math.sin(i * Math.PI / 4))); if (b) L.add(b); }
     return [...L].map(b => ({ b, m: mark(b), p: mid(b) }));
   }
-  function press(e) { if (e.isPrimary === false) return; down = { t: e.target, near: around(e, act(e.target)), at: e.timeStamp }; }
+  function press(e) { if (e.isPrimary === false) return; down = { t: e.target, near: around(e, act(e.target)), at: e.timeStamp, slip: e.timeStamp - slid < SLIP }; }
   function lift(e) { if (down && e.isPrimary !== false) down.at = e.timeStamp; }
   function own(e) {
     if (!e.isTrusted || !e.detail || !down || e.timeStamp - down.at > LATE) return true;
     const a = act(e.target); if (!a) return e.target === down.t || e.target.contains(down.t) || down.t.contains(e.target) || !down.t.isConnected;
+    if (down.slip && !a.closest('#nav')) return false; // der Alarm hat die Seite eben erst verschoben, der Finger zielte noch auf den alten Platz
     if (down.near.some(n => n.b === a || a.control === n.b || n.b.control === a)) return true; // auch Beschriftung und ihr Feld
     const m = mark(a), p = mid(a); return down.near.some(n => !n.b.isConnected && n.m === m && Math.hypot(n.p[0] - p[0], n.p[1] - p[1]) <= NEAR); // waehrend des Tippens neu gezeichnet
   }
   function guard(e) { const ok = own(e); if (e.type === 'click') down = null; if (!ok) { e.preventDefault(); e.stopImmediatePropagation(); } }
-  return { press, lift, guard, plain, drop() { down = null; } };
+  return { press, lift, guard, plain, slide() { slid = performance.now(); }, drop() { down = null; } };
 })();
 for (const [k, f] of [['pointerdown', Taps.press], ['pointerup', Taps.lift], ['pointercancel', Taps.drop], ['mousedown', Taps.guard], ['mouseup', Taps.guard], ['click', Taps.guard]]) window.addEventListener(k, f, true);
 // GC-V2-WORLD-001: Bauschleife und Angriffsalarm. Beide stehen in jeder Ansicht und zeigen nur, was der Server meldet.
 const Hud = (() => {
-  let C, prev = null, planet = 0, seen = '', quiet = (() => { try { return sessionStorage.getItem('gc_v2_quiet') || ''; } catch { return ''; } })(), near = '', asked = 0, ctx = null, siren = 0, title = document.title, foes = [];
+  let C, prev = null, planet = 0, seen = '', quiet = (() => { try { return sessionStorage.getItem('gc_v2_quiet') || ''; } catch { return ''; } })(), near = [], asked = 0, ctx = null, siren = 0, title = document.title, foes = [];
   const $ = (s, r = document) => r.querySelector(s), box = () => $('#jobs'), KEY = 'gc_v2_orders', LANES = ['build', 'tech', 'orbital_shipyard', 'defense_factory', 'barracks', 'fly'], FULL = 6;
   const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
   let wide = get(KEY) === null ? innerWidth > 820 && innerHeight > 520 : get(KEY) === '1', inHall = false, open = wide; // in Raeumen startet die Leiste schmal, dort stehen Dinge dahinter
@@ -91,10 +92,10 @@ const Hud = (() => {
     if (tall) return view === 'view' ? { lid: 96, side: false, line: false } : { lid: 52, side: false, line: true };
     if (low && view !== 'cover' || view === 'hall' || view === 'room') return { lid: 0, side: true, line: free < 700 }; return { lid: 52, side: false, line: W < 760 };
   }
-  function berth() {
+  function berth(jolt) { // jolt: ein Alarm kommt oder geht, der Spieler hat nichts gedrueckt
     const e = $('#alarm'), on = !e.hidden, B = document.body, x = Math.round($('#res').getBoundingClientRect().left), open = s => { const q = $(s); return !!q && !q.hidden; }, view = open('#menu') || open('#page') || open('#boss') ? 'cover' : Decks.on ? 'hall' : B.classList.contains('in') ? 'room' : open('#pop') ? 'window' : 'view', d = on ? dock(innerWidth, innerHeight, view, tiny, x) : { lid: 0 };
     if (x !== edge) B.style.setProperty('--free', ((edge = x) < 240 ? innerWidth - 4 : x) + 'px'); if (on) { const c = [kind, tiny ? 'small' : '', d.side ? 'al-side' : '', d.line ? 'al-line' : '', 'al-' + view, more ? 'al-open' : '', ...['new', 'soon', 'last'].filter(k => e.classList.contains(k))].filter(Boolean).join(' '); if (e.className !== c) e.className = c; }
-    if (d.lid !== lid) { lid = d.lid; B.style.setProperty('--al', lid + 'px'); B.classList.toggle('lid', lid > 0); Halls.lid = lid; Decks.refit(); const m = $('#toast'); if (m?.style.top) m.style.top = Math.round($('#pop').getBoundingClientRect().top + 60) + 'px'; /* das Fenster ist gerutscht, die Meldung bleibt unter seinem Titel */ }
+    if (d.lid !== lid) { lid = d.lid; if (jolt) Taps.slide(); B.style.setProperty('--al', lid + 'px'); B.classList.toggle('lid', lid > 0); Halls.lid = lid; Decks.refit(); const m = $('#toast'); if (m?.style.top) m.style.top = Math.round($('#pop').getBoundingClientRect().top + 60) + 'px'; /* das Fenster ist gerutscht, die Meldung bleibt unter seinem Titel */ }
   }
   let kind = '', until = 0, tiny = false, more = false, known = '', lid = 0, edge = -1; const moved = new MutationObserver(() => { if (foes.length) berth(); });
   moved.observe(document.body, { attributes: true, attributeFilter: ['class'] }); for (const k of ['#menu', '#page', '#boss', '#pop']) if ($(k)) moved.observe($(k), { attributes: true, attributeFilter: ['hidden'] }); addEventListener('resize', () => berth());
@@ -102,22 +103,23 @@ const Hud = (() => {
     const hit = !same && foes.find(q => q.kind === 'attack' && q.at <= C.now() + 2 && !(a?.incoming_attacks || []).some(r => r.movement_id === q.id)); if (hit && hit.planet === C.planet()) C.strike(hit); if (hit) C.toast([C.world(hit.planet)?.name, C.t('v2_alarm_over')].filter(Boolean).join(': '), true);
     if (!same) foes = read(a); const e = $('#alarm'), key = foes.map(q => q.id).sort().join(), fresh = foes.filter(q => !quiet.split(',').includes(String(q.id))), small = !fresh.length, top = fresh[0] || foes[0]; // ein neuer Angriff steht vorn, auch wenn der vorige klein gemacht ist
     document.body.classList.toggle('alert', foes.some(q => q.kind === 'attack'));
-    if (!top) { if (!e.hidden) { e.hidden = true; e.innerHTML = e.dataset.h = ''; known = ''; } more = false; berth(); document.title = title; near = ''; return; }
+    if (!top) { if (!e.hidden) { e.hidden = true; e.innerHTML = e.dataset.h = ''; known = ''; } more = false; berth(!same); document.title = title; near = []; return; }
     const p = C.world(top.planet), other = foes.filter(q => q !== top), line = q => `<li class="${q.kind}">${mark(q.kind)}<span>${C.esc(C.t('fleet_mission_' + q.mission, q.mission))} · ${C.esc(C.world(q.planet)?.name || '')}${detail(q) ? `<small>${C.esc(detail(q))}</small>` : ''}</span><b data-eta="${q.at}"></b></li>`;
     const h = small ? `<button class="chip" data-alarm="open" aria-label="${C.esc(C.t('v2_alarm_' + top.kind))}">${mark(top.kind)}<b data-eta="${top.at}"></b>${foes.length > 1 ? `<span>×${foes.length}</span>` : ''}</button>`
       : `<button class="main" data-alarm="more" aria-expanded="${more}">${mark(top.kind)}<span><strong>${C.esc(C.t('v2_alarm_' + top.kind))}</strong><small>${C.esc(p?.name || '')} ${C.esc(p?.coordinates_formatted || '')}</small></span><b data-eta="${top.at}"></b><i>${other.length ? `+${other.length}` : ''}</i></button>
         <div class="keys">${top.planet !== C.planet() ? `<button data-w="${top.planet}">${C.esc(C.t('v2_alarm_go'))}</button>` : `<button data-page="defense">${C.esc(C.building('defense_factory'))}</button><button data-v="system">${C.esc(C.t('v2_alarm_save'))}</button>`}<button data-alarm="quiet">${C.esc(C.t('v2_alarm_quiet'))}</button></div>
         ${more ? `<ul>${[top, ...other].map(line).join('')}</ul>` : ''}`;
-    kind = top.kind; until = top.at; tiny = small; if (e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h; } e.hidden = false; e.dataset.key = key; berth();
+    kind = top.kind; until = top.at; tiny = small; if (e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h; } e.hidden = false; e.dataset.key = key; berth(!same && (!known || fresh.some(q => !known.split(',').includes(String(q.id)))));
     if (fresh.some(q => !known.split(',').includes(String(q.id)))) { e.classList.remove('new'); e.offsetWidth; e.classList.add('new'); } known = key;
     // Ton nur bei neuem Angriff und in der letzten Minute, so laut wie in den Einstellungen
     const hot = foes.filter(q => q.kind === 'attack'), id = hot.map(q => q.id).sort().join(); if (id !== seen) { const old = (get('gc_v2_alarm_' + C.me) || '').split(','); seen = id; put('gc_v2_alarm_' + C.me, id); if (hot.some(q => !old.includes(String(q.id)))) sound(3); } tick();
   }
   function tick() {
-    purse(); berth(); if (!foes.length) return; const now = C.now(), top = foes[0], left = top.at - now; document.querySelectorAll('#alarm [data-eta]').forEach(b => { b.textContent = clock(b.dataset.eta - now); });
-    $('#alarm').classList.toggle('soon', until - now < 300); $('#alarm').classList.toggle('last', until - now < 60); if (top.kind === 'attack') document.title = [clock(left), C.t('v2_alarm_attack')].join(' '); else document.title = title;
+    purse(); berth(); if (!foes.length) return; const now = C.now(), left = until - now; document.querySelectorAll('#alarm [data-eta]').forEach(b => { b.textContent = clock(b.dataset.eta - now); });
+    $('#alarm').classList.toggle('soon', left < 300); $('#alarm').classList.toggle('last', left < 60); if (kind === 'attack') document.title = [clock(left), C.t('v2_alarm_attack')].join(' '); else document.title = title;
     if (foes.some(q => q.at < now - 1) && Date.now() - asked > 4000) { asked = Date.now(); C.refresh(); }
-    if (top.kind === 'attack' && left < 60 && left > 0 && near !== String(top.id)) { near = String(top.id); sound(5); }
+    // jeder Angriff meldet sich in seiner letzten Minute einmal, auch wenn gerade ein anderer im Streifen steht; klein gemachte bleiben still
+    const due = foes.filter(q => q.kind === 'attack' && q.at > now && q.at - now < 60 && !near.includes(q.id) && !quiet.split(',').includes(String(q.id))); if (due.length) { near = [...near, ...due.map(q => q.id)]; sound(5); }
   }
   // Sirene aus zwei Toenen, ohne Datei. Vor dem ersten Klick laesst der Browser keinen Ton zu, dann holt der Klick sie nach.
   function sound(n) {
@@ -156,7 +158,7 @@ const Hud = (() => {
 
   document.addEventListener('click', ev => {
     const b = ev.target.closest?.('#jobs button,#alarm button,.tk button,#goal button'); if (!b) return; const d = b.dataset;
-    if (b.closest('#alarm') && (d.v || d.w)) { Pages.menu(false); if (Pages.on) Pages.close(); if ($('#room').classList.contains('on')) $('#room [data-close]')?.click(); } // sonst wechselt die Ansicht unsichtbar hinter Raum oder Menue
+    if (b.closest('#alarm') && (d.v || d.w || d.page)) { Pages.menu(false); if (Pages.on) Pages.close(); if ($('#room').classList.contains('on')) $('#room [data-close]')?.click(); } // sonst wechselt die Ansicht unsichtbar hinter Raum oder Menue
     if (more && b.closest('.keys') && !d.alarm) { more = false; alarm(null, true); } // der Knopf fuehrt weg: aufgeklappte Einzelheiten schliessen
     if (d.goal) { if (d.goal === 'go') return C.goal($('#goal').go); small = d.goal === 'hide'; put('gc_v2_goal', small ? '0' : '1'); C.redraw(); } else if (d.tk) boost(b); else if (d.boost) { boosting = boosting === d.boost ? '' : d.boost; C.redraw(); } else if (d.orders === 'fleet') C.page('fleet'); else if (d.orders !== undefined) { toggle(d.orders === '1'); C.redraw(); } else if (d.free) C.free(d.free); else if (d.alarm === 'more') { more = !more; C.redraw(); } else if (d.alarm) { more = false; quiet = d.alarm === 'quiet' ? $('#alarm').dataset.key : ''; try { sessionStorage.setItem('gc_v2_quiet', quiet); } catch { } C.redraw(); }
   });
