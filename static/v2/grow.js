@@ -9,7 +9,7 @@ const Grow = (() => {
     const f = m.onBeforeCompile; m.vertexColors = true; m.customProgramCacheKey = () => 'grow' + turn;
     m.onBeforeCompile = s => {
       f(s); s.uniforms.uT = U.time; const spin = v => `{float q=aM.z*uT,c=cos(q),n=sin(q);${v}}`;
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aE;varying vec3 vE;uniform float uT;${turn ? 'attribute vec4 aM;' : ''}`)
+      s.vertexShader = s.vertexShader.replace('vLy=position.y', 'vLy=position.y-color.a*32.').replace('#include <common>', `#include <common>\nattribute vec4 aE;varying vec3 vE;uniform float uT;${turn ? 'attribute vec4 aM;' : ''}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>\nvE=aE.rgb*4.*(aE.w>0.?.55+.45*sin(uT*2.4+aE.w*25.):1.);${turn ? spin('vec2 d=transformed.xz-aM.xy;transformed.xz=aM.xy+vec2(d.x*c+d.y*n,d.y*c-d.x*n);transformed.y+=sin(uT*1.1+aM.z*9.)*aM.w;') : ''}`);
       if (turn) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${spin('objectNormal.xz=vec2(objectNormal.x*c+objectNormal.z*n,objectNormal.z*c-objectNormal.x*n);')}`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vE;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vE;');

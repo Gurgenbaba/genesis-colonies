@@ -76,7 +76,7 @@ const World = (() => {
   }
   function buildColony(key) {
     if (SC.colony) { SC.colony.traverse(o => { if (o.geometry && !o.userData.keep && !o.geometry.userData.keep) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); col.sun.shadow.map?.dispose(); col.smT.dispose(); }
-    land = LOOK[key]; const s = SC.colony = new T.Scene(); col.b = {}; col.key = key; col.lv = {}; col.busy = {}; col.drop = null;
+    land = LOOK[key]; const s = SC.colony = new T.Scene(); col.b = {}; col.one = new Map(); col.jobs = []; col.loose = false; col.key = key; col.lv = {}; col.busy = {}; col.drop = null;
     U.dust.value.set(land.dust); U.top.value = land.top;
     const sky = new T.Mesh(new T.SphereGeometry(1000, 48, 32), typeof Life === 'undefined' ? skyMat(false) : Life.sky()); sky.renderOrder = 9; /* zuletzt: nur wo nichts davor steht */ sky.userData.sky = 1; const u = sky.material.uniforms; u.hor.value.set(land.hor); u.zen.value.set(land.zen); u.sunC.value.set(land.sun); u.moon.value.set(land.moon); sky.frustumCulled = false; s.add(sky);
     s.environment = airs[key] ??= (() => { const pm = glow(), es = new T.Scene(), eb = sky.clone(); eb.material = sky.material.clone(); eb.material.uniforms.sun.value = new T.Vector3(-.6, .5, .5); es.add(eb); const e = pm.fromScene(es, .03, .1, 2000).texture; eb.material.dispose(); return e; })();
@@ -97,7 +97,7 @@ const World = (() => {
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat ge=.22;vec3 gb=vec3(gh(gp+vec2(ge,0.))-g0,0.,gh(gp+vec2(0.,ge))-g0);normal=normalize(normal-(viewMatrix*vec4(gb,0.)).xyz*1.7*smoothstep(260.,40.,length(vViewPosition)));');
     };
     { // Boden in Kacheln: gleiche Punkte, aber nur sichtbare Kacheln werden gezeichnet, und nur bergige werfen Schatten
-      const P = g.attributes.position, nz = n * .86 | 0, KX = 10, KZ = 8, I = g.index.array; for (let a = 0; a < KX; a++) for (let b = 0; b < KZ; b++) { const x0 = a * n / KX | 0, x1 = (a + 1) * n / KX | 0, z0 = b * nz / KZ | 0, z1 = (b + 1) * nz / KZ | 0, ix = new (P.count > 65535 ? Uint32Array : Uint16Array)((x1 - x0) * (z1 - z0) * 6), box = new T.Box3(); let o = 0;
+      const P = g.attributes.position, nz = n * .86 | 0, KX = Q.by(5, 5, 10), KZ = Q.by(4, 5, 8) /* ohne Bodenschatten genuegen grosse Kacheln */, I = g.index.array; for (let a = 0; a < KX; a++) for (let b = 0; b < KZ; b++) { const x0 = a * n / KX | 0, x1 = (a + 1) * n / KX | 0, z0 = b * nz / KZ | 0, z1 = (b + 1) * nz / KZ | 0, ix = new (P.count > 65535 ? Uint32Array : Uint16Array)((x1 - x0) * (z1 - z0) * 6), box = new T.Box3(); let o = 0;
         for (let j = z0; j < z1; j++) { const k = (j * n + x0) * 6, l = (x1 - x0) * 6; ix.set(I.subarray ? I.subarray(k, k + l) : I.slice(k, k + l), o); o += l; } for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) box.expandByPoint(V.fromBufferAttribute(P, j * (n + 1) + i));
         const e = new T.BufferGeometry(); for (const q in g.attributes) e.setAttribute(q, g.attributes[q]); e.setIndex(new T.BufferAttribute(ix, 1)); e.boundingSphere = box.getBoundingSphere(new T.Sphere()); const m = new T.Mesh(e, gmat); m.receiveShadow = true; m.castShadow = Q.l > 1 && box.max.y - box.min.y > 5; s.add(m); } }
     { // weites Umland fuer den Blick von oben, grob und ohne den Teil unter der Kolonie
@@ -158,11 +158,48 @@ const World = (() => {
 
   function setBuilding(key, lvl) {
     const n = lvl >= 10 ? 2 : lvl >= 5 ? 1 : lvl > 0 ? 0 : -1, old = col.b[key], st = lvl > 0 && typeof Grow !== 'undefined' ? Grow.stage(lvl) : 0; const was = col.lv[key]; col.lv[key] = lvl; if (old && was === lvl) return;
-    if (old) { col.s.remove(old.g); drop(old.g); col.smoke = col.smoke.filter(e => e.k !== key || (col.s.remove(e.o), false)); }
+    if (old) { cut(key); col.s.remove(old.g); drop(old.g); col.smoke = col.smoke.filter(e => e.k !== key || (col.s.remove(e.o), false)); }
     const [x, z, R, h, ry] = PLACE[key], a = [], g = house(key, Math.max(n, 0), a); if (n < 0) { a.length = 0; a.steam = []; g.traverse(e => { if (e.isMesh) { e.material = HOLO; e.castShadow = e.receiveShadow = false; } }); } g.position.set(x, h - .1, z); g.rotation.y = ry; col.s.add(g); const extra = lvl > 0 && typeof Grow !== 'undefined' ? Grow.dress(key, lvl, R, !!old && was > 0 && lvl > was && !calm) : null; if (extra) { g.add(extra.g); a.push(...extra.a); }
-    const box = new T.Box3().setFromObject(g), top = Math.min(box.max.y, h + (key === 'planet_core_nexus' ? 14 : 40)) - h, tall = Math.min(top, 16), hit = new T.Mesh(new T.CylinderGeometry(R * .8, R * .95, tall, 10).translate(0, tall / 2, 0), new T.MeshBasicMaterial({ visible: false })); hit.userData.pick = { t: 'b', k: key }; g.add(hit);
+    const box = new T.Box3().setFromObject(g), top = Math.min(box.max.y, h + (key === 'planet_core_nexus' ? 14 : 40)) - h, tall = Math.min(top, 16), ball = box.getBoundingSphere(new T.Sphere()), hit = new T.Mesh(new T.CylinderGeometry(R * .8, R * .95, tall, 10).translate(0, tall / 2, 0), new T.MeshBasicMaterial({ visible: false })); hit.userData.pick = { t: 'b', k: key }; g.add(hit); ball.radius = Math.max(ball.radius, R) + 6; /* Lichtsaeulen ragen ueber die Huelle */
     if (typeof Life === 'undefined') for (const [sx, sy, sz] of a.steam) for (let i = 0; i < 6; i++) { const o = new T.Sprite(new T.SpriteMaterial({ map: col.smT, transparent: true, depthWrite: false, opacity: 0 })); const p = new T.Vector3(sx, sy, sz).applyAxisAngle(new T.Vector3(0, 1, 0), ry).add(g.position); col.s.add(o); col.smoke.push({ o, p, i, k: key }); }
-    col.b[key] = { g, a, n, st, top, R, pop: old ? 1 : 0, hit }; col.mod = true;
+    col.b[key] = { g, a, n, st, top, R, pop: old ? 1 : 0, hit, ball }; col.mod = col.loose = true;
+  }
+  // ---------- Feste Teile aller Gebaeude: je Stoff ein Netz ----------
+  // Einzeln waeren es weit ueber hundert Zeichenaufrufe je Bild und ebenso viele je Schattenbild. Die Einzelteile bleiben unsichtbar stehen, Umriss und
+  // Hoehe lesen sie weiter. Aendert sich ein Gebaeude, faellt es sofort aus den Netzen heraus und kommt nach seiner Bewegung Stoff fuer Stoff wieder hinein.
+  const eyes = new T.Frustum(), sight = new T.Matrix4(), seal = m => { const A = m.geometry.attributes; return [m.material.uuid, m.castShadow, !!m.geometry.index, ...Object.keys(A).sort().map(k => k + A[k].itemSize + A[k].array.constructor.name)].join(); };
+  function solid(b) { // was sich an diesem Gebaeude nie bewegt
+    if (b.fix) return b.fix; const L = b.fix = [], go = new Set(b.a.map(e => e[0])), walk = o => { if (go.has(o) || o === b.hit || !o.visible) return; const A = o.isMesh && !o.isInstancedMesh && o.material.visible !== false && o.geometry.attributes; if (A && (A.aO?.itemSize === 4 || A.color?.itemSize === 4 || o.material.isShaderMaterial)) L.push(o); o.children.forEach(walk); }; walk(b.g); return L;
+  }
+  function melt(id, E, mark) {
+    const A0 = E[0][2].geometry.attributes, first = E[0][2], n = E.reduce((s, e) => s + e[2].geometry.attributes.position.count, 0), ni = first.geometry.index ? E.reduce((s, e) => s + e[2].geometry.index.count, 0) : 0, out = {}, I = ni ? new (n > 65535 ? Uint32Array : Uint16Array)(ni) : null, part = []; let v = 0, q = 0;
+    for (const k in A0) out[k] = new A0[k].array.constructor(n * A0[k].itemSize);
+    for (const [k, b, m] of E) {
+      m.updateWorldMatrix(true, false); const e = m.matrixWorld.elements, A = m.geometry.attributes, c = A.position.count, ix = m.geometry.index?.array, base = clamp(e[13] / 32), last = part[part.length - 1], cnt = ix ? ix.length : c;
+      if (last?.k === k) last.n += cnt; else part.push({ k, b, from: ix ? q : v, n: cnt });
+      for (const a in out) { const S = A[a].array, w = A[a].itemSize, D = out[a], o = v * w; D.set(S, o);
+        if (a === 'position') for (let i = 0; i < c; i++) { const j = i * w, x = S[j], y = S[j + 1], z = S[j + 2]; D[o + j] = e[0] * x + e[4] * y + e[8] * z + e[12]; D[o + j + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; D[o + j + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; }
+        else if (a === 'normal') { const r = S instanceof Float32Array ? f => f : Math.round; for (let i = 0; i < c; i++) { const j = i * w, x = S[j], y = S[j + 1], z = S[j + 2]; D[o + j] = r(e[0] * x + e[4] * y + e[8] * z); D[o + j + 1] = r(e[1] * x + e[5] * y + e[9] * z); D[o + j + 2] = r(e[2] * x + e[6] * y + e[10] * z); } }
+        else if (a === 'aM') for (let i = 0; i < c; i++) { const j = i * w, x = S[j], z = S[j + 1]; D[o + j] = e[0] * x + e[8] * z + e[12]; D[o + j + 1] = e[2] * x + e[10] * z + e[14]; }
+        else if (a === 'aO') { const f = Math.round(base * 255); for (let i = 0; i < c; i++) D[o + i * w + 2] = f; } else if (a === 'color' && w === 4) { const f = Math.round(base * 65535); for (let i = 0; i < c; i++) D[o + i * w + 3] = f; }
+      }
+      if (ix) for (let i = 0; i < ix.length; i++) I[q + i] = ix[i] + v; v += c; q += cnt;
+    }
+    const g = new T.BufferGeometry(), once = a => a.onUpload(function () { this.array = null; }); /* liegt dann auf der Grafikkarte, im Speicher braucht es niemand mehr */ for (const k in out) g.setAttribute(k, once(new T.BufferAttribute(out[k], A0[k].itemSize, A0[k].normalized))); if (I) g.setIndex(once(new T.BufferAttribute(I, 1))); g.boundingSphere = new T.Sphere(new T.Vector3(), 400);
+    split(id); const o = new T.Mesh(g, first.material); o.castShadow = first.castShadow; o.receiveShadow = first.receiveShadow; o.frustumCulled = false; o.userData.fused = 1; col.s.add(o); for (const e of E) e[2].visible = false; col.one.set(id, { o, part, mark });
+  }
+  const split = id => { const f = col.one.get(id); if (!f) return; col.s.remove(f.o); f.o.geometry.dispose(); col.one.delete(id); };
+  function cut(key) { // ein Gebaeude aus allen Netzen nehmen, ohne sie neu zu rechnen
+    col.jobs.length = 0; col.loose = true; for (const f of col.one.values()) { const p = f.part.find(e => e.k === key && !e.gone); if (!p) continue; p.gone = true; f.mark = ''; const g = f.o.geometry; g.clearGroups(); for (const e of f.part) if (!e.gone) g.addGroup(e.from, e.n, 0); if (!Array.isArray(f.o.material)) f.o.material = [f.o.material]; }
+  }
+  function fuse(now) {
+    const want = new Map(); for (const k of Object.keys(col.b).sort((a, b) => PLACE[a][0] - PLACE[b][0])) for (const m of solid(col.b[k])) { const id = seal(m); want.has(id) ? want.get(id).push([k, col.b[k], m]) : want.set(id, [[k, col.b[k], m]]); }
+    col.jobs = []; col.loose = false; for (const id of col.one.keys()) if (!want.has(id)) split(id); for (const [id, E] of want) { const mark = E.map(e => e[2].uuid).join(); if (col.one.get(id)?.mark === mark) continue; const job = () => melt(id, E, mark); if (now) job(); else col.jobs.push(job); }
+  }
+  // Je Bild nur der Abschnitt von links nach rechts, der im Blick liegt; fuer ein Schattenbild alles
+  function scope(all) {
+    cam.updateMatrixWorld(); eyes.setFromProjectionMatrix(sight.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const k in col.b) col.b[k].seen = eyes.intersectsSphere(col.b[k].ball);
+    for (const f of col.one.values()) { let a = -1, z = 0; for (const p of f.part) if (!p.gone && (p.b.seen || all && f.o.castShadow)) { if (a < 0) a = p.from; z = p.from + p.n; } f.o.visible = a >= 0; if (a >= 0) f.o.geometry.setDrawRange(a, z - a); }
   }
   const cage = key => { // Baustelle: Geruest, Laser, Drohnen
     if (typeof Life !== 'undefined') return Life.cage(key, col.b[key], col.s); const b = col.b[key], R = b.R * .74, h = Math.min(b.top, 17) + 2, k = new Kit(); for (let i = 0; i < 8; i++) { const w = i / 8 * TAU, x = Math.cos(w) * R, z = Math.sin(w) * R; k.add('acc', G.box(.22, h, .22), x, 0, z); for (let y = 2.4; y < h; y += 3) { const w2 = (i + 1) / 8 * TAU; k.add('met', G.cyl(.08, .08, 2 * R * Math.sin(Math.PI / 8), 5), x, y, z, 0, 0, 0, 1); const L = k.p.met.pop(); L.translate(-x, -y, -z).rotateX(X90).rotateY(Math.atan2(Math.cos(w2) - Math.cos(w), Math.sin(w2) - Math.sin(w))).translate(x, y, z); k.p.met.push(L); } }
@@ -281,6 +318,7 @@ const World = (() => {
     const f = focus || (hov?.[0] === 'b' ? hov.slice(1) : null) || sel; c.ring.visible = !!f && !!c.b[f]; if (c.ring.visible) { const [x, z, R, h] = PLACE[f]; c.ring.position.set(x, h + .35, z); c.ring.scale.setScalar(R * (1.02 + Math.sin(t * 4) * .015)); }
     for (const k in c.busy) { const g = c.busy[k]; if (g.tick) { g.tick(t, dt); continue; } g.sc.position.y = (Math.sin(t * 1.3) * .5 + .5) * g.h; g.sp.forEach((o, i) => { const a = t * .7 + i * 2.1; o.position.set(Math.cos(a) * g.R * .8, (Math.sin(t * .6 + i * 2) * .5 + .5) * g.h, Math.sin(a) * g.R * .8); o.material.opacity = Math.random() < .55 ? 1 : .15; }); }
     if (t - shade > (!document.hasFocus() || performance.now() - touched > 60000 ? 2 : Q.by(2, .25, .12)) || t < shade || Q.l && !fit(c.sun, true)) { shade = t; if (Q.l) fit(c.sun); r.shadowMap.needsUpdate = true; }
+    if (c.loose && !trans && !Object.values(c.b).some(b => b.pop > 0)) fuse(false); else c.jobs.shift()?.(); scope(Q.l && r.shadowMap.needsUpdate);
   }
   function tickOrbit(t, dt) { tickAir(t); U.top.value = 0; Space.tickOrbit(t, dt, air, hov, SLOT); post.fin.uniforms.ex.value = 1; ENVM.forEach(k => { MAT[k].envMapIntensity = 1; }); MAT.win.emissiveIntensity = 1.6; }
   function tickSystem(t, dt) {
@@ -373,7 +411,7 @@ const World = (() => {
     init(cv, c) { cb = c; r = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' }); r.outputEncoding = T.LinearEncoding; r.toneMapping = T.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = Q.by(T.BasicShadowMap, T.PCFShadowMap, T.PCFSoftShadowMap); r.shadowMap.autoUpdate = false; r.info.autoReset = true; r.debug.checkShaderErrors = /[?&]shader/.test(location.search); /* Fehlerabfrage haelt sonst bei jedem Shader den Browser an */ dpr = full(); guard(cv); post = new Post(r); resize(); addEventListener('resize', resize); for (const e of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchmove', 'scroll', 'focus']) addEventListener(e, () => { touched = performance.now(); }, { passive: true, capture: true }); if (typeof Space !== 'undefined') Space.warm(r, () => view === 'colony' && !hold && !trans && !fight && !film && !paused && performance.now() - touched > 1200, spaceScene, [() => { deep ??= heaven(); }, ...Array(6).fill(() => { deep.todo.shift()?.(); }), ...Object.keys(CRAFT).map(k => () => { thumbSoon('ship', k); }) /* samt den Shadern fuer alle kleinen Bilder */]); input(cv); requestAnimationFrame(frame); },
     // Zustand der Oberflaeche in die Welt uebertragen
     sync(s) { if (s.view === 'hall') return;
-      const apply = () => { if (s.view === 'colony' || !SC.colony) { const same = col.key === s.land && col.home === s.home, rise = [], fresh = col.key !== s.land; if (fresh) buildColony(s.land); col.home = s.home; for (const k in s.lv) { if (same && s.lv[k] > col.lv[k]) rise.push(k); setBuilding(k, s.lv[k]); } bustle(); if (typeof Show !== 'undefined') for (const k of rise) { col.b[k].pop ||= .6; Show.up(col.s, PLACE[k], col.b[k].top); } for (const k in col.busy) if (!s.busy.includes(k)) { col.s.remove(col.busy[k].g); drop(col.busy[k].g); delete col.busy[k]; } for (const k of s.busy) col.busy[k] ??= cage(k); sky(s.titan); if (typeof Dig !== 'undefined') Dig.sync(s.dig); if (fresh && !cold) r.compile(col.s, cam); } if (s.view === 'orbit') { if (orb.key !== s.land) buildOrbit(s.land); setShips(s.n, s); } if (s.view === 'system') { if (!SC.system || sy.key !== s.sysKey) { buildSystem(s.system); sy.key = s.sysKey; } sy.at = s.at; flights(s.flights); sel = s.sel || null; if (sy.b.eater) { if (sy.b.eater.dead === undefined) sy.b.eater.init = true; sy.b.eater.dead = s.eaterDead; } } convoys(s.air || []); };
+      const apply = () => { if (s.view === 'colony' || !SC.colony) { const same = col.key === s.land && col.home === s.home, rise = [], fresh = col.key !== s.land; if (fresh) buildColony(s.land); col.home = s.home; for (const k in s.lv) { if (same && s.lv[k] > col.lv[k]) rise.push(k); setBuilding(k, s.lv[k]); } bustle(); if (fresh) fuse(true); if (typeof Show !== 'undefined') for (const k of rise) { col.b[k].pop ||= .6; Show.up(col.s, PLACE[k], col.b[k].top); } for (const k in col.busy) if (!s.busy.includes(k)) { col.s.remove(col.busy[k].g); drop(col.busy[k].g); delete col.busy[k]; } for (const k of s.busy) col.busy[k] ??= cage(k); sky(s.titan); if (typeof Dig !== 'undefined') Dig.sync(s.dig); if (fresh && !cold) r.compile(col.s, cam); } if (s.view === 'orbit') { if (orb.key !== s.land) buildOrbit(s.land); setShips(s.n, s); } if (s.view === 'system') { if (!SC.system || sy.key !== s.sysKey) { buildSystem(s.system); sy.key = s.sysKey; } sy.at = s.at; flights(s.flights); sel = s.sel || null; if (sy.b.eater) { if (sy.b.eater.dead === undefined) sy.b.eater.init = true; sy.b.eater.dead = s.eaterDead; } } convoys(s.air || []); };
       const move = s.view !== view || col.key && s.view === 'colony' && (col.key !== s.land || col.home !== undefined && col.home !== s.home) || SC.orbit && s.view === 'orbit' && orb.key !== s.land || view === 'system' && s.view === 'system' && sy.at && sy.at !== s.at;
       if (!move || !col.key) { view = s.view; apply(); return; } const O = ['system', 'orbit', 'colony'], dir = Math.sign(O.indexOf(s.view) - O.indexOf(view)); push(dir, () => { focus = null; hov = null; sel = null; CAM[view].to = CAM[view].home.slice(); CAM[view].cur = CAM[view].home.slice(); view = s.view; apply(); const c = CAM[view]; c.to = c.home.slice(); c.cur = c.home.slice(); c.cur[3] *= dir > 0 ? 1.75 : dir < 0 ? .5 : 1.5; if (dir > 0 && view === 'colony') { c.cur[5] = .55; } });
     },
@@ -390,7 +428,7 @@ const World = (() => {
       const n = frameN, end = performance.now() + 4000; while (frameN <= n && performance.now() < end && document.visibilityState === 'visible') await new Promise(f => setTimeout(f, 16)); }, // das erste Bild ist das teuerste: noch hinter dem Vorhang
     // Szene vor dem Spiel; prep baut die Kolonie im Voraus, damit der Sturzflug nicht stockt
     gate(universes) { SC.gate = spaceScene(new T.Vector3(-.75, .42, -.55)); Gate.build(SC.gate, universes); view = 'gate'; },
-    prep(s) { buildColony(s.land); for (const k in s.lv) setBuilding(k, s.lv[k]); bustle(); sky(s.titan); r.compile(col.s, cam); },
+    prep(s) { buildColony(s.land); for (const k in s.lv) setBuilding(k, s.lv[k]); bustle(); fuse(true); sky(s.titan); r.compile(col.s, cam); },
     show(v) { if (trans || view === v || !SC[v]) return; const dive = v === 'colony'; push(dive ? 1 : -1, () => { view = v; if (dive) { const c = CAM.colony; c.cur = c.to.slice(); c.cur[3] *= 1.7; c.cur[5] = .5; } }); },
     // Raum betreten oder neu bestuecken; derselbe Raum behaelt seinen Blick
     hall(spec, done) {

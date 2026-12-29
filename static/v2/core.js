@@ -55,7 +55,7 @@ const pMap = tex(panel(false), true, true), pBump = tex(panel(true));
 function dusty(m) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uDust: U.dust, uTop: U.top, uNoise: U.noise });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aO;varying vec2 vO;varying float vLy;varying vec3 vWn;varying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=aO;vLy=position.y;vWn=mat3(modelMatrix)*normal;vWp=(modelMatrix*vec4(position,1.)).xyz;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aO;varying vec2 vO;varying float vLy;varying vec3 vWn;varying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=aO.xy;vLy=position.y-aO.z*32.; /* aO.z: Sockelhoehe, wenn mehrere Gebaeude in einem Netz stecken */vWn=mat3(modelMatrix)*normal;vWp=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vO;varying float vLy;varying vec3 vWn;varying vec3 vWp;uniform vec3 uDust;uniform float uTop;uniform sampler2D uNoise;')
       .replace('#include <color_fragment>', '#include <color_fragment>\nfloat dn=texture2D(uNoise,vWp.xz*.045+vWp.y*.06).r;float dg=smoothstep(3.6,-.4,vLy+dn*3.-1.5);float up=smoothstep(.5,.95,normalize(vWn).y)*uTop;diffuseColor.rgb*=1.-vO.x*.55;diffuseColor.rgb+=vO.y*(1.-vO.x)*smoothstep(.3,.6,texture2D(uNoise,vWp.xz*.11+vWp.y*.13).g)*vec3(.17,.165,.16);diffuseColor.rgb=mix(diffuseColor.rgb,uDust,clamp(dg*.6+up*(.05+.6*dn),0.,.8)*uTop*(1.-vO.x*.6));')
       .replace('#include <aomap_fragment>', 'float ao=1.-vO.x*.9;reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=ao*ao;');
