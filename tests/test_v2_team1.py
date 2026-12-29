@@ -1,4 +1,4 @@
-"""V2, fleet and combat: what the target window preselects and which texts it needs."""
+"""V2, fleet and combat: target window, sending, recall and report cards. The real functions of live.js run in node."""
 import json
 import shutil
 import subprocess
@@ -21,44 +21,329 @@ def run_js(code: str):
 
 
 def between(start: str, end: str) -> str:
-    assert LIVE.count(start) == 1 and LIVE.count(end) >= 1, (start, end)
-    return start + LIVE.split(start, 1)[1].split(end, 1)[0]
+    assert LIVE.count(start) == 1, start
+    tail = LIVE.split(start, 1)[1]
+    assert end in tail, end
+    return start + tail.split(end, 1)[0]
 
 
+SHIPS = between("const CARRY = ", "function mission(mis)")
+LOADING = between("function load(k)", "let preT, preN")
+SEND = between("async function send()", "// eigene Flotte unterwegs.")
+TURN = between("function turn(b)", "function openFly(id)")
+REPORTS = between("const called = new Set()", "async function planets()")
+CARD = between("const sum = o =>", "let card = null;")
+
+# A tiny page: only the fields the functions touch.
+PAGE = """
+const BOOT={player_id:7},RES=[['metal'],['crystal'],['fuel_cells']],store={},calls=[],told=[];
+globalThis.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}};
+const G={ships:{},gs:{},view:'system'},stock={metal:0,crystal:0,fuel_cells:0};let pop=null;
+const have=k=>stock[k],t=k=>k==='v2_recall_sure'?'back{time}':k,esc=String,fmt=String,tight=String,num=v=>parseInt(v)||0,rid=()=>'r',why=r=>r.reason;
+const some=o=>Object.fromEntries(Object.entries(o).filter(e=>e[1]>0)),bare=c=>String(c||'').replace(/[\\[\\]]/g,'');
+const cls=()=>({add(){},remove(){},contains:()=>false});
+const field=data=>({dataset:data,value:'',classList:cls()}),
+ F={res:RES.map(([k])=>field({res:k})),ship:['atlas_hauler','mule_courier','deep_vault_ark'].map(k=>field({shipN:k}))};
+const sendButton={disabled:false},pre={classList:cls()};
+const $$=s=>s.includes('data-res')?F.res:F.ship;
+const $=s=>s.includes('data-send')?sendButton:s.includes('.pre')?pre:F.res.find(e=>s.includes('='+e.dataset.res));
+const readPop=()=>{F.res.forEach(e=>{pop.res[e.dataset.res]=num(e.value)});F.ship.forEach(e=>{pop.n[e.dataset.shipN]=num(e.value)})};
+const order=()=>({mission_type:pop.mis,ships:some(pop.n),resources:some(pop.res)});
+const drawPop=()=>calls.push('draw'),preview=()=>calls.push('preview'),toast=(m,bad)=>told.push([m,!!bad]);
+const say=o=>console.log(JSON.stringify(o));
+"""
+
+
+def page(*parts: str) -> str:
+    return PAGE + "\n".join(parts[:-1]) + "\n(async()=>{" + parts[-1] + "})().catch(e=>{console.error(e);process.exit(1)});"
+
+
+# ---------- choosing ships ----------
 def preselect(ships: dict, last: dict, calls: str):
-    code = between("const CARRY = ", "function choose(k)")
-    return run_js(
-        f"const BOOT={{player_id:7}},G={{ships:{json.dumps(ships)}}};"
-        f"globalThis.localStorage={{getItem:()=>{json.dumps(json.dumps(last))}}};{code};"
-        f"console.log(JSON.stringify([{calls}]))"
-    )
+    return run_js(page(SHIPS, f"G.ships={json.dumps(ships)};store.gc_v2_last_7={json.dumps(json.dumps(last))};say([{calls}])"))
 
 
-def test_target_window_preselects_what_the_mission_needs():
+def test_target_window_preselects_only_what_the_mission_needs():
     ships = {"veil_probe": 20, "harvest_reclaimer": 30, "seed_ark": 2, "atlas_hauler": 4, "falcon_interceptor": 9}
-    spy, few, many, rock, ark, cargo, attack = preselect(
+    spy, few, many, rock, ark = preselect(
         ships,
         {"spy": {"veil_probe": 5}},
         "first('spy',{}),first('recycle',{debris:{recycler_slots_needed:17}}),"
         "first('recycle',{debris:{recycler_slots_needed:99}}),"
-        "first('recycle',{has_asteroid:true,asteroid:{recycler_slots_needed:3}}),"
-        "first('colonize',{}),first('transport',{}),first('attack',{})",
+        "first('recycle',{has_asteroid:true,asteroid:{recycler_slots_needed:3}}),first('colonize',{})",
     )
     assert spy == {"veil_probe": 5}
     assert few == {"harvest_reclaimer": 17}
     assert many == {"harvest_reclaimer": 30}, "never more than are there"
     assert rock == {"harvest_reclaimer": 3}
     assert ark == {"seed_ark": 1}
-    assert cargo == {"atlas_hauler": 4}
-    assert attack == {}, "an attack is never filled in without being asked"
 
 
-def test_target_window_without_ships_or_history():
-    assert preselect({}, {}, "first('spy',{}),first('recycle',{}),first('colonize',{}),first('transport',{})") == [{}, {}, {}, {}]
+@pytest.mark.parametrize("mission", ["attack", "transport", "deploy", "collect", "hold", "expedition"])
+def test_one_tap_never_sends_a_fleet_the_player_did_not_choose(mission):
+    ships = {"atlas_hauler": 4, "mule_courier": 12, "falcon_interceptor": 9}
+    assert preselect(ships, {}, f"first('{mission}',{{}})") == [{}]
 
 
-def test_target_window_hides_no_ship():
-    assert "data-pick=\"rest\"" in LIVE and "if (k === 'rest') pop.all = true" in LIVE
+def test_switching_the_mission_takes_nothing_along():
+    code = between("function mission(mis)", "let opening = 0;")
+    got = run_js(page(
+        SHIPS, code,
+        "G.ships={atlas_hauler:4};pop={mis:'transport',p:{slot:{}},n:{},res:{},by:{},wish:['metal']};"
+        "F.ship[0].value='3';F.res[0].value='500';mission('deploy');const a=[pop.mis,{...pop.n},{...pop.res},pop.wish];"
+        "F.ship.forEach(e=>e.value='');F.res.forEach(e=>e.value='');mission('transport');say([...a,some(pop.n),some(pop.res)])",
+    ))
+    assert got == ["deploy", {}, {}, [], {"atlas_hauler": 3}, {"metal": 500}]
+
+
+def test_choose_like_last_time_never_exceeds_the_stock():
+    got = run_js(page(
+        SHIPS,
+        "G.ships={falcon_interceptor:9,ironclad_frigate:2,mule_courier:5};"
+        "store.gc_v2_last_7=JSON.stringify({attack:{falcon_interceptor:40,ironclad_frigate:1,eclipse_runner:6}});"
+        "pop={mis:'attack',n:{},res:{},wish:[]};choose('last');const a=some(pop.n);choose('fight');const b=some(pop.n);"
+        "choose('none');const c=some(pop.n);choose('rest');say([a,b,c,pop.all])",
+    ))
+    assert got == [{"falcon_interceptor": 9, "ironclad_frigate": 1}, {"falcon_interceptor": 9, "ironclad_frigate": 2}, {}, True]
+
+
+def test_other_ships_stay_reachable():
+    assert 'data-pick="rest"' in LIVE and "pop.all || !B || B.includes(k) || pop.n[k] > 0" in LIVE
+
+
+# ---------- cargo ----------
+WEIGHTS = "api=async(u,b)=>{asked.push(Object.keys(b.ships)[0]);return{data:{preview:{cargo_total:{atlas_hauler:5000,mule_courier:300}[Object.keys(b.ships)[0]]}}}};"
+
+
+def test_transport_takes_as_many_freighters_as_the_cargo_needs():
+    got = run_js(page(
+        "const asked=[];let api;", SHIPS,
+        WEIGHTS + "G.ships={atlas_hauler:4,mule_courier:12};pop={L:[1],mis:'transport',n:{},res:{},wish:[]};const out=[];"
+        "for(const m of [0,500,3601,10100]){F.res[0].value=String(m);await suit();out.push(some(pop.n))}"
+        "pop.own=true;F.res[0].value='9999';await suit();out.push(some(pop.n));say([out,asked])",
+    ))
+    assert got[0] == [{}, {"mule_courier": 2}, {"atlas_hauler": 1}, {"atlas_hauler": 2, "mule_courier": 1}, {"atlas_hauler": 2, "mule_courier": 1}]
+    assert got[1] == ["atlas_hauler", "mule_courier"], "each ship type is weighed once"
+
+
+def test_max_keeps_the_fuel_for_the_flight_and_shares_the_hold():
+    got = run_js(page(
+        LOADING, SHIPS,
+        "Object.assign(stock,{metal:400,crystal:300,fuel_cells:200});"
+        "pop={mis:'deploy',own:true,n:{},res:{},wish:['metal','crystal','fuel_cells'],v:{cargo_total:5000,fuel_cost:30}};stow();const a={...pop.res};"
+        "pop.v.cargo_total=600;pop.wish=['metal','crystal','fuel_cells'];stow();say([a,{...pop.res},pop.wish])",
+    ))
+    assert got[0] == {"metal": 400, "crystal": 300, "fuel_cells": 170}
+    assert got[1] == {"metal": 400, "crystal": 200, "fuel_cells": 0}
+    assert got[2] == []
+
+
+def test_three_quick_presses_on_max_lose_none():
+    got = run_js(page(
+        LOADING, SHIPS,
+        "Object.assign(stock,{metal:400,crystal:300,fuel_cells:200});pop={mis:'deploy',own:true,late:true,n:{},res:{},wish:[],v:null};"
+        "want('metal');want('crystal');want('fuel_cells');want('metal');say(pop.wish)",
+    ))
+    assert got == ["metal", "crystal", "fuel_cells"]
+
+
+# ---------- sending and recall ----------
+def sending(answer: str, between_calls: str):
+    return run_js(page(
+        "const other={L:[1],mis:'attack',n:{},res:{}},LAST='last',past=()=>({});let sent=0;const api=async(u,b)=>{sent++;await null;" + between_calls + f"return {answer}}};"
+        "const closePop=()=>{pop=null;calls.push('close')},fleetState=async()=>calls.push('ships'),refresh=async()=>calls.push('refresh');",
+        SEND,
+        "pop={L:[1],mis:'spy',n:{},res:{}};F.ship[0].value='2';"
+        "const a=send(),b=send();await a;await b;say([told,calls,store,sent,pop&&pop.mis])",
+    ))
+
+
+def test_send_finishes_when_the_window_is_closed_meanwhile():
+    told, calls, store, sent, _ = sending("{ok:true}", "pop=null;")
+    assert told == [["v2_sent", False]]
+    assert calls == ["ships", "refresh"]
+    assert json.loads(store["last"]) == {"spy": {"atlas_hauler": 2}}
+    assert sent == 1
+
+
+def test_send_leaves_another_open_window_alone():
+    _, calls, store, _, mission = sending("{ok:true}", "pop=other;")
+    assert "close" not in calls and mission == "attack"
+    assert json.loads(store["last"]) == {"spy": {"atlas_hauler": 2}}
+
+
+def test_send_closes_its_own_window_and_goes_out_once():
+    told, calls, _, sent, _ = sending("{ok:true}", "")
+    assert (told, calls, sent) == ([["v2_sent", False]], ["close", "ships", "refresh"], 1)
+
+
+def test_refused_order_is_reported_even_without_a_window():
+    told, calls, store, _, _ = sending("{ok:false,reason:'nope'}", "pop=null;")
+    assert (told, calls, store) == ([["nope", True]], [], {})
+
+
+@pytest.mark.parametrize("movement, back", [
+    ({"status": "outbound", "departure_at": 900, "flight_seconds": 600}, 1100),
+    ({"status": "outbound", "departure_at": 100, "flight_seconds": 600}, 1600),
+    ({"status": "holding", "departure_at": 100, "flight_seconds": 600}, 1600),
+])
+def test_recall_names_the_time_the_server_will_use(movement, back):
+    got = run_js(page(
+        f"const now=()=>1000,clock=String,jobs=()=>[{{id:'f',m:{json.dumps(movement)}}}];", TURN, "pop={fly:'f'};"
+        "const b={dataset:{turn:'5'},classList:{add(){}}};let text='';Object.defineProperty(b,'textContent',{set(v){text=v}});"
+        "turn(b);say([text,b.dataset.recall,'turn' in b.dataset,typeof pop.turned])",
+    ))
+    assert got == [f"back{back}", "5", False, "number"]
+
+
+def test_double_tap_does_not_recall():
+    rule = between("else if (d.recall) {", " } else if (d.to)").removeprefix("else if (d.recall) {")
+    got = run_js(page(
+        f"const d={{recall:'5'}},recall=()=>calls.push('recall'),press=()=>{{{rule}}};",
+        "pop={turned:Date.now()};press();const a=calls.length;pop={turned:Date.now()-900};press();say([a,calls.length])",
+    ))
+    assert got == [0, 1]
+
+
+# ---------- report cards ----------
+def fleet(i: int, mission: str, status: str = "outbound"):
+    return {"movement_id": i, "mission": mission, "status": status, "departure_at": 100, "target_coords": "[3:50:2]"}
+
+
+def post(i: int, fleet_id, read=False, created=200, **meta):
+    return {"id": i, "created_at": created, "is_read": read, "subject": f"S{i}", "metadata": {"fleet_id": fleet_id, **meta}}
+
+
+def reports(steps: str, inbox: dict):
+    """steps may use land([ids..]) = these fleets are now on their way back, and round() = one look for reports."""
+    return run_js(page(
+        f"const inbox={json.dumps(inbox)},asked=[];let broken=0;"
+        "const api=async u=>{asked.push(u);if(broken>0){broken--;return{ok:false}}const list=u.match(/category=(\\w+)/);"
+        "if(list)return{ok:true,data:{messages:(inbox[list[1]]||[]).map(({metadata,...q})=>q)}};"
+        "return{ok:true,data:{message:Object.values(inbox).flat().find(q=>q.id===Number(u.match(/messages\\/(\\d+)/)[1]))}}};",
+        REPORTS,
+        "let air=[];const start=(...L)=>{air=L;landings(air)},land=ids=>{air=air.map(m=>ids.includes(m.movement_id)?{...m,status:'returning'}:m);landings(air)};"
+        "const cards=()=>news.map(q=>[q.m.movement_id,q.id]);" + steps,
+    ))
+
+
+def test_card_only_for_fleets_that_reached_their_target():
+    air = [fleet(1, "attack"), fleet(2, "spy"), fleet(3, "transport"), fleet(4, "expedition", "holding"), fleet(5, "recycle"),
+           fleet(6, "attack", "returning"), fleet(8, "hold", "holding")]
+    got = reports(f"start(...{json.dumps(air)});called.add(3);land([1,3,4,5,8]);say([landed.map(e=>e.m.movement_id),asked])", {})
+    assert got == [[1, 4, 5], []]
+
+
+def test_nothing_is_asked_without_a_landing():
+    got = reports(f"start(...{json.dumps([fleet(1, 'attack')])});land([]);await letters();say([asked,news])", {})
+    assert got == [[], []]
+
+
+def test_card_belongs_to_the_fleet_and_never_marks_as_read():
+    inbox = {"combat": [post(12, 99), post(11, None), post(10, 1)]}
+    cards, asked = reports(f"start(...{json.dumps([fleet(1, 'attack')])});land([1]);await letters();say([cards(),asked])", inbox)
+    assert cards == [[1, 10]], "a report of another fleet or without a fleet gets no card"
+    assert all(u.endswith("?peek=1") for u in asked if "/messages/" in u)
+    assert LIVE.count("api(`/api/messages/${") == 2 and LIVE.count("?peek=1`") == 2
+
+
+def test_reports_already_read_or_older_than_the_flight_get_no_card():
+    inbox = {"combat": [post(12, 1, read=True), post(11, 1, created=50)]}
+    got = reports(f"start(...{json.dumps([fleet(1, 'attack')])});land([1]);await letters();say([cards(),asked.length])", inbox)
+    assert got == [[], 1]
+
+
+def test_second_wave_keeps_its_report_although_it_was_fetched_early():
+    inbox = {"combat": [post(12, 2), post(11, 1)]}
+    air = json.dumps([fleet(1, "attack"), fleet(2, "attack")])
+    first, second, asked = reports(
+        f"start(...{air});land([1]);await letters();const a=cards();news.length=0;land([2]);await letters();say([a,cards(),asked.length])", inbox)
+    assert (first, second) == ([[1, 11]], [[2, 12]])
+    assert asked == 3, "one list, two reports, nothing twice"
+
+
+def test_three_waves_in_the_same_second_give_three_cards():
+    inbox = {"combat": [post(13, 3), post(12, 2), post(11, 1)]}
+    air = json.dumps([fleet(i, "attack") for i in (1, 2, 3)])
+    assert reports(f"start(...{air});land([1,2,3]);await letters();say([cards(),asked.length])", inbox) == [[[1, 11], [2, 12], [3, 13]], 4]
+
+
+def test_many_landings_ask_little_and_count_the_rest():
+    inbox = {"combat": [post(20 + i, i) for i in range(8, 0, -1)]}
+    air = json.dumps([fleet(i, "attack") for i in range(1, 9)])
+    count, more, asked, waiting = reports(
+        f"start(...{air});land([1,2,3,4,5,6,7,8]);await letters();say([news.length,news.map(q=>q.more||0),asked.length,landed.length])", inbox)
+    assert (count, more, asked, waiting) == (3, [0, 0, 5], 4, 0)
+
+
+def test_failed_request_is_repeated_once_and_then_given_up():
+    inbox = {"combat": [post(11, 1)]}
+    air = json.dumps([fleet(1, "attack")])
+    assert reports(f"start(...{air});land([1]);broken=1;await letters();const a=landed.length;await letters();say([a,cards()])", inbox) == [1, [[1, 11]]]
+    assert reports(f"start(...{air});land([1]);broken=9;await letters();await letters();await letters();say([landed.length,asked.length])", inbox) == [0, 2]
+
+
+def test_colony_report_lies_among_the_battle_reports():
+    inbox = {"combat": [post(11, 1)], "system": [post(12, 2)]}
+    air = json.dumps([fleet(1, "colonize"), fleet(2, "collect")])
+    got = reports(f"start(...{air});land([1,2]);await letters();const a=cards();news.length=0;await letters();say([a,cards(),asked[0]])", inbox)
+    assert got[:2] == [[[1, 11]], [[2, 12]]] and "category=combat" in got[2]
+
+
+def test_summary_and_homecoming_messages_are_no_result():
+    inbox = {"expedition": [post(12, 1, mass_expedition_summary=True), post(11, 1)], "system": [post(14, 2, report_phase="logistics_collect_return"), post(13, 2)]}
+    air = json.dumps([fleet(1, "expedition"), fleet(2, "collect")])
+    got = reports(f"start(...{air});land([1,2]);await letters();const a=cards();news.length=0;await letters();say([a,cards()])", inbox)
+    assert got == [[[1, 11]], [[2, 13]]]
+
+
+def card(mission: str, meta: dict, **more):
+    entry = {"m": fleet(1, mission), "d": meta, **more}
+    return run_js(page(
+        "const costHtml=o=>'<cost>'+[o.metal,o.crystal,o.fuel_cells].map(v=>v||0).join('/')+'</cost>',"
+        "signs=L=>L.map(q=>`{${q[0]}=${q[1]}}`).join('');", CARD, f"say(letter({json.dumps(entry)}))"))
+
+
+BATTLE = {"attacking_ships": {"a": 90}, "attacker_losses": {"a": 3}, "defending_ships": {"b": 20}, "defending_defense": {"c": 22},
+          "defender_losses": {"b": 20, "c": 21}, "loot": {"metal": 4350}}
+
+
+@pytest.mark.parametrize("winner, title, colour", [
+    ("attacker", "v2_victory", "ok"), ("defender", "v2_defeat", "bad"), ("draw", "v2_war_draw", "bad")])
+def test_battle_card_tells_who_won_and_what_was_lost(winner, title, colour):
+    html = card("attack", {**BATTLE, "winner": winner})
+    assert f'<h2 class="{colour}">{title}</h2>' in html
+    assert "{v2_own_losses=3 / 90}" in html and "{v2_enemy_losses=41 / 42}" in html
+    assert "<cost>4350/0/0</cost>" in html and 'data-news="recycle"' not in html
+    assert 'data-news="recycle"' in card("attack", {**BATTLE, "winner": winner, "debris": {"metal": 5}})
+
+
+def test_colony_card_uses_the_title_of_the_report():
+    assert '<h2 class="ok">Founded</h2>' in card("colonize", {}, subject="Founded")
+    assert '<h2 class="bad">Failed</h2>' in card("colonize", {"reason": "slot_taken"}, subject="Failed")
+
+
+def test_unknown_spy_values_are_shown_as_unknown():
+    html = card("spy", {"resources": {"metal": 5}, "intel_tiers": {"fleet": False, "defense": True}, "defense": {"total_units": 7}})
+    assert "{v2_ships=?}" in html and "{v2_defenses=7}" in html and 'data-news="attack"' in html
+
+
+# ---------- targets ----------
+def test_quick_targets_leave_out_the_planet_itself():
+    html = run_js(page(
+        "const coords=p=>p.coordinates_formatted.match(/\\d+/g).map(Number),home=()=>G.planets[0];",
+        between("const near = () =>", "function drawPop(placeIt)"),
+        "G.gs.active_planet_id=1;G.planets=[{planet_id:1,name:'A',coordinates_formatted:'[3:50:14]'},{planet_id:2,name:'B',coordinates_formatted:'[4:7:3]'}];say(near())"))
+    assert 'data-far="4:7:3"' in html and 'data-far="3:50:16"' in html and 'data-far="3:50:14"' not in html
+
+
+def test_coordinates_field_refuses_places_that_do_not_exist():
+    got = run_js(page(
+        "const coords=()=>[3,50,14],home=()=>0,draw=()=>{},aimAtTarget=(...a)=>calls.push(a),goSys=(...a)=>calls.push(a);",
+        between("const inside = (g, s, p = 1)", "async function aimAtTarget("),
+        "G.at=[3,50];G.max={galaxy_max:9,system_max:499};for(const v of ['99:999:3','3:50:77','3:500','0:0:0','','51','3.49','3:50:9','3:50:16'])jump(v);say([calls,told.length])"))
+    assert got == [[[3, 51], [3, 49], [3, 50, 9], [3, 50, 16]], 4]
+    assert "$('#coord').inputMode = 'decimal'" in LIVE
 
 
 def test_texts_exist_in_all_languages():
@@ -72,64 +357,3 @@ def test_texts_exist_in_all_languages():
         assert all(texts.get(k) for k in keys), lang
         assert "{time}" in texts["v2_recall_sure"], lang
         assert "{n}" in texts["v2_other_ships"] and "{n}" in texts["v2_reports_more"], lang
-
-
-def landings(first_poll: list, second_poll: list, recalled=()):
-    code = between("const called = new Set()", "// Fremde Post")
-    return run_js(
-        f"{code};for(const q of {json.dumps(list(recalled))})called.add(q);landings({json.dumps(first_poll)});"
-        f"landings({json.dumps(second_poll)});"
-        "console.log(JSON.stringify([Object.fromEntries(Object.entries(landed).map(([k,v])=>[k,v.map(m=>m.movement_id)])),oldShips]))"
-    )
-
-
-def fleet(i: int, mission: str, status: str = "outbound"):
-    return {"movement_id": i, "mission": mission, "status": status}
-
-
-def test_report_card_only_for_fleets_that_reached_their_target():
-    out = [fleet(1, "attack"), fleet(2, "spy"), fleet(3, "transport"), fleet(4, "expedition", "holding"), fleet(5, "recycle"),
-           fleet(6, "attack", "returning"), fleet(7, "deploy"), fleet(8, "hold", "holding")]
-    after = [fleet(1, "attack", "returning"), fleet(2, "spy"), fleet(3, "transport", "returning"),
-             fleet(4, "expedition", "returning"), fleet(5, "recycle", "returning"), fleet(8, "hold", "returning")]
-    landed, stale = landings(out, after, recalled=[3])
-    assert landed == {"combat": [1], "expedition": [4], "system": [5, 7]}
-    assert stale is True, "a fleet came home, the ship stock must be read again"
-
-
-def test_report_card_asks_nothing_without_a_landing():
-    out = [fleet(1, "attack"), fleet(2, "expedition", "holding")]
-    assert landings(out, out) == [{}, False]
-
-
-def test_report_is_opened_only_when_the_card_can_be_seen():
-    body = between("let card = null; function showNews()", "async function openNews(k)")
-    assert "if (calm && !asking && !news[0]?.d" in body and "letters().then(showNews)" in body
-    assert LIVE.count("letters()") == 2, "reading a report marks it as read, so only showNews may start it"
-
-
-def test_recall_needs_a_second_press():
-    assert "data-turn=\"${m.movement_id}\"" in LIVE and "data-recall=\"${m.movement_id}\"" not in LIVE
-
-
-def test_quick_targets_and_coordinates_field():
-    code = between("const near = () =>", "function drawPop(placeIt)")
-    html = run_js(
-        "const bare=c=>String(c).replace(/[\\[\\]]/g,''),coords=p=>p.coordinates_formatted.match(/\\d+/g).map(Number),esc=String,t=String,"
-        "G={gs:{active_planet_id:1},planets:[{planet_id:1,name:'A',coordinates_formatted:'[3:50:14]'},{planet_id:2,name:'B',coordinates_formatted:'[4:7:3]'}]},"
-        f"home=()=>G.planets[0];{code};console.log(JSON.stringify(near()))"
-    )
-    assert 'data-far="4:7:3"' in html and 'data-far="3:50:16"' in html
-    assert 'data-far="3:50:14"' not in html, "the planet itself is no target"
-    assert "$('#coord').inputMode = 'decimal'" in LIVE
-
-
-def test_report_card_leaves_other_mail_unread():
-    code = between("const fits = ", "async function letters()")
-    calls = [("combat", "Kampfbericht — Karthon"), ("combat", "Verteidigung — Heimat"), ("combat", "Kampfbericht"),
-             ("espionage", "Spionagebericht — [3:50:2]"), ("espionage", "Spionage [3:50:14]"), ("system", "Allianz-Spende")]
-    got = run_js(
-        "const bare=c=>c.replace(/[\\[\\]]/g,''),G={planets:[{name:'Heimat'}]},M=[{target_coords:'[3:50:2]',target_name:'Karthon'}];"
-        f"{code};console.log(JSON.stringify({json.dumps(calls)}.map(([k,n])=>fits(k,n,M))))"
-    )
-    assert got == [True, False, True, True, False, False]
