@@ -525,12 +525,9 @@ def season_auto_start() -> bool:
     Without a value only the DEV universe starts the next season by itself. Any other universe waits
     for the owner's explicit ``on``: a started season can not be taken back.
     """
-    raw = str(os.environ.get("GC_SEASON_AUTO_START", "") or "").strip().lower()
-    if raw in ("1", "true", "yes", "on"):
-        return True
-    if raw:
-        return False
-    return (str(os.environ.get("GC_UNIVERSE_KEY", "") or "").strip().lower() or "dev") == "dev"
+    from .config import dev_first
+
+    return dev_first("GC_SEASON_AUTO_START")
 
 
 def run_season_tick(*, now: Optional[float] = None) -> Dict[str, Any]:

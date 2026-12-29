@@ -448,6 +448,22 @@ def is_shop_enabled() -> bool:
     return str(val).strip().lower() in ("1", "true", "yes", "on")
 
 
+def dev_first(name: str) -> bool:
+    """A switch that is on by itself in the DEV universe only: ``name`` = ``on`` | ``off``. Read per call.
+
+    Any other universe keeps what its players know until the owner sets an explicit ``on``.
+    """
+    raw = str(os.environ.get(name, "") or "").strip().lower()
+    if raw:
+        return raw in ("1", "true", "yes", "on")
+    return (str(os.environ.get("GC_UNIVERSE_KEY", "") or "").strip().lower() or "dev") == "dev"
+
+
+def dna_lab_enabled() -> bool:
+    """Trait atlas, trait overview and the paid DNA analysis on the planet page: ``GC_DNA_LAB``."""
+    return dev_first("GC_DNA_LAB")
+
+
 def combat_types_enabled() -> bool:
     """GC-COMBAT-TYPES-001 feature flag: ``GC_COMBAT_TYPES`` = ``off`` (default) | ``on``.
 

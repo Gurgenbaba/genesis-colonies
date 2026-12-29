@@ -2724,7 +2724,7 @@ def api_v2_page(key: str):
     if data is None:
         abort(404)
     note_v2_visit(key, user_id)
-    return jsonify({"ok": True, "data": data, "text": v2_page_texts(key)})
+    return jsonify({"ok": True, "data": data, "text": v2_page_texts(key), "lang": current_locale()})
 
 
 @app.route("/api/v2/planet", methods=["POST"])

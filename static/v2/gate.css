@@ -113,6 +113,8 @@ body::after{content:"";position:fixed;inset:0;background:#dff6ff;opacity:0;point
 
 .gc-cookie-notice{position:fixed;left:14px;bottom:14px;z-index:60;width:min(430px,calc(100% - 28px));background:#050d1bf5;border-top:3px solid var(--cy);padding:16px 18px;font-size:16px}
 .gc-cookie-notice-title{font-weight:700}.gc-cookie-notice-actions{display:flex;gap:10px;margin-top:12px}
+/* on a phone the hint is a slim bar, the title and the start button stay in sight */
+@media(max-width:820px),(max-height:520px){.gc-cookie-notice{left:0;bottom:0;width:100%;padding:8px 14px;font-size:14px;line-height:1.35}.gc-cookie-notice-title{display:none}.gc-cookie-notice-actions{margin-top:6px}.gc-cookie-notice-actions>*{flex:1;min-height:44px;padding:6px 10px;font-size:15px;text-align:center;justify-content:center}}@media(max-height:520px) and (orientation:landscape){.gc-cookie-notice-inner{display:flex;align-items:center;gap:16px}.gc-cookie-notice-body{flex:1}.gc-cookie-notice-actions{flex:none;margin:0}}
 
 @media(max-width:820px){
   #rail{display:none}#bar{padding:10px var(--pad) 16px;background:linear-gradient(#050a16f5 72%,#050a1600)}#bar .btn{padding:8px 14px}.brand{font-size:15px}.brand b{display:block}

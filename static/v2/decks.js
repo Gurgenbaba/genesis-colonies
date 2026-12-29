@@ -315,6 +315,8 @@ function grab(d, again) { // eine Abfrage je Seite; laeuft sie schon, haengt sic
   const id = idOf(d), e = known.get(id), w = going.get(id); if (w?.epoch === epoch) return w.p; if (!again && e?.epoch === epoch && Date.now() - e.t < FRESH) return Promise.resolve(e.r);
   const me = { epoch, n: ++seq }; me.p = C.api(urlOf(d)).then(r => { if (going.get(id) === me) going.delete(id); if (r.ok && r.data && !(known.get(id)?.n > me.n)) { known.delete(id); known.set(id, { r, t: Date.now(), epoch: me.epoch, n: me.n }); if (known.size > 64) known.delete(known.keys().next().value); } return r; }); going.set(id, me); return me.p;
 }
+// Sprache auf einem anderen Geraet umgestellt: einmal neu laden statt zwei Sprachen zu mischen
+function tongue(l) { if (!l || l === document.documentElement.lang) return; try { if (Date.now() - (Number(sessionStorage.getItem('gc_v2_lang')) || 0) < 60000) return; sessionStorage.setItem('gc_v2_lang', Date.now()); } catch { return; } location.reload(); }
 const recall = d => { const e = known.get(idOf(d)); return e?.whole && Date.now() - e.t < KEEP ? e : null; };
 // Vorladen beim Zeigen oder Druecken: hoechstens eine Abfrage gleichzeitig, beim Zeigen hoechstens sechs in der Minute. Waehrend der Startziele nie, denn der Server zaehlt jede geladene Seite als Besuch.
 const COLD = /^(admin|chat|search|profile|creator|shop)$/; let left6 = 6, refill = Date.now();
@@ -331,7 +333,7 @@ async function open(key, arg) {
 function shell() { const d = D, v = d.view; d.view = { items: [], head: v?.head || [], tabs: v?.tabs || [], title: v?.title, reload: v?.reload, scene: d.def.scene, tint: d.def.tint, skel: true }; d.map = {}; d.pages = 1; sum = ''; scenery({ key: `${d.key}/${d.tab}/${d.def.scene}/0`, scene: d.def.scene, tint: d.def.tint, items: [], page: 0, land: C.land(), bare: true }, 'bare'); hud(); }
 // true = neuer Stand da, false = fehlgeschlagen, null = von einer neueren Anfrage oder Seite ueberholt
 async function pull(d, again) {
-  const my = d.n = (d.n || 0) + 1, id = idOf(d), late = () => D !== d || d.n !== my, pre = d.def.early?.(d), r = await grab(d, again); if (late()) return null; if (!r.ok || !r.data) { C.toast(C.why(r), true); return false; } C.learn(r.text);
+  const my = d.n = (d.n || 0) + 1, id = idOf(d), late = () => D !== d || d.n !== my, pre = d.def.early?.(d), r = await grab(d, again); if (late()) return null; if (!r.ok || !r.data) { C.toast(C.why(r), true); return false; } tongue(r.lang); C.learn(r.text);
   const looks = Gear.need([...JSON.stringify(r.data).matchAll(/img\/[\w/-]+\.(?:png|webp|jpe?g)/g)].map(m => Gear.of('/static/' + m[0]))); await Promise.all([d.def.more?.(r.data, pre), Promise.race([looks, new Promise(f => setTimeout(f, 250))])]); if (late()) return null;
   const e = known.get(id); if (e) e.whole = true; d.data = r.data; d.at = Date.now(); d.old = false; return true;
 }
