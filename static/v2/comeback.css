@@ -8,3 +8,5 @@
 @media(max-width:820px){#gift{top:auto;bottom:112px;left:auto;right:8px;transform:none;padding:0 10px}#gift span{display:none}}
 /* hochkant liegt unten rechts der Knopf der Zielkarte */
 @media(max-width:820px) and (orientation:portrait){#gift{top:112px;bottom:auto;left:66px;right:auto}}
+/* quer neben den Auftraegen, dort verdeckt er am wenigsten */
+@media(max-height:520px) and (orientation:landscape){#gift{top:62px;bottom:auto;left:auto;right:172px;transform:none;padding:0 10px}#gift span{display:none}}
