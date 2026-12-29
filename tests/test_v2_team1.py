@@ -28,7 +28,7 @@ def between(start: str, end: str) -> str:
 
 
 SHIPS = between("const CARRY = ", "function mission(mis)")
-LOADING = between("function load(k)", "let preT, preN")
+LOADING = between("function load(k)", "// Schnellknoepfe")
 SEND = between("async function send()", "// eigene Flotte unterwegs.")
 TURN = between("function turn(b)", "function openFly(id)")
 REPORTS = between("const called = new Set()", "async function planets()")
@@ -357,3 +357,35 @@ def test_texts_exist_in_all_languages():
         assert all(texts.get(k) for k in keys), lang
         assert "{time}" in texts["v2_recall_sure"], lang
         assert "{n}" in texts["v2_other_ships"] and "{n}" in texts["v2_reports_more"], lang
+
+
+# ---------- the player's own choice of ships ----------
+MISSION = between("function mission(mis)", "let opening = 0;")
+TYPED = between("document.addEventListener('input'", "\n$('#coord')").strip()
+TAPPED = between("else if (d.all) {", " } else if (d.fill)").removeprefix("else if (d.all) {")
+
+
+def test_own_choice_in_one_mission_does_not_block_the_next():
+    got = run_js(page(
+        "const asked=[];let api;", SHIPS, MISSION,
+        WEIGHTS + "G.ships={atlas_hauler:4,mule_courier:12};pop={L:[1],mis:'deploy',p:{slot:{}},n:{},res:{},by:{},wish:[],own:true};"
+        "mission('transport');F.ship.forEach(e=>e.value='');F.res[0].value='500';await suit();const a=[pop.own,some(pop.n)];"
+        "mission('deploy');const b=pop.own;pop.own=true;mission('transport');say([...a,b,pop.own])",
+    ))
+    assert got == [False, {"mule_courier": 2}, True, False]
+
+
+@pytest.mark.parametrize("way", ["typed", "tapped"])
+def test_cargo_never_overwrites_ships_the_player_chose(way):
+    act = {
+        "typed": "F.ship[1].value='7';await type(F.ship[1])",
+        "tapped": "F.ship[1].dataset.of='12';press({all:'mule_courier'})",
+    }[way]
+    got = run_js(page(
+        "const asked=[];let api,type;const document={addEventListener:(n,f)=>{type=async e=>{f({target:{...e,dataset:e.dataset,matches:()=>false,closest:()=>({})}});for(let i=0;i<20;i++)await null}}};",
+        SHIPS, TYPED.replace("\r", ""),
+        f"const press=d=>{{const $=()=>F.ship[1];{TAPPED}}};"
+        + WEIGHTS + "G.ships={atlas_hauler:4,mule_courier:12};pop={L:[1],mis:'transport',n:{},res:{},wish:[],own:false};"
+        + act + ";F.res[0].value='9000';await type(F.res[0]);readPop();say(some(pop.n))",
+    ))
+    assert got == {"mule_courier": 7 if way == "typed" else 12}
