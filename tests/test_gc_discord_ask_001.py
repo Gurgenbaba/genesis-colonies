@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -44,8 +45,17 @@ def client(template_db, tmp_path, monkeypatch):
 
     c = flask_app.test_client()
     c.uid = int(info["id"])
+    _set(c, registered_at=1_700_000_000)  # a player from long ago; the new ones have their own test below
     _sign_in(c)
     return c
+
+
+def _set(c, **values):
+    conn = dbmod.db()
+    for column, value in values.items():
+        conn.execute(f"UPDATE users SET {column} = ? WHERE id = ?;", (value, c.uid))
+    conn.commit()
+    conn.close()
 
 
 def _sign_in(c):
@@ -112,3 +122,21 @@ def test_linking_from_the_reminder_returns_to_the_game(client, monkeypatch):
         answer = client.get(f"/auth/discord/callback?state={state}&code=x")
         assert answer.status_code == 302
         assert ("/options" not in answer.headers["Location"]) is home
+
+
+def test_new_players_are_asked_only_after_the_first_goals(client):
+    _set(client, registered_at=int(time.time()))
+    assert not _asked(client) and not _asked(client, "/overview?classic=1")
+    conn = dbmod.db()
+    assert conn.execute("SELECT status, step_index FROM player_initiation WHERE player_id = ?;", (client.uid,)).fetchone()[0] == "active"
+    conn.execute("UPDATE player_initiation SET step_index = 6 WHERE player_id = ?;", (client.uid,))
+    conn.commit()
+    conn.close()
+    assert _asked(client)  # same sign-in: waiting must not count as an answer
+
+
+def test_a_new_player_who_stops_early_is_asked_after_two_weeks(client):
+    _set(client, registered_at=int(time.time()) - 13 * 86400)
+    assert not _asked(client)
+    _set(client, registered_at=int(time.time()) - 15 * 86400)
+    assert _asked(client)
