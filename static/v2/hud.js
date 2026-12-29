@@ -1,3 +1,21 @@
+// Geisterklick: ein Tipp auf die 3D-Flaeche oeffnet schon beim Loslassen ein Fenster, und der Browser schickt den Klick
+// hinterher an das, was jetzt unter dem Finger liegt. Ein Klick zaehlt nur, wenn der Finger auch auf diesem Knopf aufgesetzt hat.
+// Tastatur, Vorleseprogramme (kein Aufsetzen oder detail 0) und Klicks aus dem Programm gehen immer durch.
+const Taps = (() => {
+  const ACT = 'button,a[href],input,select,textarea,label,summary,[role=button],[data-go],[data-way]', LATE = 1500; let down = null;
+  const act = e => e?.closest?.(ACT) || null, mark = a => a ? [a.tagName, a.id, JSON.stringify(a.dataset), a.textContent.replace(/\d+/g, '')].join('|') : '';
+  function press(e) { if (e.isPrimary === false) return; const a = act(e.target); down = { t: e.target, a, m: mark(a), at: e.timeStamp }; }
+  function lift(e) { if (down && e.isPrimary !== false) down.at = e.timeStamp; }
+  function own(e) {
+    if (!e.isTrusted || !e.detail || !down || e.timeStamp - down.at > LATE) return true;
+    const a = act(e.target), b = down.a; if (a && a === b) return true; if (!a && !b) return e.target === down.t || e.target.contains(down.t) || down.t.contains(e.target);
+    if (a && b && (a.control === b || b.control === a)) return true; // Beschriftung und ihr Feld
+    return !!a && !down.t.isConnected && mark(a) === down.m; // der Knopf wurde waehrend des Tippens neu gezeichnet
+  }
+  function guard(e) { const ok = own(e); if (e.type === 'click') down = null; if (!ok) { e.preventDefault(); e.stopImmediatePropagation(); } }
+  return { press, lift, guard, drop() { down = null; } };
+})();
+for (const [k, f] of [['pointerdown', Taps.press], ['pointerup', Taps.lift], ['pointercancel', Taps.drop], ['mousedown', Taps.guard], ['mouseup', Taps.guard], ['click', Taps.guard]]) window.addEventListener(k, f, true);
 // GC-V2-WORLD-001: Bauschleife und Angriffsalarm. Beide stehen in jeder Ansicht und zeigen nur, was der Server meldet.
 const Hud = (() => {
   let C, prev = null, planet = 0, seen = '', quiet = (() => { try { return sessionStorage.getItem('gc_v2_quiet') || ''; } catch { return ''; } })(), near = '', asked = 0, ctx = null, siren = 0, title = document.title, foes = [];
