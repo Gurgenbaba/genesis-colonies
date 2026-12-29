@@ -275,6 +275,12 @@ def test_api_messages_flow(app_client, temp_db):
     assert len(data["data"]["messages"]) >= 1
     mid = data["data"]["messages"][0]["id"]
 
+    peek = client.get(f"/api/messages/{mid}?peek=1")
+    assert peek.status_code == 200
+    assert peek.get_json()["data"]["message"]["is_read"] is False
+    listed = client.get("/api/messages").get_json()["data"]["messages"]
+    assert next(m for m in listed if m["id"] == mid)["is_read"] is False
+
     r2 = client.get(f"/api/messages/{mid}")
     assert r2.status_code == 200
     assert r2.get_json()["data"]["message"]["is_read"] is True
@@ -282,6 +288,7 @@ def test_api_messages_flow(app_client, temp_db):
     with client.session_transaction() as sess:
         sess["user_id"] = b
 
+    assert client.get(f"/api/messages/{mid}?peek=1").status_code == 404
     r_forbidden = client.get(f"/api/messages/{mid}")
     assert r_forbidden.status_code == 404
 

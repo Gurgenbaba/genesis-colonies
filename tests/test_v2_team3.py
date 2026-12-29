@@ -1,0 +1,269 @@
+"""GC-V2-WORLD-001: the colony stays light, starts early and is readable on phones."""
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+V2 = ROOT / "static" / "v2"
+
+
+def _js(name):
+    return (V2 / f"{name}.js").read_text(encoding="utf-8")
+
+
+def test_fixed_building_parts_are_drawn_as_shared_meshes():
+    world = _js("world")
+    apply = world[world.index("const apply = () =>"):][:1200]
+    assert apply.index("bustle();") < apply.index("if (fresh) fuse(true);")
+    assert "if (old) { cut(key);" in world, "a changed building must leave the shared meshes at once"
+    assert "scope(Q.l && r.shadowMap.needsUpdate);" in world, "a shadow picture needs the buildings outside the view too"
+    # The base height of each building travels with its points, otherwise the dust line would sit at the wrong height.
+    assert "aO.z*32." in _js("core") and "color.a*32." in _js("grow") and "const BIAS = 32" in world and "e[13] / BIAS" in world
+
+
+def test_distant_trees_use_the_coarse_model():
+    world = _js("world")
+    assert "mergeTree(kind, fine = true)" in world and "mergeTree(ti + 1, false)" in world
+
+
+def test_the_models_are_requested_before_styles_and_scripts():
+    html = (ROOT / "templates" / "v2_world.html").read_text(encoding="utf-8")
+    assert html.index("GC_V2_EARLY") < html.index('rel="stylesheet"') < html.index("<script src=")
+    line = next(row for row in html.splitlines() if "GC_V2_EARLY" in row)
+    meshes = re.search(r"GC_V2_MESHES = \{\{(.*?)\}\|tojson", html).group(1)
+    for name in ("city", "ships"):  # same address in both places, or the browser loads the file twice
+        assert f'asset("v2/meshes/{name}.bin")' in line and f'asset("v2/meshes/{name}.bin")' in meshes
+    assert "GC_V2_EARLY" in _js("mesh")
+
+
+def test_portrait_has_its_own_camera_and_signs_keep_apart():
+    world = _js("world")
+    assert "? TALL : WIDE" in world and "typeof Halls !== 'undefined'" in world and "WIDE = CAM.colony.home" in world
+    assert "colony: { home: [0, 11, -6, 96, 0, 1.33]" in world, "landscape and desktop keep their view"
+    assert "!Halls.now?.grid" in world
+    assert "#labels.close .tag[data-b] span{" in (V2 / "world.css").read_text(encoding="utf-8")
+
+
+def test_the_page_knows_the_names_of_expedition_events():
+    from game.v2_world import _TEXT_PREFIXES
+
+    assert "expedition_event_" in _TEXT_PREFIXES
+
+
+# ---------- The real functions of world.js and mesh.js run in node with small data ----------
+def _between(source, start, end):
+    assert source.count(start) == 1, start
+    tail = source.split(start, 1)[1]
+    assert end in tail, end
+    return start + tail.split(end, 1)[0]
+
+
+def _run(code):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    head = f"const T=require({json.dumps(str(ROOT / 'static/vendor/three-0.147.0.min.js'))});" + re.search(r"^const mix = .*$", _js("core"), re.M).group(0)
+    out = subprocess.run([node, "-"], input=head + "\n" + code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def _town():
+    """Three buildings with two materials; seen() lists every triangle on screen with place and normal, should() what the buildings look like."""
+    world = _js("world")
+    step = _between(world, "if (c.loose && !trans", "\n")
+    return """
+const PLACE={a:[-60,0],b:[0,-10],c:[60,5]},col={s:new T.Scene(),b:{},one:new Map(),jobs:[],loose:false},cam=new T.PerspectiveCamera(40,1,.5,2600),Q={l:1},r={shadowMap:{needsUpdate:false}},trans=null;
+const M=[new T.MeshStandardMaterial(),new T.MeshStandardMaterial()];
+function part(w,h,m){const g=new T.BoxGeometry(w,h,3),n=g.attributes.normal;g.setAttribute('normal',new T.BufferAttribute(Int8Array.from({length:n.count*4},(_,i)=>i%4<3?n.array[(i>>2)*3+i%4]*127:0),4,true));
+ g.setAttribute('aO',new T.BufferAttribute(new Uint8Array(n.count*4).fill(200),4,true));const o=new T.Mesh(g,M[m]);o.castShadow=true;o.position.set(1,h/2,2);o.rotation.y=.4;return o}
+function house(k,size){if(col.b[k])col.s.remove(col.b[k].g);const g=new T.Group();g.position.set(PLACE[k][0],k==='c'?4:0,PLACE[k][1]);g.rotation.y=.7;g.add(part(size,5,0),part(size+1,2,1),part(2,size,0));col.s.add(g);col.b[k]={g,a:[],hit:null,pop:0,ball:new T.Sphere(g.position.clone(),9)}}
+""" + _between(world, "  const BIAS = 32;", "  const cage = key =>") + """
+const frame=()=>{const c=col;""" + step + """};
+const v=new T.Vector3(),tri=(m,ids)=>{const P=m.geometry.attributes.position,N=m.geometry.attributes.normal,w=N.itemSize,L=ids.map(i=>{v.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld);const p=v.toArray().map(e=>e.toFixed(1));v.set(N.array[i*w],N.array[i*w+1],N.array[i*w+2]).transformDirection(m.matrixWorld);return p.concat(v.toArray().map(e=>Math.round(e*10)/10+0)).join()});return L.join('|')};
+const tris=(m,a,z)=>{const I=m.geometry.index.array,L=[];for(let i=a;i<z;i+=3)L.push(tri(m,[I[i],I[i+1],I[i+2]]));return L};
+function seen(){col.s.updateMatrixWorld(true);const L=[];col.s.traverse(m=>{if(!m.isMesh||!m.visible)return;const g=m.geometry,D=g.drawRange,end=Math.min(g.index.count,D.start+D.count);if(Array.isArray(m.material))for(const e of g.groups)L.push(...tris(m,Math.max(e.start,D.start),Math.min(e.start+e.count,end)));else L.push(...tris(m,D.start,end))});return L.sort()}
+function should(only){col.s.updateMatrixWorld(true);const L=[];for(const k in col.b)if(!only||only.includes(k))for(const m of col.b[k].g.children)L.push(...tris(m,0,m.geometry.index.count));return L.sort()}
+const same=(a,b)=>a.length===b.length&&a.every((e,i)=>e===b[i]),calls=()=>{let n=0;col.s.traverse(m=>{if(m.isMesh&&m.visible)n+=Array.isArray(m.material)?m.geometry.groups.length:1});return n},wide=()=>{cam.position.set(0,40,190);cam.lookAt(0,0,0)};
+for(const k in PLACE)house(k,4);
+"""
+
+
+def test_shared_meshes_show_exactly_the_buildings():
+    got = _run(_town() + """
+fuse(true);const n=calls(),ok=same(seen(),should()),low=[...col.one.values()].map(f=>{const A=f.o.geometry.attributes.aO.array,p=f.part[2],i=f.o.geometry.index.array[p.from];return [A[2],A[i*4+2],A[i*4]]});
+console.log(JSON.stringify({n,ok,total:should().length,low}))""")
+    assert got["total"] == 108 and got["n"] == 2 and got["ok"], got
+    assert got["low"] == [[20, 52, 200], [8, 40, 200]], "the height of each part (of 32) travels in its points, the rest stays"
+
+
+def test_an_upgrade_swaps_the_building_at_once_and_joins_it_again():
+    got = _run(_town() + """
+fuse(true);wide();const before=should(['b']);cut('b');house('b',6);col.b.b.pop=.6;const now=same(seen(),should()),all=should(),old=seen().filter(e=>before.includes(e)&&!all.includes(e)).length;
+for(let i=0;i<4;i++)frame();const moving=[same(seen(),should()),col.loose];col.b.b.pop=0;const steps=[];for(let i=0;i<6;i++){frame();steps.push(same(seen(),should()))}
+console.log(JSON.stringify({now,old,moving,steps,calls:calls(),loose:col.loose,meshes:col.one.size,gone:[...col.one.values()].flatMap(f=>f.part).filter(p=>p.gone).length}))""")
+    assert got["now"] and got["old"] == 0, "the old building must be gone in the same picture"
+    assert got["moving"] == [True, True], "while it moves it stays on its own"
+    assert all(got["steps"]), "no picture in between may miss or double a part"
+    assert (got["calls"], got["loose"], got["meshes"], got["gone"]) == (2, False, 2, 0), got
+
+
+def test_only_the_visible_part_is_drawn_but_shadows_know_all():
+    got = _run(_town() + """
+fuse(true);cam.position.set(-60,5,40);cam.lookAt(-60,0,0);scope(false);const near=same(seen(),should(['a']));scope(true);const all=same(seen(),should());
+cam.lookAt(-60,0,900);scope(false);console.log(JSON.stringify({near,all,away:seen().length}))""")
+    assert got == {"near": True, "all": True, "away": 0}
+
+
+def _signs(size, dist=None):
+    """All building signs of a colony with the real camera, places and sign code."""
+    world = _js("world")
+    w, h = size
+    cam = _between(world, "const narrow = clamp(", "\n") + _between(world, "cam.lookAt(x, y, z);", " cam.clearViewOffset();")
+    return f"let W={w},H={h};" + _between(_js("models"), "const PLACE = {", "\n};") + "\n};\n" + """
+const cam=new T.PerspectiveCamera(W/H<.8?52:40,W/H,.5,2600),V=new T.Vector3(),ray3=new T.Vector3(),labels=new Map(),sy={},orb={},air=new Map(),Halls={now:null},Dig={},col={b:{},levAway:true},view='colony',fight=false;let focus=null,CLOCK=1000;
+Object.defineProperty(globalThis,'performance',{value:{now:()=>CLOCK}});
+const home=""" + re.search(r"colony: \{ home: (\[.*?\])", world).group(1) + """,CAM={colony:{home,cur:home.slice(),to:home.slice()}};
+const list=(...a)=>{const s=new Set(a);return {contains:k=>s.has(k),add:k=>s.add(k),toggle:(k,v)=>v?s.add(k):s.delete(k)}};
+const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height}),HUD={worlds:rect(8,100,46,208),top:rect(0,0,W,62),jobs:rect(W-138,112,130,44),nav:rect(62,H-98,266,66)},pad={classList:list()};
+globalThis.document={getElementById:k=>k==='labels'?pad:HUD[k]?{getBoundingClientRect:()=>HUD[k],offsetWidth:HUD[k].width}:null};
+const named=()=>pad.classList.contains('close');
+for(const k in PLACE){const top=18,p=PLACE[k];col.b[k]={g:{position:new T.Vector3(p[0],0,p[1])},top};const c=list('tag');labels.set('b'+k,{t:'b',k,view:'colony',el:{style:{},dataset:{},querySelector:()=>({offsetWidth:38}),classList:c,className:'tag',get offsetWidth(){return 'bare' in this.dataset?38:c.contains('aim')?190:named()?170:38},offsetHeight:30}})}
+""" + _between(world, "  const WIDE = CAM.colony.home", "\n  function stand()") + "\n" + _between(world, "  function stand()", "\n") + "\n" + _between(world, "  let tick = 0, ease = 1", "  const full = () =>") + """
+function look(){const c=CAM.colony;""" + cam + """cam.updateMatrixWorld()}
+stand();CAM.colony.cur=CAM.colony.home.slice();if(DIST)CAM.colony.cur[3]=DIST;
+const run=ms=>{look();CLOCK+=ms;paintLabels()},spot=l=>{const m=l.el.style.transform.match(/translate\\(([-\\d.]+)px,([-\\d.]+)px\\)$/);return [+m[1],+m[2]]},house=l=>{const p=col.b[l.k].g.position,q=new T.Vector3(p.x,p.y+19.6,p.z).project(cam);return [(q.x*.5+.5)*W,(.5-q.y*.5)*H]};
+const shown=()=>[...labels.values()].filter(l=>l.el.style.visibility==='visible').map(l=>({k:l.k,at:spot(l),w:l.w,h:l.h,home:house(l)}));
+const box=(q)=>[q.left+q.width/2,q.top+q.height/2,q.width,q.height],cross=(a,b,g=0)=>Math.abs(a[0]-b[0])<(a[2]+b[2])/2+g&&Math.abs(a[1]-b[1])<(a[3]+b[3])/2+g;
+function check(){const L=shown(),R=L.map(e=>[...e.at,e.w,e.h]);let near=0,under=0,out=0;R.forEach((q,i)=>{for(let j=0;j<i;j++)near+=cross(q,R[j],5.8);for(const k in HUD)under+=cross(q,box(HUD[k]));out+=q[0]-q[2]/2<0||q[0]+q[2]/2>W});return {n:L.length,near,under,out,up:Math.max(...L.map(e=>Math.abs(e.at[1]-e.home[1]))),side:Math.max(...L.map(e=>Math.abs(e.at[0]-e.home[0])-e.w/2))}}
+""".replace("DIST", str(dist or 0))
+
+
+@pytest.mark.parametrize("size", [(360, 700), (390, 664), (430, 932)])
+def test_portrait_camera_shows_the_colony_large_and_apart(size):
+    got = _run(_signs(size) + """
+const see=()=>{run(16);const L=[...labels.values()].map(house).filter(e=>e[0]>0&&e[0]<W&&e[1]>62&&e[1]<H-98),y=L.map(e=>e[1]);return [L.length,(Math.max(...y)-Math.min(...y))/H,Math.min(...y)/H]};
+const own=see();CAM.colony.cur=WIDE.slice();console.log(JSON.stringify([own,see()]))""")
+    (n, high, top), (flat_n, flat_high, _) = got
+    assert n >= 9 and n >= flat_n, "at least as many buildings in the picture as with the view for wide screens"
+    assert high > flat_high * 1.2, "seen flat, all buildings stand in one narrow stripe"
+    assert top < 0.42, "the colony must not sit in the lower half only"
+
+
+@pytest.mark.parametrize("dist", [None, 62])
+@pytest.mark.parametrize("size", [(360, 700), (390, 664), (430, 932)])
+def test_portrait_signs_keep_apart_and_near_their_building(size, dist):
+    got = _run(_signs(size, dist) + "for(let i=0;i<90;i++)run(16);console.log(JSON.stringify({...check(),close:named()}))")
+    assert got["n"] >= (4 if dist else 9), "hiding everything is no answer"
+    assert got["near"] == got["under"] == got["out"] == 0, got
+    assert got["up"] <= 56.1 and got["side"] <= 56.1, got
+    assert got["close"] is bool(dist), "names stand there when the camera is near"
+
+
+@pytest.mark.parametrize("ms", [8, 16, 33])
+def test_portrait_signs_glide_and_arrive(ms):
+    got = _run(_signs((390, 664)) + """
+const MS=%d;for(let i=0;i<60;i++)run(MS);let jump=0,was=new Map();for(let t=0;t<6000;t+=MS){CAM.colony.cur[0]=30*Math.sin(t/800);run(MS);const now=new Map(shown().map(e=>[e.k,[e.at[0]-e.home[0],e.at[1]-e.home[1]]]));for(const [k,p] of now)if(was.has(k)){const q=was.get(k);jump=Math.max(jump,Math.hypot(p[0]-q[0],p[1]-q[1]))}was=now}
+for(let t=0;t<1500;t+=MS)run(MS);const a=shown();run(MS);const rest=Math.max(...shown().map((e,i)=>Math.hypot(e.at[0]-a[i].at[0],e.at[1]-a[i].at[1])));
+let late=0;for(const l of labels.values())if(l.spot)late=Math.max(late,Math.hypot(l.dx-l.spot[0],l.dy-l.spot[1]));console.log(JSON.stringify({jump,rest,late}))""" % ms)
+    assert got["jump"] < 48 * (1 - 2.718 ** (-ms / 120)) * 1.6 + 3, got
+    assert got["rest"] < 0.2 and got["late"] < 0.1, "no sign may trail behind for good"
+
+
+# One sign over a building at 200/300, with whatever else is in the way: [x, y, width, height]
+ONE = """
+run(16);const l=labels.get('bmetal_mine');let now=5000;const el=l.el;function put(wall,panel,trip=false,ms=16){now+=ms;taken.length=0;row.length=0;hud.length=0;rail=null;taken.push(...wall);hud.push(...panel);row.push({l,x:200,y:300,z:0,aim:false});stack(now,.13,trip);return el.style.visibility==='visible'}
+const fresh=()=>{el.style.visibility='hidden';l.spot=null;l.gone=undefined},ALL=[[200,300,4000,4000]];
+"""
+
+
+def test_a_sign_keeps_its_place_until_another_is_clearly_better():
+    got = _run(_signs((390, 664)) + ONE + """
+const wall=[[200,300,38,10]];fresh();put(wall,[]);const best=l.spot,also=SPOTS.filter(e=>e!==best&&e[2]<best[2]+10&&Math.abs(e[1])>=26),far=SPOTS.filter(e=>e[2]>best[2]+10&&Math.abs(e[1])>=26);
+const stay=also.map(e=>{l.spot=e;put(wall,[]);return l.spot===e}),go=far.map(e=>{l.spot=e;put(wall,[]);return l.spot===best});
+fresh();put([],[]);l.spot=SPOTS.find(e=>e[0]===0&&e[1]===-48);const tight=[[200,1272,4000,2000]],held=[];for(let i=0;i<60;i++)held.push(put(tight,[]));console.log(JSON.stringify({stay,go,held:held.every(Boolean)}))""")
+    assert got["stay"] and all(got["stay"]), "small gains are not worth a move"
+    assert got["go"] and all(got["go"]), "a clearly better place is taken"
+    assert got["held"], "who stands there already may stand a little closer, or it blinks at the border"
+
+
+def test_signs_do_not_blink():
+    got = _run(_signs((390, 664)) + ONE + """
+const until=(want,wall,panel,trip)=>{let t=0;while(t<3000){const v=put(wall,panel,trip,10);t+=10;if(v===want)return t}return -1};
+fresh();put(ALL,[]);const shows=until(true,[],[]),holds=until(false,ALL,[]);put(ALL,[]);const back=until(true,[],[],true);const under=until(false,[],ALL);
+fresh();put([],[]);for(let i=0;i<80;i++)put([],[],false,10);const old=until(false,ALL,[]);console.log(JSON.stringify({shows,holds,back,under,old}))""")
+    assert 250 <= got["shows"] <= 270, "a free place must last a moment before the sign comes"
+    assert 480 <= got["holds"] <= 510, "a sign that just came stays readable"
+    assert got["old"] == 10, "a sign that stood long enough makes room at once"
+    assert got["back"] == 10, "no waiting after a camera ride"
+    assert got["under"] == 10, "never hold a sign under a panel"
+
+
+def test_all_signs_are_back_at_once_after_closing_a_building():
+    got = _run(_signs((390, 664)) + """
+for(let i=0;i<60;i++)run(16);const all=shown().length;focus='academy';for(let i=0;i<60;i++)run(16);const none=shown().length;focus=null;CAM.colony.cur[0]+=40;CAM.colony.cur[3]=60;run(16);const ride=trip;
+CAM.colony.cur=CAM.colony.home.slice();CAM.colony.cur[0]+=.2;run(16);const back=shown().length;for(let i=0;i<60;i++){CAM.colony.cur=CAM.colony.home.slice();run(16)}console.log(JSON.stringify({all,none,back,ride,rest:trip}))""")
+    assert got["none"] == 0 and got["back"] >= got["all"] >= 9, got
+    assert got["ride"] is True, "on the way back no sign has to wait"
+    assert got["rest"] is False, "the ride ends when the camera stands"
+
+
+@pytest.mark.parametrize("size", [(360, 700), (390, 664)])
+def test_near_signs_without_room_for_the_name_show_the_level(size):
+    got = _run(_signs(size, 62) + """
+for(let i=0;i<60;i++)run(16);const L=[...labels.values()].filter(l=>l.el.style.visibility==='visible'),bare=L.filter(l=>'bare' in l.el.dataset);
+const widths=L.map(l=>[l.w,'bare' in l.el.dataset?38:170]);CAM.colony.cur=CAM.colony.home.slice();run(16);const away=shown().map(e=>e.w);
+console.log(JSON.stringify({n:L.length,bare:bare.length,widths,away,left:[...labels.values()].filter(l=>'bare' in l.el.dataset).length}))""")
+    assert 0 < got["bare"] < got["n"], "names where they fit, else the level"
+    assert all(a == b for a, b in got["widths"]), "the place is worked out for the width on screen"
+    assert set(got["away"]) == {38}, "measured anew without the names"
+    assert got["left"] == 0, "away from the houses there is nothing to shorten"
+    assert '#labels.close .tag[data-b][data-bare] span{max-width:0;padding:0}' in (V2 / "world.css").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("size", [(844, 390), (1280, 800)])
+def test_landscape_signs_sit_exactly_on_their_buildings(size):
+    got = _run(_signs(size) + """
+run(16);const a=CAM.colony.cur.join(),L=shown(),off=Math.max(...L.map(e=>Math.hypot(e.at[0]-e.home[0],e.at[1]-e.home[1])));CAM.colony.cur[3]=60;run(16);console.log(JSON.stringify({a,n:L.length,off,close:named()}))""")
+    assert got["a"] == "0,11,-6,96,0,1.33" and got["n"] > 12 and got["off"] < 0.2 and got["close"] is False
+
+
+@pytest.mark.parametrize("size", [(360, 700), (390, 664), (844, 390), (1280, 800)])
+def test_the_goal_sign_is_always_whole(size):
+    got = _run(_signs(size) + """
+const out=[];for(const k of ['solar_plant','radar_array','command_center']){const l=labels.get('b'+k);l.el.classList.add('aim');l.el.className='tag aim';for(let i=0;i<60;i++)run(16);const e=shown().find(e=>e.k===k);out.push(e?[e.at[0]-e.w/2,W-e.at[0]-e.w/2,e.at[1]-15,H-e.at[1]-15]:null);l.el.classList.toggle('aim',false);l.el.className='tag'}console.log(JSON.stringify(out))""")
+    for edges in got:
+        assert edges and min(edges) >= 11.9, "the frame around the sign needs 9 px"
+
+
+def _loads(early, answers):
+    code = _between(_js("mesh"), "  async function load(url) {", "\n  function build(L)")
+    return _run("""
+const zlib=require('zlib'),pack=()=>new Response(zlib.gzipSync(Buffer.from([2,0,0,0,123,125]))),A={ok:pack,busy:()=>new Response('x',{status:503}),lost:()=>null,none:()=>new Response('x',{status:404})};
+globalThis.window={DecompressionStream,GC_V2_EARLY:{}};const lib={};let n=0,slept=[];const later=globalThis.setTimeout;globalThis.setTimeout=(f,ms)=>{slept.push(ms);return later(f,0)};console.warn=()=>{};
+const E=%s,L=%s;if(E)window.GC_V2_EARLY.u=Promise.resolve(A[E]());globalThis.fetch=async()=>{n++;const k=L.shift();if(k==='lost')throw Error('net');return A[k]()};
+%s
+(async()=>{const ok=await load('u');console.log(JSON.stringify([ok,n,slept.length]))})()""" % (json.dumps(early), json.dumps(answers), code))
+
+
+@pytest.mark.parametrize(
+    ("early", "answers", "want"),
+    [
+        ("ok", [], [True, 0, 0]),
+        ("lost", ["ok"], [True, 1, 0]),
+        ("busy", ["ok"], [True, 1, 1]),
+        ("busy", ["busy", "ok"], [False, 1, 1]),
+        ("lost", ["busy", "ok"], [False, 1, 0]),
+        (None, ["ok"], [True, 1, 0]),
+        (None, ["busy", "ok"], [True, 2, 1]),
+        (None, ["busy", "busy", "ok"], [False, 2, 1]),
+        (None, ["none", "ok"], [False, 1, 0]),
+    ],
+)
+def test_models_are_asked_for_a_second_time_but_never_more(early, answers, want):
+    assert _loads(early, answers) == want
