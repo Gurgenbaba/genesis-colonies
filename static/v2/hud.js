@@ -118,8 +118,8 @@ const Hud = (() => {
     purse(); berth(); if (!foes.length) return; const now = C.now(), left = until - now; document.querySelectorAll('#alarm [data-eta]').forEach(b => { b.textContent = clock(b.dataset.eta - now); });
     $('#alarm').classList.toggle('soon', left < 300); $('#alarm').classList.toggle('last', left < 60); if (kind === 'attack') document.title = [clock(left), C.t('v2_alarm_attack')].join(' '); else document.title = title;
     if (foes.some(q => q.at < now - 1) && Date.now() - asked > 4000) { asked = Date.now(); C.refresh(); }
-    // jeder Angriff meldet sich in seiner letzten Minute einmal, auch wenn gerade ein anderer im Streifen steht; klein gemachte bleiben still
-    const due = foes.filter(q => q.kind === 'attack' && q.at > now && q.at - now < 60 && !near.includes(q.id) && !quiet.split(',').includes(String(q.id))); if (due.length) { near = [...near, ...due.map(q => q.id)]; sound(5); }
+    // jeder Angriff meldet sich in seiner letzten Minute einmal, auch wenn gerade ein anderer im Streifen steht oder alle klein gemacht sind
+    const due = foes.filter(q => q.kind === 'attack' && q.at > now && q.at - now < 60 && !near.includes(q.id)); if (due.length) { near = [...near, ...due.map(q => q.id)]; sound(5); }
   }
   // Sirene aus zwei Toenen, ohne Datei. Vor dem ersten Klick laesst der Browser keinen Ton zu, dann holt der Klick sie nach.
   function sound(n) {

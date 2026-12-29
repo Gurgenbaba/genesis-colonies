@@ -308,12 +308,12 @@ def test_the_alarm_keeps_all_its_buttons():
     assert out == [[False, True, True, True, True], [True, False, False, True, True], 3]
 
 
-def test_title_and_last_minute_siren_follow_every_attack_that_is_not_quiet():
+def test_title_and_last_minute_siren_follow_every_attack_even_when_minimised():
     out = run_js((ALARM + cut("hud.js", "  function tick()", "  // Sirene aus zwei")).replace("near=''", "near=[]").replace(",tick=()=>{}", "").replace("now:()=>0", "now:()=>clockNow,refresh(){}") + """
     var clockNow=0,asked=0;const purse=()=>{},clock=s=>'T'+s;document.querySelectorAll=()=>[];const A=foe(5,900),B=foe(6,930),o=[];
     alarm([A]);quiet='5';alarm([A,B]);sounds=0;o.push(document.title);clockNow=850;tick();o.push(sounds);clockNow=880;tick();tick();o.push(sounds);
     quiet='';near=[];sounds=0;clockNow=850;tick();clockNow=860;tick();o.push(sounds);clockNow=880;tick();clockNow=890;tick();o.push(sounds,document.title);console.log(JSON.stringify(o))""")
-    assert out == ["T930 v2_alarm_attack", 0, 1, 1, 2, "T40 v2_alarm_attack"]
+    assert out == ["T930 v2_alarm_attack", 1, 2, 1, 2, "T40 v2_alarm_attack"]
 
 
 def test_only_a_jolt_by_the_alarm_itself_starts_the_tap_guard():
