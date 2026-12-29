@@ -372,7 +372,7 @@ button.busy:not(.tag)::after{content:"";position:absolute;inset:auto 0 0;width:a
 #goal:not(.small) i{position:absolute;left:0;right:0;bottom:0;height:3px}
 [data-v=system] #goal{bottom:152px}[data-v=system] #goal:not(.small) p{display:none}
 /* Auftraege stehen in den Hallen oben neben dem Titel statt ueber den Regalen. Breite 0, weil world.js sonst die Schilder zur Seite schiebt */
-.deck #jobs:not(.open){top:58px;right:8px;width:0;display:flex;justify-content:flex-end;overflow:visible}.deck #jobs.none:not(.open){display:none}.deck #jobs:not(.open)>*{flex:none}.deck #jobs:not(.open)>section{display:none}.deck:has(#jobs:not(.none)) #deck .bar h2{flex-basis:calc(100% - 200px);margin-right:140px;font-size:clamp(12px,calc((100vw - 214px) / (var(--n) * .63)),18px)}
+.deck #jobs:not(.open){top:58px;right:8px;width:0;display:flex;justify-content:flex-end;overflow:visible}.deck #jobs.none:not(.open){display:none}.deck #jobs:not(.open)>*{flex:none}.deck #jobs:not(.open)>section{display:none}.deck:has(#jobs:not(.none)) #deck .bar h2{flex-basis:calc(100% - 200px);margin-right:140px;white-space:normal;line-height:1.15;font-size:clamp(12px,calc((100vw - 214px) / (var(--n) * .63)),18px)}
 .deck:has(#alarm.small:not([hidden])) #jobs:not(.open) .head span{display:none}.deck:has(#alarm.small:not([hidden])) #jobs:not(.open){right:112px}
 /* Raum mit Bildleiste: das Blatt endet unter der Leiste, sonst deckt sie den Titel zu */
 #room:has(.strip) .side{max-height:calc(100dvh - 184px);overflow:auto;box-sizing:border-box}
