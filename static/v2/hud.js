@@ -98,9 +98,9 @@ const Hud = (() => {
   }
   let kind = '', until = 0, tiny = false, more = false, known = '', lid = 0, edge = -1; const moved = new MutationObserver(() => { if (foes.length) berth(); });
   moved.observe(document.body, { attributes: true, attributeFilter: ['class'] }); for (const k of ['#menu', '#page', '#boss', '#pop']) if ($(k)) moved.observe($(k), { attributes: true, attributeFilter: ['hidden'] }); addEventListener('resize', () => berth());
-  function alarm(a) {
-    const hit = foes.find(q => q.kind === 'attack' && q.at <= C.now() + 2 && !(a?.incoming_attacks || []).some(r => r.movement_id === q.id)); if (hit && hit.planet === C.planet()) C.strike(hit); if (hit) C.toast([C.world(hit.planet)?.name, C.t('v2_alarm_over')].filter(Boolean).join(': '), true);
-    foes = read(a); const e = $('#alarm'), key = foes.map(q => q.id).sort().join(), fresh = foes.filter(q => !quiet.split(',').includes(String(q.id))), small = !fresh.length, top = fresh[0] || foes[0]; // ein neuer Angriff steht vorn, auch wenn der vorige klein gemacht ist
+  function alarm(a, same) {
+    const hit = !same && foes.find(q => q.kind === 'attack' && q.at <= C.now() + 2 && !(a?.incoming_attacks || []).some(r => r.movement_id === q.id)); if (hit && hit.planet === C.planet()) C.strike(hit); if (hit) C.toast([C.world(hit.planet)?.name, C.t('v2_alarm_over')].filter(Boolean).join(': '), true);
+    if (!same) foes = read(a); const e = $('#alarm'), key = foes.map(q => q.id).sort().join(), fresh = foes.filter(q => !quiet.split(',').includes(String(q.id))), small = !fresh.length, top = fresh[0] || foes[0]; // ein neuer Angriff steht vorn, auch wenn der vorige klein gemacht ist
     document.body.classList.toggle('alert', foes.some(q => q.kind === 'attack'));
     if (!top) { if (!e.hidden) { e.hidden = true; e.innerHTML = e.dataset.h = ''; known = ''; } more = false; berth(); document.title = title; near = ''; return; }
     const p = C.world(top.planet), other = foes.filter(q => q !== top), line = q => `<li class="${q.kind}">${mark(q.kind)}<span>${C.esc(C.t('fleet_mission_' + q.mission, q.mission))} · ${C.esc(C.world(q.planet)?.name || '')}${detail(q) ? `<small>${C.esc(detail(q))}</small>` : ''}</span><b data-eta="${q.at}"></b></li>`;
@@ -156,6 +156,8 @@ const Hud = (() => {
 
   document.addEventListener('click', ev => {
     const b = ev.target.closest?.('#jobs button,#alarm button,.tk button,#goal button'); if (!b) return; const d = b.dataset;
+    if (b.closest('#alarm') && (d.v || d.w)) { Pages.menu(false); if (Pages.on) Pages.close(); if ($('#room').classList.contains('on')) $('#room [data-close]')?.click(); } // sonst wechselt die Ansicht unsichtbar hinter Raum oder Menue
+    if (more && b.closest('.keys') && !d.alarm) { more = false; alarm(null, true); } // der Knopf fuehrt weg: aufgeklappte Einzelheiten schliessen
     if (d.goal) { if (d.goal === 'go') return C.goal($('#goal').go); small = d.goal === 'hide'; put('gc_v2_goal', small ? '0' : '1'); C.redraw(); } else if (d.tk) boost(b); else if (d.boost) { boosting = boosting === d.boost ? '' : d.boost; C.redraw(); } else if (d.orders === 'fleet') C.page('fleet'); else if (d.orders !== undefined) { toggle(d.orders === '1'); C.redraw(); } else if (d.free) C.free(d.free); else if (d.alarm === 'more') { more = !more; C.redraw(); } else if (d.alarm) { more = false; quiet = d.alarm === 'quiet' ? $('#alarm').dataset.key : ''; try { sessionStorage.setItem('gc_v2_quiet', quiet); } catch { } C.redraw(); }
   });
   return { init(c) { C = c; }, draw, goal, boost: (L, j) => head(L, j) ? boostKeys(j) : '', alarm, tick, show() { quiet = ''; C.redraw(); }, hits: id => foes.some(q => q.kind === 'attack' && q.planet === id), foes: id => foes.filter(q => q.planet === id) };

@@ -308,6 +308,14 @@ def test_the_alarm_keeps_all_its_buttons():
     assert out == [[False, True, True, True, True], [True, False, False, True, True], 3]
 
 
+def test_a_key_of_the_alarm_leaves_the_room_and_folds_the_details():
+    keys = cut("hud.js", "    if (b.closest('#alarm') && (d.v", "    if (d.goal)")
+    out = run_js(ALARM + E_ + """
+    const did=[],Pages={on:true,menu:v=>did.push('menu '+v),close:()=>did.push('page')};els['#room']=new El();els['#room'].classList.add('on');els['#room [data-close]']={click:()=>did.push('room')};
+    const press=d=>{more=true;const was=e.innerHTML,b={closest:()=>e.innerHTML===was};/* neu gezeichnet: der Knopf haengt nicht mehr in der Seite */""" + keys + """};more=true;alarm([foe(5,900)]);press({page:'defense'});const o=[more,foes.length,did.slice()];more=true;alarm([foe(5,900)]);press({v:'system'});o.push(did);console.log(JSON.stringify(o))""")
+    assert out == [False, 1, [], ["menu false", "page", "room"]]
+
+
 def test_the_alarm_pushes_the_page_down_or_stays_in_the_free_strip():
     out = run_js(ALARM + """const o={};for(const [n,W,H,x] of [['tall',390,664,8],['small',360,700,8],['flat',844,390,363],['narrow',667,375,8],['pc',1280,800,799]])for(const v of ['view','window','room','hall','cover'])for(const s of [false,true]){const d=dock(W,H,v,s,x);o[n+' '+v+(s?' chip':'')]=[d.lid,d.side,d.line]}console.log(JSON.stringify(o))""")
     for n in ("tall", "small"):  # portrait has no free strip: every open bar makes room for itself
