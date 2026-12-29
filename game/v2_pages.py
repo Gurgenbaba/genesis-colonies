@@ -58,7 +58,7 @@ V2_PAGE_TEXTS: Dict[str, tuple] = {
     "fame": ("hof_",),
     "chronicles": ("chronicles_", "hof_stat_loot_short"),
     "news": ("news_",),
-    "messages": ("messages_", "messages.error_", "msg_", "gd_results_"),
+    "messages": ("messages_", "messages.error_", "messages.select", "messages.bulk_read", "messages.archive", "msg_", "gd_results_"),
     "support": ("support_",),
     "tickets": ("support_",),
     "simulator": ("combat_sim", "combat_field"),

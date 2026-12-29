@@ -63,7 +63,7 @@ const Hud = (() => {
 
   // ---------- Naechstes Ziel ----------
   // Startaufgaben des Servers: eine kleine Karte fuehrt neue Spieler zum richtigen Ort
-  let small = get('gc_v2_goal') === '0', step = null, ajar = false;
+  let small = get('gc_v2_goal') === '0', step = null;
   function goal(I) {
     const e = $('#goal'), on = !!I?.active && !!I.title_key; if (on && step !== null && I.step_index > step) C.toast([C.t('v2_finished'), done].join(': ')); step = on ? I.step_index : null; e.hidden = !on; if (!on) return; done = C.t(I.title_key);
     const n = Math.min(Number(I.progress) || 0, I.target), h = small ? `<button data-goal="show">${C.esc(C.t('v2_goal'))}<b>${I.step_index + 1} / ${I.step_count}</b></button>` : `<header><span>${C.esc(C.t('v2_goal'))}</span><b>${I.step_index + 1} / ${I.step_count}</b><button data-goal="hide" aria-label="${C.esc(C.t('v2_goal_hide'))}">×</button></header><h2>${C.esc(done)}</h2><p>${C.esc(C.t(I.hint_key))}</p><div>${I.target > 1 ? `<i style="--p:${n / I.target}"></i><b>${n} / ${I.target}</b>` : ''}<button data-goal="go">${C.esc(C.t('initiation_go_btn'))}</button></div>`;
@@ -84,22 +84,38 @@ const Hud = (() => {
   function detail(q) {
     const r = q.radar, o = []; if (r) { if (r.owner_name) o.push(r.owner_name); if (r.origin) o.push(`${C.t('v2_alarm_from')} ${r.origin.galaxy}:${r.origin.system}`); for (const k in r.ships_by_role || {}) o.push(`~${C.fmt(r.ships_by_role[k])} ${C.t('v2_role_' + k, C.t('fleet_role_' + k, k))}`); } return o.join(' · ');
   }
+  // Wo der Alarm steht, damit er nichts verdeckt: hochkant und am PC schiebt er die Anzeigen um seine Hoehe nach unten,
+  // sonst liegt er im freien Streifen links neben den Rohstoffen. lid = Hoehe, line = nur eine Zeile, Knoepfe nach einem Tipp
+  function dock(W, H, view, small, free) {
+    const tall = W <= 820 && W <= H, low = H <= 520 && !tall; if (!tall && free < 240) return { lid: small ? 44 : 52, side: false, line: true }; /* sehr schmal: die Rohstoffe nehmen die ganze Zeile */ if (small) return tall && view !== 'view' && view !== 'hall' ? { lid: 44, side: false, line: true } : { lid: 0, side: true, line: true };
+    if (tall) return view === 'view' ? { lid: 96, side: false, line: false } : { lid: 52, side: false, line: true };
+    if (low && view !== 'cover' || view === 'hall' || view === 'room') return { lid: 0, side: true, line: free < 700 }; return { lid: 52, side: false, line: W < 760 };
+  }
+  function berth() {
+    const e = $('#alarm'), on = !e.hidden, B = document.body, x = Math.round($('#res').getBoundingClientRect().left), open = s => { const q = $(s); return !!q && !q.hidden; }, view = open('#menu') || open('#page') || open('#boss') ? 'cover' : Decks.on ? 'hall' : B.classList.contains('in') ? 'room' : open('#pop') ? 'window' : 'view', d = on ? dock(innerWidth, innerHeight, view, tiny, x) : { lid: 0 };
+    if (x !== edge) B.style.setProperty('--free', ((edge = x) < 240 ? innerWidth - 4 : x) + 'px'); if (on) { const c = [kind, tiny ? 'small' : '', d.side ? 'al-side' : '', d.line ? 'al-line' : '', 'al-' + view, more ? 'al-open' : '', ...['new', 'soon', 'last'].filter(k => e.classList.contains(k))].filter(Boolean).join(' '); if (e.className !== c) e.className = c; }
+    if (d.lid !== lid) { lid = d.lid; B.style.setProperty('--al', lid + 'px'); B.classList.toggle('lid', lid > 0); Halls.lid = lid; Decks.refit(); const m = $('#toast'); if (m?.style.top) m.style.top = Math.round($('#pop').getBoundingClientRect().top + 60) + 'px'; /* das Fenster ist gerutscht, die Meldung bleibt unter seinem Titel */ }
+  }
+  let kind = '', until = 0, tiny = false, more = false, known = '', lid = 0, edge = -1; const moved = new MutationObserver(() => { if (foes.length) berth(); });
+  moved.observe(document.body, { attributes: true, attributeFilter: ['class'] }); for (const k of ['#menu', '#page', '#boss', '#pop']) if ($(k)) moved.observe($(k), { attributes: true, attributeFilter: ['hidden'] }); addEventListener('resize', () => berth());
   function alarm(a) {
     const hit = foes.find(q => q.kind === 'attack' && q.at <= C.now() + 2 && !(a?.incoming_attacks || []).some(r => r.movement_id === q.id)); if (hit && hit.planet === C.planet()) C.strike(hit); if (hit) C.toast([C.world(hit.planet)?.name, C.t('v2_alarm_over')].filter(Boolean).join(': '), true);
-    foes = read(a); const e = $('#alarm'), key = foes.map(q => q.id).sort().join(), top = foes[0], room = Decks.on && !ajar && !foes.some(q => q.kind === 'attack' && q.at - C.now() < 90), small = top && (room || foes.every(q => quiet.split(',').includes(String(q.id)))); // in Raeumen klein, bis es ernst wird
+    foes = read(a); const e = $('#alarm'), key = foes.map(q => q.id).sort().join(), fresh = foes.filter(q => !quiet.split(',').includes(String(q.id))), small = !fresh.length, top = fresh[0] || foes[0]; // ein neuer Angriff steht vorn, auch wenn der vorige klein gemacht ist
     document.body.classList.toggle('alert', foes.some(q => q.kind === 'attack'));
-    if (!top) { if (!e.hidden) { e.hidden = true; e.innerHTML = e.dataset.h = ''; } document.title = title; near = ''; return; }
-    const p = C.world(top.planet), other = foes.slice(1), line = q => `<li class="${q.kind}">${mark(q.kind)}<span>${C.esc(C.t('fleet_mission_' + q.mission, q.mission))} · ${C.esc(C.world(q.planet)?.name || '')}${detail(q) ? `<small>${C.esc(detail(q))}</small>` : ''}</span><b data-eta="${q.at}"></b></li>`;
-    const h = small ? `<button class="chip" data-alarm="open">${mark(top.kind)}<b data-eta="${top.at}"></b>${foes.length > 1 ? `<span>×${foes.length}</span>` : ''}</button>`
-      : `<div class="main">${mark(top.kind)}<div><h2>${C.esc(C.t('v2_alarm_' + top.kind))}</h2><p>${C.esc(p?.name || '')} ${C.esc(p?.coordinates_formatted || '')}</p>${detail(top) ? `<small>${C.esc(detail(top))}</small>` : ''}</div><strong data-eta="${top.at}"></strong></div>${other.length ? `<ul>${other.slice(0, 4).map(line).join('')}${other.length > 4 ? `<li>+${other.length - 4}</li>` : ''}</ul>` : ''}
-        <div class="keys">${top.planet !== C.planet() ? `<button data-w="${top.planet}">${C.esc(C.t('v2_alarm_go'))}</button>` : `<button data-page="defense">${C.esc(C.building('defense_factory'))}</button><button data-v="system">${C.esc(C.t('v2_alarm_save'))}</button>`}<button data-alarm="quiet">${C.esc(C.t('v2_alarm_quiet'))}</button></div>`;
-    e.className = `${top.kind}${small ? ' small' : ''}`; if (e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h; } e.hidden = false; e.dataset.key = key;
+    if (!top) { if (!e.hidden) { e.hidden = true; e.innerHTML = e.dataset.h = ''; known = ''; } more = false; berth(); document.title = title; near = ''; return; }
+    const p = C.world(top.planet), other = foes.filter(q => q !== top), line = q => `<li class="${q.kind}">${mark(q.kind)}<span>${C.esc(C.t('fleet_mission_' + q.mission, q.mission))} · ${C.esc(C.world(q.planet)?.name || '')}${detail(q) ? `<small>${C.esc(detail(q))}</small>` : ''}</span><b data-eta="${q.at}"></b></li>`;
+    const h = small ? `<button class="chip" data-alarm="open" aria-label="${C.esc(C.t('v2_alarm_' + top.kind))}">${mark(top.kind)}<b data-eta="${top.at}"></b>${foes.length > 1 ? `<span>×${foes.length}</span>` : ''}</button>`
+      : `<button class="main" data-alarm="more" aria-expanded="${more}">${mark(top.kind)}<span><strong>${C.esc(C.t('v2_alarm_' + top.kind))}</strong><small>${C.esc(p?.name || '')} ${C.esc(p?.coordinates_formatted || '')}</small></span><b data-eta="${top.at}"></b><i>${other.length ? `+${other.length}` : ''}</i></button>
+        <div class="keys">${top.planet !== C.planet() ? `<button data-w="${top.planet}">${C.esc(C.t('v2_alarm_go'))}</button>` : `<button data-page="defense">${C.esc(C.building('defense_factory'))}</button><button data-v="system">${C.esc(C.t('v2_alarm_save'))}</button>`}<button data-alarm="quiet">${C.esc(C.t('v2_alarm_quiet'))}</button></div>
+        ${more ? `<ul>${[top, ...other].map(line).join('')}</ul>` : ''}`;
+    kind = top.kind; until = top.at; tiny = small; if (e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h; } e.hidden = false; e.dataset.key = key; berth();
+    if (fresh.some(q => !known.split(',').includes(String(q.id)))) { e.classList.remove('new'); e.offsetWidth; e.classList.add('new'); } known = key;
     // Ton nur bei neuem Angriff und in der letzten Minute, so laut wie in den Einstellungen
     const hot = foes.filter(q => q.kind === 'attack'), id = hot.map(q => q.id).sort().join(); if (id !== seen) { const old = (get('gc_v2_alarm_' + C.me) || '').split(','); seen = id; put('gc_v2_alarm_' + C.me, id); if (hot.some(q => !old.includes(String(q.id)))) sound(3); } tick();
   }
   function tick() {
-    purse(); if (!foes.length) return; const now = C.now(), top = foes[0], left = top.at - now; document.querySelectorAll('#alarm [data-eta]').forEach(b => { b.textContent = clock(b.dataset.eta - now); });
-    $('#alarm').classList.toggle('soon', left < 300); $('#alarm').classList.toggle('last', left < 60); if (top.kind === 'attack') document.title = [clock(left), C.t('v2_alarm_attack')].join(' '); else document.title = title;
+    purse(); berth(); if (!foes.length) return; const now = C.now(), top = foes[0], left = top.at - now; document.querySelectorAll('#alarm [data-eta]').forEach(b => { b.textContent = clock(b.dataset.eta - now); });
+    $('#alarm').classList.toggle('soon', until - now < 300); $('#alarm').classList.toggle('last', until - now < 60); if (top.kind === 'attack') document.title = [clock(left), C.t('v2_alarm_attack')].join(' '); else document.title = title;
     if (foes.some(q => q.at < now - 1) && Date.now() - asked > 4000) { asked = Date.now(); C.refresh(); }
     if (top.kind === 'attack' && left < 60 && left > 0 && near !== String(top.id)) { near = String(top.id); sound(5); }
   }
@@ -140,7 +156,7 @@ const Hud = (() => {
 
   document.addEventListener('click', ev => {
     const b = ev.target.closest?.('#jobs button,#alarm button,.tk button,#goal button'); if (!b) return; const d = b.dataset;
-    if (d.goal) { if (d.goal === 'go') return C.goal($('#goal').go); small = d.goal === 'hide'; put('gc_v2_goal', small ? '0' : '1'); C.redraw(); } else if (d.tk) boost(b); else if (d.boost) { boosting = boosting === d.boost ? '' : d.boost; C.redraw(); } else if (d.orders === 'fleet') C.page('fleet'); else if (d.orders !== undefined) { toggle(d.orders === '1'); C.redraw(); } else if (d.free) C.free(d.free); else if (d.alarm) { ajar = d.alarm === 'open'; quiet = d.alarm === 'quiet' ? $('#alarm').dataset.key : ''; try { sessionStorage.setItem('gc_v2_quiet', quiet); } catch { } C.redraw(); }
+    if (d.goal) { if (d.goal === 'go') return C.goal($('#goal').go); small = d.goal === 'hide'; put('gc_v2_goal', small ? '0' : '1'); C.redraw(); } else if (d.tk) boost(b); else if (d.boost) { boosting = boosting === d.boost ? '' : d.boost; C.redraw(); } else if (d.orders === 'fleet') C.page('fleet'); else if (d.orders !== undefined) { toggle(d.orders === '1'); C.redraw(); } else if (d.free) C.free(d.free); else if (d.alarm === 'more') { more = !more; C.redraw(); } else if (d.alarm) { more = false; quiet = d.alarm === 'quiet' ? $('#alarm').dataset.key : ''; try { sessionStorage.setItem('gc_v2_quiet', quiet); } catch { } C.redraw(); }
   });
   return { init(c) { C = c; }, draw, goal, boost: (L, j) => head(L, j) ? boostKeys(j) : '', alarm, tick, show() { quiet = ''; C.redraw(); }, hits: id => foes.some(q => q.kind === 'attack' && q.planet === id), foes: id => foes.filter(q => q.planet === id) };
 })();
