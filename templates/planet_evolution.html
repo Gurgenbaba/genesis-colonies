@@ -685,7 +685,7 @@
           {% else %}
           <p class="pe-hero-meta-muted hint">{{ T("pe_focus_pending", "Noch kein Fokus") }}</p>
           {% endif %}
-          {% if traits %}
+          {% if traits and dash.dna_lab %}
           <div class="pe-theater-trait-overview" aria-label="{{ T('pe_dna_section', 'Was diesen Planeten einzigartig macht') }}">
             <p class="pe-theater-rail-title">{{ T('pe_dna_section', 'Was diesen Planeten einzigartig macht') }} ({{ traits|length }})</p>
             <div class="pe-theater-trait-chips">

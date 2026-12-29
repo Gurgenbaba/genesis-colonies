@@ -1241,6 +1241,9 @@ def build_dashboard_extras(
     )
     open_events = int(cur.fetchone()["c"])
 
+    from ..config import dna_lab_enabled
+
+    dna_lab = dna_lab_enabled()
     dna_hidden = int(reveal or 0) <= 0 and not is_homeworld and bool(
         str(planet.get("world_key") or planet.get("origin_world_key") or "").strip()
     )
@@ -1273,7 +1276,8 @@ def build_dashboard_extras(
         "location": _planet_location_display(planet),
         "planet_score": compute_single_planet_score(planet_id, conn=conn),
         "traits": _trait_cards(dna, reveal),
-        "dna_analysis": scan_status(int(planet_id), conn=conn) if player_id else {"visible": False},
+        "dna_lab": dna_lab,
+        "dna_analysis": scan_status(int(planet_id), conn=conn) if player_id and dna_lab else {"visible": False},
         "trait_atlas": build_trait_atlas(
             planet_id=int(planet_id),
             player_id=player_id,
@@ -1281,7 +1285,7 @@ def build_dashboard_extras(
             reveal_tier=reveal,
             conn=conn,
             planet_level=level,
-        ) if player_id else {"entries": [], "catalogue_count": 0},
+        ) if player_id and dna_lab else {"entries": [], "catalogue_count": 0},
         "progression": {
             "level": level,
             "max_level": MAX_PLANET_LEVEL,

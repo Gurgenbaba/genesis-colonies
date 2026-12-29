@@ -323,8 +323,10 @@ def get_user_auth_row(user_id: int, conn=None) -> Optional[Dict[str, Any]]:
 
 
 def discord_ask_needed(user_id: int, conn=None) -> bool:
-    """GC-DISCORD-ASK-001: remind this player to link Discord? ``GC_DISCORD_ASK=off`` is the kill switch."""
-    if _env_value("GC_DISCORD_ASK").lower() == "off" or not discord_oauth_configured():
+    """GC-DISCORD-ASK-001: remind this player to link Discord? ``GC_DISCORD_ASK``: on by itself on DEV only."""
+    from .config import dev_first
+
+    if not dev_first("GC_DISCORD_ASK") or not discord_oauth_configured():
         return False
     own = conn is None
     c = conn or db()

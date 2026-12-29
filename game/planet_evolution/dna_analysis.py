@@ -72,6 +72,10 @@ def perform_scan(
     Two concurrent requests serialize on the canonical planet row. All writes,
     including resources, XP and cooldown receipt, commit together or roll back.
     """
+    from ..config import dna_lab_enabled
+
+    if not dna_lab_enabled():
+        return False, "disabled", {}
     own = conn is None
     if own:
         conn = db()
