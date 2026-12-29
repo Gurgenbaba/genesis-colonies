@@ -379,6 +379,7 @@ body:has(#news:not([hidden])) :is(#goal,#gift,#mailask){visibility:hidden}@media
 /* Titanenflug: Knoepfe fuellen sich, bis sie bereit sind; am Handy liegt nichts ueber dem Titanen */
 #ride .pads button{--f:0%;opacity:.8;border-color:#2a4c60;background:linear-gradient(to top,#3f9fd05c var(--f),transparent var(--f)),#07111fd8}#ride .pads button.on{background:#0d3049e0}
 #ride .pads [data-ride=power]{background:linear-gradient(to top,#8a5cff70 var(--f),transparent var(--f)),#07111fd8}#ride .pads [data-ride=power].on{animation:ride-ready 1.1s ease-in-out infinite alternate}@keyframes ride-ready{to{box-shadow:0 0 22px #ffb52ea0}}
+@media(max-width:480px){#ride .me{width:calc(100vw - 234px)}#ride .me span{font-size:13px;line-height:1.15}}
 #ride.low .life{animation:ride-low .5s ease-in-out infinite alternate}#ride.low .life i{background:linear-gradient(#ff8a6a,#d8202c)}@keyframes ride-low{to{border-color:#ff5a4a;box-shadow:0 0 16px #ff3a3aa0}}
 #ride::after{box-shadow:inset 0 0 min(110px,16vmin) min(18px,2.4vmin) #ff2a30b0}#ride.blue::after{opacity:.75;box-shadow:inset 0 0 min(90px,13vmin) min(10px,1.6vmin) #3fb8ff90}
 #ride.hint .tip{opacity:1;top:22%}#ride.hint .tip p{display:inline-block;padding:9px 16px;background:#07111fd8;border:1px solid var(--gold);color:#ffe9bd;font-size:16px}#ride .tip p+p{margin-top:8px;color:#a9d8ec}

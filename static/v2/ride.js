@@ -164,12 +164,12 @@ const Ride = (() => {
   const BORN = 40 * 60000; // danach nimmt der Server den Lauf nicht mehr an
   function save() { const r = R; if (r.sim.t) keep('sessionStorage', BOX, { a: r.a, foeKey: r.foeKey, log: r.log, t: r.sim.t, at: r.born }); }
   let settling = null; const settle = () => settling ??= (async () => { // ein fertiger Flug, dessen Ergebnis noch nicht beim Server ankam
-    const b = had('localStorage', BOX); if (!b?.id) return; if (Date.now() - b.at > BORN) return keep('localStorage', BOX, null); const a = await post(b.id, b.log); if (a.ok) { C.toast(`${t('titan_points')}: ${a.points} / 100 · ${a.grade}`); C.took({ ok: true }); }
+    const b = had('localStorage', BOX); if (!b?.id) return; if (Date.now() - b.at > BORN) return keep('localStorage', BOX, null); const a = await post(b.id, b.log); if (a.ok) { C.toast([t('titan_points'), a.points, a.grade].join(' · ')); C.took({ ok: true }); }
   })().finally(() => { settling = null; });
   async function revive() { // Seite neu geladen: der Flug wartet in der Pause, genau an derselben Stelle
     const s = had('sessionStorage', BOX), b = had('localStorage', BOX); if (!s && !b) return; while (!$('#load')?.classList.contains('off')) await new Promise(f => setTimeout(f, 400));
     if (!s?.a || Date.now() - s.at > BORN) { keep('sessionStorage', BOX, null); if (b) { await Decks.open('hangar', { tab: 'fly' }); await settle(); } return; }
-    if (R || last === 'load') return; last = 'load'; C.busy(true); try { await Decks.open('hangar', { tab: 'fly' }); await supply(s.a, s.foeKey); begin(s.a, s.foeKey); const r = R, m = r.sim, L = s.log; let x = 0, y = 0, k = 0, i = 0; while (m.t < s.t && !m.over) { while (i < L.length && L[i] <= m.t + 1) { x = L[i + 1]; y = L[i + 2]; k = L[i + 3]; i += 4; } m.step(x, y, k); m.ev.length = 0; } r.log = L; r.px = x; r.py = y; r.pb = k; r.want = { x, y }; r.ox = m.x; r.oy = m.y; r.born = s.at; r.soft = true; r.state = 'fly'; $('#ride').classList.add('live'); pause(true); } finally { last = null; C.busy(false); }
+    if (R || last === 'load') return; last = 'load'; C.busy(true); try { await Decks.open('hangar', { tab: 'fly' }); await supply(s.a, s.foeKey); begin(s.a, s.foeKey); const r = R, m = r.sim, L = s.log; let x = 0, y = 0, k = 0, i = 0; while (m.t < s.t && !m.over) { while (i < L.length && L[i] <= m.t + 1) { x = L[i + 1]; y = L[i + 2]; k = L[i + 3]; i += 4; } m.step(x, y, k); m.ev.length = 0; } r.log = L; r.px = x; r.py = y; r.pb = k; r.want = { x, y }; r.ox = m.x; r.oy = m.y; r.born = s.at; r.soft = true; r.state = 'fly'; $('#ride').classList.add('live'); tick(0, .001); pause(true); } finally { last = null; C.busy(false); }
   }
   const supply = (a, foeKey) => Promise.all([needTitan(a.boss_key), a.mission === 'rift' && needTitan(foeKey), Fit.need(a.mods), Gear.need(['fragment_alien', 'relic_container'])]);
   function begin(a, foeKey) {
