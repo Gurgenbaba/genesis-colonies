@@ -72,3 +72,41 @@ def test_texts_exist_in_all_languages():
         assert all(texts.get(k) for k in keys), lang
         assert "{time}" in texts["v2_recall_sure"], lang
         assert "{n}" in texts["v2_other_ships"] and "{n}" in texts["v2_reports_more"], lang
+
+
+def landings(first_poll: list, second_poll: list, recalled=()):
+    code = between("const called = new Set()", "async function letters()")
+    return run_js(
+        f"{code};for(const q of {json.dumps(list(recalled))})called.add(q);landings({json.dumps(first_poll)});"
+        f"landings({json.dumps(second_poll)});"
+        "console.log(JSON.stringify([Object.fromEntries(Object.entries(landed).map(([k,v])=>[k,v.map(m=>m.movement_id)])),oldShips]))"
+    )
+
+
+def fleet(i: int, mission: str, status: str = "outbound"):
+    return {"movement_id": i, "mission": mission, "status": status}
+
+
+def test_report_card_only_for_fleets_that_reached_their_target():
+    out = [fleet(1, "attack"), fleet(2, "spy"), fleet(3, "transport"), fleet(4, "expedition", "holding"), fleet(5, "recycle"),
+           fleet(6, "attack", "returning"), fleet(7, "deploy"), fleet(8, "hold", "holding")]
+    after = [fleet(1, "attack", "returning"), fleet(2, "spy"), fleet(3, "transport", "returning"),
+             fleet(4, "expedition", "returning"), fleet(5, "recycle", "returning"), fleet(8, "hold", "returning")]
+    landed, stale = landings(out, after, recalled=[3])
+    assert landed == {"combat": [1], "expedition": [4], "system": [5, 7]}
+    assert stale is True, "a fleet came home, the ship stock must be read again"
+
+
+def test_report_card_asks_nothing_without_a_landing():
+    out = [fleet(1, "attack"), fleet(2, "expedition", "holding")]
+    assert landings(out, out) == [{}, False]
+
+
+def test_report_is_opened_only_when_the_card_can_be_seen():
+    body = between("let card = null; function showNews()", "async function openNews(k)")
+    assert "if (calm && !asking && !news[0]?.d" in body and "letters().then(showNews)" in body
+    assert LIVE.count("letters()") == 2, "reading a report marks it as read, so only showNews may start it"
+
+
+def test_recall_needs_a_second_press():
+    assert "data-turn=\"${m.movement_id}\"" in LIVE and "data-recall=\"${m.movement_id}\"" not in LIVE
