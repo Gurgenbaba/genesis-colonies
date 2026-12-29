@@ -207,7 +207,7 @@ img{display:block}
 .tag.node.unlocked span{border-color:var(--cy)}.tag.node.available span{border-color:var(--gold)}.tag.node.planned span{border-color:#9a4dff}.tag.node.ext{font-size:12.5px;opacity:.85}.tag.node.none{opacity:.78}.tag.node.off{opacity:.18}
 #deck .sift{top:170px;gap:3px}#deck .sift button{padding:7px 11px;font-size:13px;border-bottom:3px solid #5a7488}#deck .sift b{font:700 12px "JetBrains Mono",monospace;color:var(--dim);margin-left:4px}#deck .sift .unlocked{border-color:var(--cy)}#deck .sift .available{border-color:var(--gold)}#deck .sift .planned{border-color:#9a4dff}#deck .sift .on{background:#16314a;color:#fff}
 #deck .foot:has(.hits){flex-wrap:wrap}#deck .hits{flex:1 0 100%;display:grid;gap:3px;background:none;padding:0}#deck .hits:empty{display:none}#deck .hits button{display:flex;justify-content:space-between;gap:16px;padding:10px 13px;font-size:14px;font-weight:600;text-align:left;background:#081424f2;border-left:3px solid #5a7488}#deck .hits button:hover,#deck .hits button:focus-visible{background:#16314a}#deck .hits .unlocked{border-color:var(--cy)}#deck .hits .available{border-color:var(--gold)}#deck .hits small{color:var(--dim);font-size:12px}#deck .hits p{margin:0;background:var(--panel);padding:10px 13px}
-.steps [data-go]{cursor:pointer}.steps [data-go]:hover b,.steps [data-go]:focus-visible b{color:var(--gold)}
+.steps [data-go],.steps [data-way]{cursor:pointer}.steps [data-go]:hover b,.steps [data-go]:focus-visible b,.steps [data-way]:hover b,.steps [data-way]:focus-visible b{color:var(--gold)}
 @media(max-width:820px){#deck .sift{top:154px}.tag.node span{max-width:112px;font-size:12px;padding:3px 6px}.tag.node b{font-size:12px;padding:2px 5px}}
 @media(max-width:600px){#deck .bar:has(p)~.sift{top:198px}}
 /* Bildqualitaet */
@@ -377,3 +377,12 @@ button.busy:not(.tag)::after{content:"";position:absolute;inset:auto 0 0;width:a
 /* Raum mit Bildleiste: das Blatt endet unter der Leiste, sonst deckt sie den Titel zu */
 #room:has(.strip) .side{max-height:calc(100dvh - 184px);overflow:auto;box-sizing:border-box}
 }
+/* team 2: Regal auch quer, vier Spalten */
+.tag.cell.f{max-width:calc(25vw - 8px)}.steps [data-way] b::after{content:"\00A0\203A";color:var(--cy)}
+.deck #deck .side{bottom:var(--kb,0px)}.deck #deck .foot{bottom:calc(16px + var(--kb,0px))}
+@media(max-width:820px) and (orientation:portrait){.deck #deck .side{max-height:min(56vh,calc(100dvh - var(--kb,0px) - 56px))}}
+/* Meldungen am Handy: ueber der Rohstoffleiste statt ueber dem Regal, und Tipps gehen durch */
+@media(max-width:820px),(max-height:520px){.deck #toast{top:calc(4px + env(safe-area-inset-top,0px));bottom:auto;pointer-events:none;min-height:0}.deck #toast>h2{padding-top:12px;padding-bottom:12px;font-size:15px}}
+@media(max-height:520px) and (orientation:landscape){.deck #deck .foot{bottom:calc(8px + var(--kb,0px))}
+.deck #jobs:not(.open){top:104px;right:14px;width:0;display:flex;justify-content:flex-end;overflow:visible}.deck #jobs.none:not(.open){display:none}.deck #jobs:not(.open)>*{flex:none}.deck #jobs:not(.open)>section{display:none}.deck:has(#jobs:not(.none)) #deck .tabs{max-width:calc(100vw - 180px)}
+#deck .hint.low{top:56px;bottom:auto;left:auto;right:8px;transform:none;max-width:44vw;padding:5px 10px;font-size:12px;line-height:1.25}}

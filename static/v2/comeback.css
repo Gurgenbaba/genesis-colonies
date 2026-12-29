@@ -6,3 +6,5 @@
 #gift:hover,#gift:focus-visible{background:#16314a}
 .deck #gift,.in #gift,body.film #gift,body.ride #gift,body.paged #gift{display:none}
 @media(max-width:820px){#gift{top:auto;bottom:112px;left:auto;right:8px;transform:none;padding:0 10px}#gift span{display:none}}
+/* hochkant liegt unten rechts der Knopf der Zielkarte */
+@media(max-width:820px) and (orientation:portrait){#gift{top:112px;bottom:auto;left:66px;right:auto}}
