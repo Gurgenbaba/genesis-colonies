@@ -149,7 +149,7 @@ const Ride = (() => {
   function finish() { const r = R; r.state = 'end'; keep('sessionStorage', BOX, null); keep('localStorage', BOX, { id: r.id, log: r.log, at: Date.now() }); if (r.sim.dead) { r.fall = true; r.fx.blast(r.me.position.clone(), 2.6, 1); r.slow = 1; } $('#ride').classList.add('live'); setTimeout(() => { if (R === r) send(); }, r.sim.dead ? 1900 : 900); }
   // Ergebnis abgeben: haengt die Leitung, wird nach 12 s neu gesendet. Der Server rechnet jeden Lauf nur einmal ab, doppelt senden schadet nicht
   const again3 = a => !a.ok && (a.reason === 'v2_offline' || a.reason === 'v2_failed' || a.error === 'titan_busy' || a.error === 'titan_failed'), limit = (p, s) => { let h; return Promise.race([p, new Promise(f => { h = setTimeout(f, s * 1000, { ok: false, reason: 'v2_offline' }); })]).finally(() => clearTimeout(h)); };
-  async function post(id, log) { let a; for (let i = 0; i < 3; i++) { if (i) await new Promise(f => setTimeout(f, 1500)); a = await limit(C.api('/api/titan/finish', { run_id: id, log }), 12); if (!again3(a)) { if ((a.ok || /^titan_/.test(a.error)) && had('localStorage', BOX)?.id === id) keep('localStorage', BOX, null); break; } /* nur ein Urteil ueber diesen Flug raeumt ihn weg, nicht eine abgelaufene Anmeldung */ } return a; }
+  let unknown = null; async function post(id, log) { let a; for (let i = 0; i < 3; i++) { if (i) await new Promise(f => setTimeout(f, 1500)); a = await limit(C.api('/api/titan/finish', { run_id: id, log }), 12); if (!again3(a)) { if (a.error === 'titan_run_gone') unknown = id; else if ((a.ok || /^titan_/.test(a.error)) && had('localStorage', BOX)?.id === id) keep('localStorage', BOX, null); break; } /* nur ein Urteil ueber diesen Flug raeumt ihn weg. Unbekannt kann heissen, dass inzwischen jemand anderes angemeldet ist: liegen lassen, erst die naechste Seite fragt noch einmal */ } return a; }
   async function send() {
     const r = R; if (!r || r.busy || r.done) return; r.busy = true; $('#ride').classList.add('end'); card('on', `<h2>${esc(t('titan_judging'))}</h2>`); const a = await post(r.id, r.log); r.busy = false; if (R !== r) return;
     if (!a.ok) return card('on bad', `<h2>${esc(C.why(a))}</h2><div class="keys">${again3(a) ? key('send', 'titan_send_again', 1) : ''}${key('quit', 'titan_leave')}</div>`);
@@ -164,12 +164,12 @@ const Ride = (() => {
   // ---------- Nichts geht verloren ----------
   const BORN = 40 * 60000; // danach nimmt der Server den Lauf nicht mehr an
   function save() { const r = R; if (r.sim.t && !r.sim.over) keep('sessionStorage', BOX, { a: r.a, foeKey: r.foeKey, log: r.log, t: r.sim.t, at: r.born }); }
-  let settling = null; const settle = () => settling ??= (async () => { // ein fertiger Flug, dessen Ergebnis noch nicht beim Server ankam
-    const b = had('localStorage', BOX); if (!b?.id) return; if (Date.now() - b.at > BORN) return keep('localStorage', BOX, null); const a = await post(b.id, b.log); if (a.ok) { C.toast([t('titan_points'), a.points, a.grade].join(' · ')); C.took({ ok: true }); }
+  let settling = null; const settle = first => settling ??= (async () => { // ein fertiger Flug, dessen Ergebnis noch nicht beim Server ankam
+    const b = had('localStorage', BOX); if (!b?.id || b.id === unknown) return; if (Date.now() - b.at > BORN) return keep('localStorage', BOX, null); const a = await post(b.id, b.log); if (a.ok) { await first?.(); C.toast([t('titan_points'), a.points, a.grade].join(' · ')); C.took({ ok: true }); }
   })().finally(() => { settling = null; });
   async function revive() { // Seite neu geladen: der Flug wartet in der Pause, genau an derselben Stelle
     const s = had('sessionStorage', BOX), b = had('localStorage', BOX); if (!s && !b) return; while (!$('#load')?.classList.contains('off')) await new Promise(f => setTimeout(f, 400));
-    if (!s?.a || Date.now() - s.at > BORN) { keep('sessionStorage', BOX, null); if (b) { await Decks.open('hangar', { tab: 'fly' }); await settle(); } return; }
+    if (!s?.a || Date.now() - s.at > BORN) { keep('sessionStorage', BOX, null); if (b) await settle(() => Decks.open('hangar', { tab: 'fly' })); return; }
     if (R || last === 'load') return; last = 'load'; C.busy(true); try { await Decks.open('hangar', { tab: 'fly' }); await supply(s.a, s.foeKey); begin(s.a, s.foeKey); const r = R, m = r.sim, L = s.log; let x = 0, y = 0, k = 0, i = 0; while (m.t < s.t && !m.over) { while (i < L.length && L[i] <= m.t + 1) { x = L[i + 1]; y = L[i + 2]; k = L[i + 3]; i += 4; } m.step(x, y, k); m.ev.length = 0; } r.log = L; r.px = x; r.py = y; r.pb = k; r.want = { x, y }; r.ox = m.x; r.oy = m.y; r.born = s.at; r.soft = true; r.hurts = m.hits; r.state = 'fly'; $('#ride').classList.add('live'); tick(0, .001); pause(true); } finally { last = null; C.busy(false); }
   }
   const supply = (a, foeKey) => Promise.all([needTitan(a.boss_key), a.mission === 'rift' && needTitan(foeKey), Fit.need(a.mods), Gear.need(['fragment_alien', 'relic_container'])]);

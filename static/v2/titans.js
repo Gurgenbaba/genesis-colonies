@@ -40,7 +40,11 @@ function arcs(o, p, key) {
 }
 const TITAN_R = { ancient_leviathan: 13, planet_eater: 12, rogue_ai_nexus: 11, void_titan: 11 };
 const TITAN_YAW = { ancient_leviathan: .85, planet_eater: 1.05, rogue_ai_nexus: .35, void_titan: .3 };
-const titanWait = {}, needTitan = key => titanWait[key] ??= (window.GC_V2_TITANS || {})[key] ? Mesh.load(window.GC_V2_TITANS[key]) : Promise.resolve(false); // erst laden, wenn er gebraucht wird
+const titanWait = {}, titanFail = {};
+function needTitan(key) { // erst laden, wenn er gebraucht wird, und nur einmal. Hakt das Netz, darf ein Aufruf ab 5 Sekunden spaeter es noch einmal versuchen
+  if (titanWait[key]) return titanWait[key]; const url = (window.GC_V2_TITANS || {})[key]; if (!url || Date.now() - titanFail[key] < 5000) return Promise.resolve(false);
+  return titanWait[key] = Promise.resolve(Mesh.load(url)).catch(() => false).then(ok => { if (!ok && window.DecompressionStream) { titanFail[key] = Date.now(); delete titanWait[key]; } return ok; }); // ohne Entpacker im Browser hilft kein neuer Versuch
+}
 function titan(key, r = 10) { // r = halbe Groesse in der Szene
   if (!TITAN[key]) key = 'ancient_leviathan'; const g = new T.Group(), u = g.userData; u.key = key; const mood = u.mood = { hit: 0, rage: 0, dead: 0 }, pose = u.pose = { vx: 0, vy: 0, dash: 0, fire: 0, cut: 0, pow: 0, spin: 0 }; // pose = was der Koerper im Flug tut; alles 0 ist die ruhige Haltung
   if (Mesh.has(key)) {
