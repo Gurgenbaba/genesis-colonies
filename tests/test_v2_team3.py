@@ -226,11 +226,33 @@ console.log(JSON.stringify({n:L.length,bare:bare.length,widths,away,left:[...lab
     assert '#labels.close .tag[data-b][data-bare] span{max-width:0;padding:0}' in (V2 / "world.css").read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("size", [(844, 390), (1280, 800)])
-def test_landscape_signs_sit_exactly_on_their_buildings(size):
-    got = _run(_signs(size) + """
+def test_desktop_signs_sit_exactly_on_their_buildings():
+    got = _run(_signs((1280, 800)) + """
 run(16);const a=CAM.colony.cur.join(),L=shown(),off=Math.max(...L.map(e=>Math.hypot(e.at[0]-e.home[0],e.at[1]-e.home[1])));CAM.colony.cur[3]=60;run(16);console.log(JSON.stringify({a,n:L.length,off,close:named()}))""")
     assert got["a"] == "0,11,-6,96,0,1.33" and got["n"] > 12 and got["off"] < 0.2 and got["close"] is False
+
+
+@pytest.mark.parametrize("size", [(844, 390), (667, 375)])
+def test_landscape_phones_keep_their_view_but_signs_keep_apart(size):
+    got = _run(_signs(size) + "for(let i=0;i<90;i++)run(16);const c=check(),a=shown();for(let i=0;i<30;i++)run(16);const b=shown();console.log(JSON.stringify({...c,cam:CAM.colony.cur.join(),still:Math.max(...b.map((e,i)=>Math.hypot(e.at[0]-a[i].at[0],e.at[1]-a[i].at[1])))}))")
+    assert got["cam"] == "0,11,-6,96,0,1.33"
+    assert got["n"] >= 10 and got["near"] == got["under"] == got["out"] == 0, got
+    assert got["up"] <= 56.1 and got["side"] <= 56.1 and got["still"] < 0.2, got
+
+
+@pytest.mark.parametrize(
+    ("moved", "held", "click", "want"),
+    [(0, 90, "canvas", 1), (0, 90, None, 1), (0, 90, "tag", 1), (0, 90, "other", 1), (30, 90, None, 0), (0, 900, None, 0)],
+)
+def test_the_sign_under_the_finger_counts_while_the_camera_glides(moved, held, click, want):
+    code = _between(_js("world"), "    let tag = null; addEventListener('pointerdown'", "\n    addEventListener('wheel'")
+    got = _run("""
+const on={},later=[];globalThis.addEventListener=(k,f)=>{on[k]=f};globalThis.setTimeout=f=>later.push(f);let n=0,stopped=0;const node=name=>({name,isConnected:true,contains(e){return e===this},click(){n++},closest(){return name==='tag'?this:null}}),N={tag:node('tag'),other:node('other'),canvas:node('canvas')};
+%s
+on.pointerdown({target:N.tag,clientX:50,clientY:50,timeStamp:1000,button:0});on.pointerup({target:N.tag,clientX:50+%d,clientY:50,timeStamp:1000+%d,button:0});
+const c=%s;if(c)on.click({isTrusted:true,detail:1,target:N[c],preventDefault(){},stopImmediatePropagation(){stopped=1}});if(c==='tag')n++; // the browser's own click
+later.forEach(f=>f());console.log(JSON.stringify([n,stopped]))""" % (code, moved, held, json.dumps(click)))
+    assert got == [want, int(click in ("canvas", "other"))]
 
 
 @pytest.mark.parametrize("size", [(360, 700), (390, 664), (844, 390), (1280, 800)])
@@ -267,3 +289,84 @@ const E=%s,L=%s;if(E)window.GC_V2_EARLY.u=Promise.resolve(A[E]());globalThis.fet
 )
 def test_models_are_asked_for_a_second_time_but_never_more(early, answers, want):
     assert _loads(early, answers) == want
+
+
+# ---------- Titan flight: only the picture and the input live in ride.js, the server decides ----------
+def _config(boss="ancient_leviathan", mission="convoy", seed=77):
+    from game import titan_missions as tm
+
+    return tm.build_config(boss, mission, 1, {**{k: 0 for k in tm.TRACKS}, "mods": {}}, seed=seed)
+
+
+FLIGHT = """
+const TitanSim=require(process.cwd()+'/static/v2/titansim.js'),CONFIG=%s,keys=new Set(),STEP=.05,told=[];const hint=k=>told.push(k),event=()=>{},finish=()=>{};
+let R={sim:new TitanSim.Sim(CONFIG),log:[],want:{x:0,y:0},btn:{dash:0,power:0},px:null,py:null,pb:null,by:'touch'};
+%s
+function pilot(){const s=R.sim,f=s.foes.find(f=>f.hp>0&&!s.c.kinds[f.k].rock);R.want.x=f?clamp(f.x/10+Math.sin(s.t/9)*22.37,-240,240):0;R.want.y=f?clamp(f.y/10+Math.cos(s.t/7)*17.21,-130,130):0;if(s.t%%70===3)R.btn.dash=6;if(s.en>=1000)R.btn.power=6}
+"""
+
+
+def _flight(config):
+    return FLIGHT % (json.dumps(config), _between(_js("ride"), "  function step() {", "\n  function tick("))
+
+
+@pytest.mark.parametrize(("boss", "mission"), [("ancient_leviathan", "convoy"), ("planet_eater", "nest"), ("rogue_ai_nexus", "nest"), ("void_titan", "rift")])
+def test_the_server_gets_exactly_the_flight_the_player_saw(boss, mission):
+    from game import titan_missions as tm
+    from game.titan_sim import replay
+
+    config = _config(boss, mission)
+    got = _run(_flight(config) + "while(!R.sim.over){pilot();step()}console.log(JSON.stringify({log:R.log,own:R.sim.result(),again:TitanSim.replay(CONFIG,R.log)}))")
+    assert got["own"] == got["again"] == replay(config, tm.clean_log(got["log"]))
+    verdict = tm.judge({"config": json.dumps(config), "started_at": 0}, tm.clean_log(got["log"]), now=got["own"]["t"] / 20 + 3)
+    assert verdict["ok"] and verdict["grade"] in "SAB", verdict["grade"]
+
+
+@pytest.mark.parametrize("cut", [1, 333, 901])
+def test_a_flight_goes_on_after_a_reload_as_if_nothing_happened(cut):
+    ride = _js("ride")
+    again = "let x = 0, y = 0, k = 0, i = 0;" + _between(ride, "let x = 0, y = 0, k = 0, i = 0;", " r.ox = m.x;")[len("let x = 0, y = 0, k = 0, i = 0;"):]
+    got = _run(_flight(_config()) + """
+while(R.sim.t<CUT){pilot();step()}const s=JSON.parse(JSON.stringify({log:R.log,t:R.sim.t}));while(!R.sim.over){pilot();step()}const whole=R.sim.result();
+R={sim:new TitanSim.Sim(CONFIG),log:[],want:{x:0,y:0},btn:{dash:0,power:0},px:null,py:null,pb:null,by:'touch'};{const r=R,m=r.sim,L=s.log;AGAIN}
+const at=R.sim.t;while(!R.sim.over){pilot();step()}console.log(JSON.stringify({at,same:JSON.stringify(R.sim.result())===JSON.stringify(whole),honest:JSON.stringify(TitanSim.replay(CONFIG,R.log))===JSON.stringify(whole)}))""".replace("CUT", str(cut)).replace("AGAIN", again))
+    assert got["at"] == cut and got["honest"]
+    # A pressed button is the only thing the pause forgets, so the same pilot flies the same run
+    assert got["same"]
+
+
+@pytest.mark.parametrize(
+    ("answers", "ok", "calls", "kept"),
+    [
+        (["ok"], True, 1, False),
+        (["lost", "ok"], True, 2, False),
+        (["hang", "busy", "ok"], True, 3, False),
+        (["lost", "hang", "lost"], False, 3, True),
+        (["gone"], False, 1, False),
+    ],
+)
+def test_a_result_is_kept_until_the_server_has_it(answers, ok, calls, kept):
+    ride = _js("ride")
+    got = _run("""
+const real=globalThis.setTimeout;globalThis.setTimeout=(f,ms,...a)=>real(f,ms>5000?30:0,...a);const mem={};globalThis.window={localStorage:{getItem:k=>mem[k]??null,setItem:(k,v)=>{mem[k]=v},removeItem:k=>{delete mem[k]}}};
+const A=%s;let n=0;const C={api:()=>{const k=A[n++];return k==='hang'?new Promise(()=>{}):Promise.resolve({ok:{ok:true},lost:{ok:false,reason:'v2_offline'},busy:{ok:false,error:'titan_busy'},gone:{ok:false,error:'titan_run_gone'}}[k])}};
+%s
+%s
+keep('localStorage',BOX,{id:'a',log:[1,0,0,0]});(async()=>{const a=await post('a',[1,0,0,0]);console.log(JSON.stringify([a.ok,n,!!had('localStorage',BOX)]))})()""" % (json.dumps(answers), _between(ride, "  const BOX = ", "\n"), _between(ride, "  const again3 = ", "\n  async function send()")))
+    assert got == [ok, calls, kept]
+
+
+def test_only_beasts_roll_and_a_calm_titan_stands_still():
+    ride, titans = _js("ride"), _js("titans")
+    assert "r.key === 'rogue_ai_nexus' ? whirl : 0" in ride and "r.lean ? po.dash * .5 * r.turn : whirl" in ride
+    assert "pose = u.pose = { vx: 0, vy: 0, dash: 0, fire: 0, cut: 0, pow: 0, spin: 0 }" in titans
+    assert "if (arena) { late = s; return; }" in _js("world"), "a redraw of the page must not take the view away from a flight"
+
+
+def test_the_flight_help_exists_in_every_language():
+    seen = {}
+    for path in sorted((ROOT / "locales").glob("??.json")):
+        text = json.loads(path.read_text(encoding="utf-8"))
+        for key in ("dash_touch", "power_touch", "dash_mouse", "power_mouse"):
+            seen.setdefault(key, []).append(text[f"titan_tip_{key}"])
+    assert all(len(v) == len(set(v)) == 8 for v in seen.values()), seen
