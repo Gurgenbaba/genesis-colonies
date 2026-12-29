@@ -3,7 +3,7 @@ const Mesh = (() => {
   const lib = {}, geo = {}, K = { sol: .5, win: 1 / 9, shard: .22, shard2: .3 };
   async function load(url) {
     try {
-      const early = window.GC_V2_EARLY?.[url]; if (early) delete window.GC_V2_EARLY[url]; const r = await early || await fetch(url); /* Stadt und Schiffe sind schon seit dem Kopf der Seite unterwegs */ if (!r.ok || !window.DecompressionStream) return false;
+      const early = window.GC_V2_EARLY?.[url]; if (early) delete window.GC_V2_EARLY[url]; /* Stadt und Schiffe sind schon seit dem Kopf der Seite unterwegs */ let r = await early, more = !(early && !r); r ||= await fetch(url); if (r.status >= 500 && more) { await new Promise(f => setTimeout(f, 700)); r = await fetch(url); } /* hoechstens ein zweiter Versuch */ if (!r.ok || !window.DecompressionStream) return false;
       const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), u = new Uint8Array(b); let o = 4 + n;
       const run = (c, sg) => { const a = sg ? new Int16Array(c) : new Uint16Array(c); let v = 0; for (let i = 0; i < c; i++) { v = v + u[o + i] + (u[o + c + i] << 8) & 65535; a[i] = v; } o += c * 2; return a; };
       for (const k in head) { const m = head[k]; lib[k] = { piv: m.p, L: m.c.map(([part, st, mat, nv, ni]) => { const c = { part, st, mat, nv, ni, p: [run(nv, 1), run(nv, 1), run(nv, 1)], ix: run(ni), s: m.s }; c.ox = new Int8Array(b, o, nv); c.oz = new Int8Array(b, o + nv, nv); c.oc = new Uint8Array(b, o + nv * 2, nv); c.fl = new Uint8Array(b, o + nv * 3, nv); o += nv * 4; return c; }) }; }
