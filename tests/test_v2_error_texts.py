@@ -83,3 +83,12 @@ def test_the_refresh_after_an_order_waits_for_a_running_one():
     assert "if (G.busy) tidyT = setTimeout(tidy" in after
     # the answer to the order already carries the list of its queue: shown at once
     assert all(k in after for k in ("s.shipyard_queue", "s.defense?.queue", "s.defense?.troops"))
+
+
+def test_v2_fits_an_iphone():
+    """Below 16px Safari zooms the page into a field, and viewport-fit=cover puts buttons behind the notch."""
+    root = Path(__file__).resolve().parents[1]
+    css = (root / "static/v2/world.css").read_text(encoding="utf-8")
+    assert "@media(pointer:coarse){input:not([type=range]):not([type=checkbox]),select,textarea{font-size:16px!important}}" in css
+    for page in ("v2_world.html", "partials/v2_gate_head.html"):
+        assert "viewport-fit=cover" not in (root / "templates" / page).read_text(encoding="utf-8")
