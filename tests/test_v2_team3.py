@@ -236,7 +236,7 @@ run(16);const a=CAM.colony.cur.join(),L=shown(),off=Math.max(...L.map(e=>Math.hy
 def test_landscape_phones_keep_their_view_but_signs_keep_apart(size):
     got = _run(_signs(size) + "for(let i=0;i<90;i++)run(16);const c=check(),a=shown();for(let i=0;i<30;i++)run(16);const b=shown();console.log(JSON.stringify({...c,cam:CAM.colony.cur.join(),still:Math.max(...b.map((e,i)=>Math.hypot(e.at[0]-a[i].at[0],e.at[1]-a[i].at[1])))}))")
     assert got["cam"] == "0,11,-6,96,0,1.33"
-    assert got["n"] >= 10 and got["near"] == got["under"] == got["out"] == 0, got
+    assert got["n"] >= 13 and got["near"] == got["under"] == got["out"] == 0, got
     assert got["up"] <= 56.1 and got["side"] <= 56.1 and got["still"] < 0.2, got
 
 
@@ -299,11 +299,14 @@ def _config(boss="ancient_leviathan", mission="convoy", seed=77):
 
 
 FLIGHT = """
-const TitanSim=require(process.cwd()+'/static/v2/titansim.js'),CONFIG=%s,keys=new Set(),STEP=.05,told=[];const hint=k=>told.push(k),event=()=>{},finish=()=>{};
+const TitanSim=require(process.cwd()+'/static/v2/titansim.js'),CONFIG=%s,keys=new Set(),STEP=.05,told=[];let saves=[];const save=()=>saves.push([R.sim.t,R.sim.hits]),hint=k=>told.push(k),event=()=>{},finish=()=>{};
 let R={sim:new TitanSim.Sim(CONFIG),log:[],want:{x:0,y:0},btn:{dash:0,power:0},px:null,py:null,pb:null,by:'touch'};
 %s
 function pilot(){const s=R.sim,f=s.foes.find(f=>f.hp>0&&!s.c.kinds[f.k].rock);R.want.x=f?clamp(f.x/10+Math.sin(s.t/9)*22.37,-240,240):0;R.want.y=f?clamp(f.y/10+Math.cos(s.t/7)*17.21,-130,130):0;if(s.t%%70===3)R.btn.dash=6;if(s.en>=1000)R.btn.power=6}
 """
+
+
+OWNER = "globalThis.document={getElementById:()=>({textContent:JSON.stringify({player_id:NR})})};"
 
 
 def _flight(config):
@@ -339,6 +342,7 @@ const at=R.sim.t;while(!R.sim.over){pilot();step()}console.log(JSON.stringify({a
     ("answers", "ok", "calls", "kept"),
     [
         (["ok"], True, 1, False),
+        (["login"], False, 1, True),
         (["lost", "ok"], True, 2, False),
         (["hang", "busy", "ok"], True, 3, False),
         (["lost", "hang", "lost"], False, 3, True),
@@ -349,10 +353,10 @@ def test_a_result_is_kept_until_the_server_has_it(answers, ok, calls, kept):
     ride = _js("ride")
     got = _run("""
 const real=globalThis.setTimeout;globalThis.setTimeout=(f,ms,...a)=>real(f,ms>5000?30:0,...a);const mem={};globalThis.window={localStorage:{getItem:k=>mem[k]??null,setItem:(k,v)=>{mem[k]=v},removeItem:k=>{delete mem[k]}}};
-const A=%s;let n=0;const C={api:()=>{const k=A[n++];return k==='hang'?new Promise(()=>{}):Promise.resolve({ok:{ok:true},lost:{ok:false,reason:'v2_offline'},busy:{ok:false,error:'titan_busy'},gone:{ok:false,error:'titan_run_gone'}}[k])}};
+const A=%s;let n=0;const C={api:()=>{const k=A[n++];return k==='hang'?new Promise(()=>{}):Promise.resolve({ok:{ok:true},lost:{ok:false,reason:'v2_offline'},busy:{ok:false,error:'titan_busy'},gone:{ok:false,error:'titan_run_gone'},login:{ok:false,error:'csrf'}}[k])}};
 %s
 %s
-keep('localStorage',BOX,{id:'a',log:[1,0,0,0]});(async()=>{const a=await post('a',[1,0,0,0]);console.log(JSON.stringify([a.ok,n,!!had('localStorage',BOX)]))})()""" % (json.dumps(answers), _between(ride, "  const BOX = ", "\n"), _between(ride, "  const again3 = ", "\n  async function send()")))
+keep('localStorage',BOX,{id:'a',log:[1,0,0,0]});(async()=>{const a=await post('a',[1,0,0,0]);console.log(JSON.stringify([a.ok,n,!!had('localStorage',BOX)]))})()""" % (json.dumps(answers), OWNER.replace("NR", "2") + _between(ride, "  const owner = ", "\n"), _between(ride, "  const again3 = ", "\n  async function send()")))
     assert got == [ok, calls, kept]
 
 
@@ -370,3 +374,37 @@ def test_the_flight_help_exists_in_every_language():
         for key in ("dash_touch", "power_touch", "dash_mouse", "power_mouse"):
             seen.setdefault(key, []).append(text[f"titan_tip_{key}"])
     assert all(len(v) == len(set(v)) == 8 for v in seen.values()), seen
+
+
+@pytest.mark.parametrize("kind", ["sessionStorage", "localStorage"])
+def test_a_saved_flight_belongs_to_one_player(kind):
+    """Someone else on the same browser neither sees, sends nor deletes it; the old key without an owner is ignored."""
+    ride = _js("ride")
+    got = _run("""
+const mem={sessionStorage:{},localStorage:{}},store=m=>({getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=v},removeItem:k=>{delete m[k]}});globalThis.window={sessionStorage:store(mem.sessionStorage),localStorage:store(mem.localStorage)};
+const KIND=%s,FLIGHT={a:{run_id:'x'},id:'x',log:[1,0,0,0],t:9,at:Date.now()};mem[KIND].gc_v2_ride=JSON.stringify(FLIGHT);
+const page=nr=>{globalThis.document={getElementById:()=>({textContent:JSON.stringify({player_id:nr})})};const calls=[],R=null,last=null,$=()=>({classList:{contains:()=>true}}),t=k=>k,Decks={open:async()=>calls.push('hangar')},C={api:async(u,b)=>{calls.push(b.run_id);return {ok:true,points:1,grade:'A'}},toast(){},took(){},busy(){}},supply=async()=>{calls.push('flight');throw 0};
+%s
+%s
+%s
+return {calls,revive,put:()=>keep(KIND,BOX,FLIGHT),kept:()=>!!had(KIND,BOX)}};
+(async()=>{const two=page(2);await two.revive();const old=two.calls.length;two.put();const three=page(3);await three.revive();const none=page(0);none.put();await none.revive();const safe=two.kept(),again=page(2);await again.revive().catch(()=>0);
+console.log(JSON.stringify({old,three:three.calls,none:none.calls,safe,again:again.calls,left:again.kept(),legacy:!!mem[KIND].gc_v2_ride}))})()""" % (json.dumps(kind), _between(ride, "  const owner = ", "\n"), _between(ride, "  const again3 = ", "\n  async function send()"), _between(ride, "  const BORN = ", "\n  const supply = ").replace("last = 'load';", "").replace("last = null;", "")))
+    assert got["old"] == 0 and got["three"] == [] and got["none"] == [] and got["safe"] and got["legacy"], got
+    assert got["again"] == (["hangar", "flight"] if kind == "sessionStorage" else ["hangar", "x"])
+    assert got["left"] is (kind == "sessionStorage")
+
+
+def test_the_flight_is_saved_while_flying_and_never_from_before_a_hit():
+    got = _run(_flight(_config()) + "let hits=0,late=0;while(!R.sim.over){R.want.x=Math.sin(R.sim.t/50)*200;step();if(R.sim.over)break;if(R.sim.hits>hits){hits=R.sim.hits;const s=saves[saves.length-1];late+=!s||s[0]!==R.sim.t}}console.log(JSON.stringify({hits,late,n:saves.length,gap:Math.max(...saves.map((s,i)=>s[0]-(i?saves[i-1][0]:0)))}))")
+    assert got["hits"] > 2 and got["late"] == 0, got
+    assert got["gap"] <= 80 and got["n"] < 60, got
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "gap", "want"),
+    [((2, 100, 100), (3, 108, 95), 150, 1), ((12, 100, 100), (12, 104, 100), 150, 0), ((0, 100, 100), (12, 104, 100), 150, 0), ((0, 100, 100), (0, 190, 100), 150, 0), ((0, 100, 100), (0, 100, 100), 500, 0)],
+)
+def test_only_two_calm_taps_at_one_place_release_the_power(first, second, gap, want):
+    got = _run("let NOW=1000;Object.defineProperty(globalThis,'performance',{value:{now:()=>NOW}});const TitanSim={EN:1000},R={tapped:null,sim:{en:1000}},n={dash:0,power:0},press=k=>n[k]++;%s\nconst f=([way,x,y])=>tap({way,x,y});f(%s);NOW+=%d;f(%s);console.log(JSON.stringify(n))" % (_between(_js("ride"), "  function tap(f) {", "\n"), json.dumps(first), gap, json.dumps(second)))
+    assert got == {"dash": 2, "power": want}

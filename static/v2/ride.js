@@ -7,7 +7,8 @@ const Ride = (() => {
   let C = null, R = null, last = null; const init = c => { C = c; revive(); }, at = (x, y, z, o = new T.Vector3()) => o.set(x / 100, y / 100, -z / 100);
 
   // Speicher des Geraets: angefangener Flug im Tab, fertiger Flug bis der Server ihn hat
-  const BOX = 'gc_v2_ride', KNOW = 'gc_v2_ride_known', keep = (w, k, v) => { try { if (v === null) window[w].removeItem(k); else window[w].setItem(k, JSON.stringify(v)); } catch { } }, had = (w, k) => { try { return JSON.parse(window[w].getItem(k)); } catch { return null; } };
+  // Der Schluessel traegt die Spielernummer: im selben Browser spielt vielleicht noch jemand, fremde Fluege bleiben unberuehrt. Ohne Nummer wird nichts gemerkt
+  const owner = () => { try { return Number(JSON.parse(document.getElementById('gc-v2').textContent).player_id) || 0; } catch { return 0; } }, ME = owner(), BOX = ME ? 'gc_v2_ride_' + ME : '', KNOW = 'gc_v2_ride_known', keep = (w, k, v) => { try { if (!k) return; if (v === null) window[w].removeItem(k); else window[w].setItem(k, JSON.stringify(v)); } catch { } }, had = (w, k) => { try { return k && JSON.parse(window[w].getItem(k)); } catch { return null; } };
 
   // ---------- Szene ----------
   let stones = null; // einmal gebaut, fuer alle Fluege
@@ -34,14 +35,14 @@ const Ride = (() => {
   const DECO = {
     convoy: () => { const k0 = new Kit(); return k0.add('plate2', G.tor(38, .7, TAU, 96)).add('cy', G.tor(37.2, .14, TAU, 96)).ring(12, 38, (x, y, a) => k0.add('gun', G.bev(3, 2.4, 3.4, .5, .15), x, y - 1.2, 0).add('amb', G.box(1, .3, 3.6), x, y + 1.25, 0)).build(false); },
     rift: () => null,
-    nest() { const k = new Kit(), q = rng(8); k.add('blk', new T.IcosahedronGeometry(3.4, 1), 0, 0, 0, 0, 0, 0, [1, .8, 1.5]); for (let i = 0; i < 9; i++) { const a = q() * TAU, b = (q() - .5) * 2.4; k.add(i % 3 ? 'blk' : 'lava', G.cone(i % 3 ? .9 : .35, 5 + q() * 6, 6), 0, 0, q() * 3 - 1.5, b, 0, a); } return k.build(false); },
+    nest() { const k = new Kit(), q = rng(8); k.add('blk', new T.IcosahedronGeometry(3.4, 1), 0, 0, 0, 0, 0, 0, [1, .8, 1.5]); for (let i = 0; i < 9; i++) { const a = q() * TAU, b = (q() - .5) * 2.4; k.add('blk', G.cone(i % 3 ? .9 : .35, 5 + q() * 6, 6), 0, 0, q() * 3 - 1.5, b, 0, a); } return k.build(false); },
     salvage() { const k = new Kit(), q = rng(4); k.add('plate2', G.bev(7, 2.4, 12, 1.2, .3)).add('gun', G.box(4, 2.6, 6), 1, 1.4, -2, .2, .1, .3).add('dark', G.cyl(1.6, 1.9, 5, 10), -2, .4, 6, 1.5, 0, .3); for (let i = 0; i < 7; i++) k.add(i % 2 ? 'met' : 'gun', G.box(.3, 6 + q() * 6, .3), (q() - .5) * 7, 0, (q() - .5) * 11, (q() - .5) * 2, 0, (q() - .5) * 2); return k.add('hot', G.box(1.4, .5, 2), 2.4, 2.2, 3).build(false); },
   };
   function side(s) {
     const r = R, q = rng(R.sim.c.seed), gate = r.mission === 'convoy', n = gate ? 5 : r.mission === 'salvage' ? Q.by(8, 12, 16) : Q.by(10, 18, 28), model = DECO[r.mission](), P = []; r.deco = { P, M: [], far: 300 };
     for (let i = 0; i < n; i++) { const a = i * 2.39996 + q() * .4, d = 1 + q() * 1.5; P.push(gate ? { x: 0, y: 0, z: i * 60, k: 1, r: [0, 0, i], v: [0, 0, .05] } : { x: Math.cos(a) * 38 * d, y: Math.sin(a) * 27 * d, z: (i + q() * .5) / n * 300, k: .7 + q() * 1.5, r: [q() * 6, q() * 6, q() * 6], v: [q() * .3, q() * .3, 0] }); }
     const add = (geo, mat, own) => { const m = new T.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.userData.own = own; s.add(m); r.deco.M.push(m); };
-    if (model) model.traverse(e => { if (e.isMesh) add(e.geometry, e.material, 1); }); else { const g = new T.IcosahedronGeometry(3.6, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), e = .6 + fbm(x * .5 + y * .3 + 9, z * .5 + y * .3 + 9, 3) * .8; p.setXYZ(i, x * e, y * e * .8, z * e); } g.computeVertexNormals(); add(g, FAR, 1); }
+    if (model) model.traverse(e => { if (e.isMesh) add(e.geometry, r.mission === 'nest' ? FAR : e.material, 1); /* Kapseln im Nest bleiben matt und dunkel, sonst haelt man sie fuer Minen */ }); else { const g = new T.IcosahedronGeometry(3.6, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), e = .6 + fbm(x * .5 + y * .3 + 9, z * .5 + y * .3 + 9, 3) * .8; p.setXYZ(i, x * e, y * e * .8, z * e); } g.computeVertexNormals(); add(g, FAR, 1); }
     if (r.mission === 'rift') { const h = halo('#9a4dff', 260, .5), k = halo('#ff5ad0', 90, .55); h.position.set(-120, 60, -500); k.position.set(-120, 60, -490); s.add(h, k); r.glow = [h, k]; }
   }
   function pass(dt, v) { const d = R.deco; d.P.forEach((p, i) => { p.z = (p.z + dt * v) % d.far; O.position.set(p.x, p.y, p.z - d.far + 40); for (let a = 0; a < 3; a++) p.r[a] += p.v[a] * dt; O.rotation.set(...p.r); O.scale.setScalar(p.k * clamp(p.z / 40)); O.updateMatrix(); for (const m of d.M) m.setMatrixAt(i, O.matrix); }); for (const m of d.M) m.instanceMatrix.needsUpdate = true; }
@@ -83,13 +84,13 @@ const Ride = (() => {
   function press(k) { if (R?.state === 'fly') R.btn[k] = 6; }
   // Ein Daumen reicht: ziehen lenkt, kurz tippen weicht aus, zweimal tippen loest die Kraft aus, sobald sie bereit ist. Auch ein Finger, der auf einem Knopf aufsetzt, lenkt weiter
   let hold = null; const TAP = 230, SLIP = 14;
-  function tap() { const n = performance.now(); press('dash'); if (n - R.tapped < 380 && R.sim.en >= TitanSim.EN) press('power'); R.tapped = n; }
+  function tap(f) { const n = performance.now(), q = R.tapped, still = f.way < 8; press('dash'); if (still && q && n - q.at < 340 && Math.hypot(f.x - q.x, f.y - q.y) < 32 && R.sim.en >= TitanSim.EN) { press('power'); R.tapped = null; } else R.tapped = still ? { at: n, x: f.x, y: f.y } : null; } // kurze Zuege zum Nachsetzen sind kein Doppeltipp
   function touch(el) {
     const F = new Map(), aim = e => { const b = el.getBoundingClientRect(), x = (e.clientX - b.x) / b.width * 2 - 1, y = 1 - (e.clientY - b.y) / b.height * 2; R.want.x = clamp(x * 1.25, -1, 1) * 240; R.want.y = clamp(y * 1.3, -1, 1) * 130; R.by = 'mouse'; };
     const b0 = e => e.target.closest('.pads button')?.dataset.ride;
     el.addEventListener('pointerdown', e => { if (!R || e.target.closest('.fin,.halt')) return; if (e.pointerType === 'mouse') { if (b0(e)) return; if (e.button === 2) press('power'); else if (e.button === 0) press('dash'); return; } const pad = b0(e); if (pad) { press(pad); R.padded = performance.now(); } F.set(e.pointerId, { x: e.clientX, y: e.clientY, way: 0, at: performance.now(), pad }); hold ??= e.pointerId; });
     el.addEventListener('pointermove', e => { if (!R) return; if (e.pointerType === 'mouse') return aim(e); const f = F.get(e.pointerId); if (!f) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; f.way += Math.hypot(dx, dy); f.x = e.clientX; f.y = e.clientY; if (R.state === 'pause') return; hold ??= e.pointerId; if (e.pointerId !== hold) return; const k = 760 / Math.min(innerWidth, innerHeight * 1.3); R.want.x = clamp(R.want.x + dx * k, -240, 240); R.want.y = clamp(R.want.y - dy * k, -130, 130); R.by = 'touch'; });
-    const end = e => { const f = F.get(e.pointerId); F.delete(e.pointerId); if (e.pointerId === hold) hold = F.keys().next().value ?? null; if (f && R && e.type === 'pointerup' && !f.pad && f.way < SLIP && performance.now() - f.at < TAP) tap(); }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); hold = null; el.addEventListener('contextmenu', e => e.preventDefault());
+    const end = e => { const f = F.get(e.pointerId); F.delete(e.pointerId); if (e.pointerId === hold) hold = F.keys().next().value ?? null; if (f && R && e.type === 'pointerup' && !f.pad && f.way < SLIP && performance.now() - f.at < TAP) tap(f); }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); hold = null; el.addEventListener('contextmenu', e => e.preventDefault());
   }
 
   // ---------- Takt ----------
@@ -98,7 +99,7 @@ const Ride = (() => {
     const b = (btn.dash > 0 ? 1 : 0) | (btn.power > 0 ? 2 : 0), x = Math.round(w.x), y = Math.round(w.y), t = sim.t + 1, l = R.log; if (x !== R.px || y !== R.py || b !== R.pb) { l.push(t, x, y, b); R.px = x; R.py = y; R.pb = b; }
     if (btn.dash > 0) btn.dash = sim.dcd === 0 ? 0 : btn.dash - 1; if (btn.power > 0) btn.power = sim.en >= 1000 && !sim.abt ? 0 : btn.power - 1;
     R.ox = sim.x; R.oy = sim.y; for (const f of sim.foes) { f.ox = f.x; f.oy = f.y; f.oz = f.z; } for (const q of sim.bul) { q.o = [q[0], q[1], q[2]]; } for (const q of sim.pick) { q.o = [q[0], q[1], q[2]]; }
-    sim.step(x, y, b); for (const e of sim.ev) event(e); sim.ev.length = 0; if (sim.over) return finish(); if (sim.en >= TitanSim.EN) hint('power'); else if (sim.t > 60 && (sim.t > 260 || sim.bul.some(q => q[2] < sim.c.vb * 30))) hint('dash');
+    sim.step(x, y, b); for (const e of sim.ev) event(e); sim.ev.length = 0; if (sim.over) return finish(); if (sim.hits !== R.hurts || sim.t % 80 === 0) { R.hurts = sim.hits; save(); } /* alle 4 s und nach jedem Treffer: ein Absturz der Seite nimmt keinen Treffer zurueck */ if (sim.en >= TitanSim.EN) hint('power'); else if (sim.t > 60 && (sim.t > 260 || sim.bul.some(q => q[2] < sim.c.vb * 30))) hint('dash');
   }
   function tick(t, dt0) {
     const r = R; if (!r) return; const { sim, me } = r; if (r.state === 'pause') return; const dt = dt0 * (r.slow > 0 ? .4 : 1); r.slow = Math.max(0, r.slow - dt0);
@@ -148,7 +149,7 @@ const Ride = (() => {
   function finish() { const r = R; r.state = 'end'; keep('sessionStorage', BOX, null); keep('localStorage', BOX, { id: r.id, log: r.log, at: Date.now() }); if (r.sim.dead) { r.fall = true; r.fx.blast(r.me.position.clone(), 2.6, 1); r.slow = 1; } $('#ride').classList.add('live'); setTimeout(() => { if (R === r) send(); }, r.sim.dead ? 1900 : 900); }
   // Ergebnis abgeben: haengt die Leitung, wird nach 12 s neu gesendet. Der Server rechnet jeden Lauf nur einmal ab, doppelt senden schadet nicht
   const again3 = a => !a.ok && (a.reason === 'v2_offline' || a.reason === 'v2_failed' || a.error === 'titan_busy' || a.error === 'titan_failed'), limit = (p, s) => { let h; return Promise.race([p, new Promise(f => { h = setTimeout(f, s * 1000, { ok: false, reason: 'v2_offline' }); })]).finally(() => clearTimeout(h)); };
-  async function post(id, log) { let a; for (let i = 0; i < 3; i++) { if (i) await new Promise(f => setTimeout(f, 1500)); a = await limit(C.api('/api/titan/finish', { run_id: id, log }), 12); if (!again3(a)) { if (had('localStorage', BOX)?.id === id) keep('localStorage', BOX, null); break; } } return a; }
+  async function post(id, log) { let a; for (let i = 0; i < 3; i++) { if (i) await new Promise(f => setTimeout(f, 1500)); a = await limit(C.api('/api/titan/finish', { run_id: id, log }), 12); if (!again3(a)) { if ((a.ok || /^titan_/.test(a.error)) && had('localStorage', BOX)?.id === id) keep('localStorage', BOX, null); break; } /* nur ein Urteil ueber diesen Flug raeumt ihn weg, nicht eine abgelaufene Anmeldung */ } return a; }
   async function send() {
     const r = R; if (!r || r.busy || r.done) return; r.busy = true; $('#ride').classList.add('end'); card('on', `<h2>${esc(t('titan_judging'))}</h2>`); const a = await post(r.id, r.log); r.busy = false; if (R !== r) return;
     if (!a.ok) return card('on bad', `<h2>${esc(C.why(a))}</h2><div class="keys">${again3(a) ? key('send', 'titan_send_again', 1) : ''}${key('quit', 'titan_leave')}</div>`);
@@ -162,18 +163,18 @@ const Ride = (() => {
   }
   // ---------- Nichts geht verloren ----------
   const BORN = 40 * 60000; // danach nimmt der Server den Lauf nicht mehr an
-  function save() { const r = R; if (r.sim.t) keep('sessionStorage', BOX, { a: r.a, foeKey: r.foeKey, log: r.log, t: r.sim.t, at: r.born }); }
+  function save() { const r = R; if (r.sim.t && !r.sim.over) keep('sessionStorage', BOX, { a: r.a, foeKey: r.foeKey, log: r.log, t: r.sim.t, at: r.born }); }
   let settling = null; const settle = () => settling ??= (async () => { // ein fertiger Flug, dessen Ergebnis noch nicht beim Server ankam
     const b = had('localStorage', BOX); if (!b?.id) return; if (Date.now() - b.at > BORN) return keep('localStorage', BOX, null); const a = await post(b.id, b.log); if (a.ok) { C.toast([t('titan_points'), a.points, a.grade].join(' · ')); C.took({ ok: true }); }
   })().finally(() => { settling = null; });
   async function revive() { // Seite neu geladen: der Flug wartet in der Pause, genau an derselben Stelle
     const s = had('sessionStorage', BOX), b = had('localStorage', BOX); if (!s && !b) return; while (!$('#load')?.classList.contains('off')) await new Promise(f => setTimeout(f, 400));
     if (!s?.a || Date.now() - s.at > BORN) { keep('sessionStorage', BOX, null); if (b) { await Decks.open('hangar', { tab: 'fly' }); await settle(); } return; }
-    if (R || last === 'load') return; last = 'load'; C.busy(true); try { await Decks.open('hangar', { tab: 'fly' }); await supply(s.a, s.foeKey); begin(s.a, s.foeKey); const r = R, m = r.sim, L = s.log; let x = 0, y = 0, k = 0, i = 0; while (m.t < s.t && !m.over) { while (i < L.length && L[i] <= m.t + 1) { x = L[i + 1]; y = L[i + 2]; k = L[i + 3]; i += 4; } m.step(x, y, k); m.ev.length = 0; } r.log = L; r.px = x; r.py = y; r.pb = k; r.want = { x, y }; r.ox = m.x; r.oy = m.y; r.born = s.at; r.soft = true; r.state = 'fly'; $('#ride').classList.add('live'); tick(0, .001); pause(true); } finally { last = null; C.busy(false); }
+    if (R || last === 'load') return; last = 'load'; C.busy(true); try { await Decks.open('hangar', { tab: 'fly' }); await supply(s.a, s.foeKey); begin(s.a, s.foeKey); const r = R, m = r.sim, L = s.log; let x = 0, y = 0, k = 0, i = 0; while (m.t < s.t && !m.over) { while (i < L.length && L[i] <= m.t + 1) { x = L[i + 1]; y = L[i + 2]; k = L[i + 3]; i += 4; } m.step(x, y, k); m.ev.length = 0; } r.log = L; r.px = x; r.py = y; r.pb = k; r.want = { x, y }; r.ox = m.x; r.oy = m.y; r.born = s.at; r.soft = true; r.hurts = m.hits; r.state = 'fly'; $('#ride').classList.add('live'); tick(0, .001); pause(true); } finally { last = null; C.busy(false); }
   }
   const supply = (a, foeKey) => Promise.all([needTitan(a.boss_key), a.mission === 'rift' && needTitan(foeKey), Fit.need(a.mods), Gear.need(['fragment_alien', 'relic_container'])]);
   function begin(a, foeKey) {
-    R = { a, born: Date.now(), past: [], told: {}, hint: null, tapped: 0, kick: 0, soft: false, id: a.run_id, key: a.boss_key, mission: a.mission, tier: a.tier, mods: a.mods || {}, foeKey, sim: new TitanSim.Sim(a.config), log: [], want: { x: 0, y: 0 }, btn: { dash: 0, power: 0 }, px: null, py: null, pb: null, by: '', state: 'count', wait: 3, acc: 0, t: 0, ox: 0, oy: 0, bx: 0, by2: 0, roll: 0, turn: 1, shake: 0, red: 0, guard: 0, slow: 0, beat: 0, shots: 0, ui: {}, L: new Map() };
+    R = { a, born: Date.now(), past: [], told: {}, hint: null, tapped: null, hurts: 0, kick: 0, soft: false, id: a.run_id, key: a.boss_key, mission: a.mission, tier: a.tier, mods: a.mods || {}, foeKey, sim: new TitanSim.Sim(a.config), log: [], want: { x: 0, y: 0 }, btn: { dash: 0, power: 0 }, px: null, py: null, pb: null, by: '', state: 'count', wait: 3, acc: 0, t: 0, ox: 0, oy: 0, bx: 0, by2: 0, roll: 0, turn: 1, shake: 0, red: 0, guard: 0, slow: 0, beat: 0, shots: 0, ui: {}, L: new Map() };
     if (Decks.on) Decks.close(true); keys.clear(); World.arena({ build, tick, view }); frame();
   }
   function clean() { const r = R; if (!r) return; R = null; for (const g of r.L.values()) { r.g.remove(g); } War.back(); r.g.traverse(e => { if (e.isSprite || e.isInstancedMesh || e.isLineSegments) e.material.dispose(); if (e.isLineSegments) e.geometry.dispose(); if (e.isInstancedMesh) { e.geometry.dispose(); e.dispose(); } }); for (const m of r.deco.M) { m.geometry.dispose(); m.dispose(); } r.glow?.forEach(h => h.material.dispose()); r.dust.geometry.dispose(); r.dust.material.dispose(); r.pl.geometry.dispose(); r.pl.material.dispose(); r.dome.geometry.dispose(); r.dome.material.dispose(); World.arena(null); $('#ride')?.remove(); document.body.classList.remove('ride'); }
