@@ -363,3 +363,17 @@ button.busy:not(.tag)::after{content:"";position:absolute;inset:auto 0 0;width:a
 .tag.cell{display:block;box-sizing:border-box;width:max-content;max-width:calc(50vw - 8px);min-height:0;padding:5px 8px;background:#07111fe0;white-space:normal;overflow-wrap:break-word;text-align:center;line-height:1.25;text-wrap:balance}
 .tag.cell span{display:inline;max-width:none;padding:0;background:none;line-height:inherit;overflow:visible}.tag.cell b{display:inline-block;margin-left:7px;padding:0;background:none;border:0;line-height:inherit;color:var(--cy)}
 .tag.cell.up{box-shadow:inset 0 -2px var(--ok)}.tag.cell.up b{color:var(--ok)}.tag.cell.own{box-shadow:inset 0 -2px var(--cy)}.tag.cell.own span{border:0}.tag.cell.none{opacity:1}.tag.cell.none span,.tag.cell.none b{color:#a9bfcc}.tag.cell:active{background:var(--cy)}.tag.cell:active b{color:#04101a}
+/* Startziel am Handy: flach statt halber Bildschirm, damit Kolonie und Ziele im System frei bleiben */
+@media(max-width:820px) and (orientation:portrait){
+#goal:not(.small,[hidden]){display:grid;grid-template-columns:auto auto 1fr auto auto;align-items:center;column-gap:8px;padding:7px 0 9px 11px}
+#goal:not(.small) header,#goal:not(.small) div{display:contents}#goal:not(.small) header span,#goal:not(.small) header b,#goal:not(.small) div b{grid-row:1;font-size:12px;line-height:1.3}#goal:not(.small) header span{grid-column:1;color:var(--ok)}#goal:not(.small) header b{grid-column:2;margin:0;color:var(--dim)}#goal:not(.small) div b{grid-column:3;justify-self:end;color:var(--gold)}
+#goal:not(.small) h2{grid-area:2/1/3/4;margin:2px 0;font-size:13px;line-height:1.3}#goal:not(.small) p{grid-area:3/1/4/4;margin:0;font-size:12.5px;line-height:1.3}
+#goal:not(.small) [data-goal=go]{grid-area:1/4/4/5;margin:0;padding:0 18px}#goal:not(.small) header button{grid-area:1/5/4/6;margin:0}
+#goal:not(.small) i{position:absolute;left:0;right:0;bottom:0;height:3px}
+[data-v=system] #goal{bottom:152px}[data-v=system] #goal:not(.small) p{display:none}
+/* Auftraege stehen in den Hallen oben neben dem Titel statt ueber den Regalen. Breite 0, weil world.js sonst die Schilder zur Seite schiebt */
+.deck #jobs:not(.open){top:58px;right:8px;width:0;display:flex;justify-content:flex-end;overflow:visible}.deck #jobs.none:not(.open){display:none}.deck #jobs:not(.open)>*{flex:none}.deck #jobs:not(.open)>section{display:none}.deck:has(#jobs:not(.none)) #deck .bar h2{flex-basis:calc(100% - 200px);margin-right:140px;font-size:clamp(12px,calc((100vw - 214px) / (var(--n) * .63)),18px)}
+.deck:has(#alarm.small:not([hidden])) #jobs:not(.open) .head span{display:none}.deck:has(#alarm.small:not([hidden])) #jobs:not(.open){right:112px}
+/* Raum mit Bildleiste: das Blatt endet unter der Leiste, sonst deckt sie den Titel zu */
+#room:has(.strip) .side{max-height:calc(100dvh - 184px);overflow:auto;box-sizing:border-box}
+}
