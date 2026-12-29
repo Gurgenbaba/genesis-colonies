@@ -372,12 +372,13 @@ def test_a_failed_model_pack_is_tried_again_but_not_hammered_or_loaded_twice():
     let now=1e6,loads=[],mode='false';Date.now=()=>now;const window={GC_V2_PACKS:{gear:'g.bin',loot:'l.bin'},DecompressionStream:1},have=new Set(),LOOT=/^xp$/,needTitan=()=>true;
     const Mesh={has:k=>have.has(k),load:async u=>{loads.push(u);await null;if(mode==='throw')throw Error('net');if(mode==='hang')return new Promise(()=>{});if(mode==='ok'){have.add('laser');return true}return false}};
     """ + code + """
-    (async()=>{const o=[];await Promise.all([need(['laser']),need(['laser']),need(['laser'])]);o.push(loads.length);await need(['laser']);now+=1900;await need(['laser']);o.push(loads.length);
-    now+=200;mode='throw';await Promise.all([need(['laser']),need(['laser'])]);o.push(loads.length);now+=5100;mode='ok';await Promise.all([need(['laser']),need(['laser'])]);o.push(loads.length,ready('laser'));now+=9e6;await need(['laser','other']);o.push(loads.length);
+    const real=globalThis.setTimeout,naps=[];globalThis.setTimeout=(f,ms)=>{naps.push(ms);return real(f,ms/100)};
+    (async()=>{const o=[];await Promise.all([need(['laser']),need(['laser']),need(['laser'])]);o.push(loads.length);now+=500;naps.length=0;const early=Promise.all([need(['laser']),need(['laser'])]);o.push(loads.length,naps.includes(1500));await early;o.push(loads.length);
+    now+=2100;mode='throw';await Promise.all([need(['laser']),need(['laser'])]);o.push(loads.length);now+=5100;mode='ok';await Promise.all([need(['laser']),need(['laser'])]);o.push(loads.length,ready('laser'));now+=9e6;await need(['laser','other']);o.push(loads.length);
     await need(['xp']);o.push(loads.at(-1));
     // haengt ein Abruf fuer immer, wird er vergessen und der naechste laedt neu
-    const real=globalThis.setTimeout;globalThis.setTimeout=(f,ms)=>real(f,ms/1000);delete wait.gear;delete failed.gear;have.clear();mode='hang';await need(['laser']);const n=loads.length;now+=2100;mode='ok';await need(['laser']);o.push(loads.length-n,ready('laser'));console.log(JSON.stringify(o))})()""")
-    assert out == [1, 1, 2, 3, True, 3, "l.bin", 1, True]
+    delete wait.gear;delete failed.gear;have.clear();mode='hang';await need(['laser']);const n=loads.length;now+=2100;mode='ok';await need(['laser']);o.push(loads.length-n,ready('laser'));console.log(JSON.stringify(o))})()""")
+    assert out == [1, 1, True, 2, 3, 4, True, 4, "l.bin", 1, True]
 
 
 # ---------- marking messages ----------

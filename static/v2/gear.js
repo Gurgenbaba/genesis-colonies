@@ -30,9 +30,9 @@ const Gear = (() => {
   // Ein Paket wird nur einmal geholt. Hakt das Netz, darf der naechste Aufruf es nach kurzer Pause noch einmal versuchen
   const failed = {}, PAUSE = 2000, HANG = 18000; // haengt der Abruf, gilt er danach als gescheitert; kommt er doch noch an, sind die Modelle trotzdem da
   function fetchPack(p) {
-    if (wait[p]) return wait[p]; if (!urls()[p] || Date.now() - failed[p] < PAUSE) return false;
+    if (wait[p]) return wait[p]; if (!urls()[p]) return false; const rest = failed[p] ? Math.max(0, failed[p] + PAUSE - Date.now()) : 0; // in der Pause wartet der Aufruf, statt gleich zu scheitern
     let late; const hang = new Promise(f => { late = setTimeout(() => f(false), HANG); });
-    return wait[p] = Promise.race([Promise.resolve(Mesh.load(urls()[p])).catch(() => false), hang]).then(ok => { clearTimeout(late); if (!ok && window.DecompressionStream) { failed[p] = Date.now(); delete wait[p]; } return ok; }); // ohne Entpacker im Browser hilft kein neuer Versuch
+    return wait[p] = Promise.race([(rest ? new Promise(f => setTimeout(f, rest)) : Promise.resolve()).then(() => Mesh.load(urls()[p])).catch(() => false), hang]).then(ok => { clearTimeout(late); if (!ok && window.DecompressionStream) { failed[p] = Date.now(); delete wait[p]; } return ok; }); // ohne Entpacker im Browser hilft kein neuer Versuch
   }
   const need = L => Promise.all([...[...new Set(L)].filter(k => k?.[0] === '!').map(k => needTitan(k.slice(1))), ...[...new Set(L.filter(k => own(k) && !Mesh.has(k)).map(pack))].map(fetchPack)]);
   const MOVE = { spin: (o, t) => { o.rotation.y = t * .5; }, back: (o, t) => { o.rotation.y = -t * .7; }, ring: (o, t) => { o.rotation.y = t * .9; }, roll: (o, t) => { o.rotation.z = t * .8; }, bob: (o, t) => { o.position.y = o.userData.y + Math.sin(t * 1.3) * .09; }, aim: (o, t) => { o.rotation.y = Math.sin(t * .45) * .55; } };
