@@ -43,7 +43,7 @@ V2_DOCUMENTED = {
         "location.href = '/api/options/data-export'": 1,  # download
         "location.href = '/api/creator/ledger.csv'": 1,  # download
         "location.href = u.url": 1,  # another universe
-        "location.reload()": 3,  # other homeworld, other language, account reset: every text and mesh changes
+        "location.reload()": 4,  # other homeworld, other language (here or on another device), account reset: every text and mesh changes
     },
     "static/v2/core.js": {"location.reload()": 1},  # other graphics quality: renderer is rebuilt
     "static/v2/gate-ui.js": {"location.href = a.href": 1},  # landing page to login/register
