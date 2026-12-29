@@ -1,5 +1,6 @@
 """V2, fleet and combat: target window, sending, recall and report cards. The real functions of live.js run in node."""
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -15,7 +16,7 @@ def run_js(code: str):
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not installed")
-    out = subprocess.run([node, "-e", code], capture_output=True, text=True, encoding="utf-8", timeout=30)
+    out = subprocess.run([node, "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
@@ -470,12 +471,149 @@ def test_every_unit_that_falls_in_the_film_fell_in_the_report():
 
 def test_film_starts_alone_only_for_players_who_like_motion_and_opens_for_every_report():
     raid = between("async function raid(q) {", "// Eigene Kolonie")
-    code = page("let room=null;const Decks={},Pages={},War={play:d=>calls.push(d)};const document={visibilityState:'visible'};let report=async()=>({id:1}),defended=()=>({planet_id:1}),api=async()=>({data:{messages:[{id:1,created_at:9}]}}),still=STILL;G.view='colony';G.gs.active_planet_id=1;globalThis.setTimeout=f=>f();",
-                raid, "await raid({at:9});say(calls)")
+    code = page("let room=null,boss=null;const spot=()=>'',Decks={},Pages={},War={play:d=>calls.push(d)};const document={visibilityState:'visible'};let report=async()=>({id:1}),defended=()=>({planet_id:1}),api=async()=>({data:{messages:[{id:1,created_at:9}]}}),still=STILL;G.view='colony';G.gs.active_planet_id=1;globalThis.setTimeout=f=>f();",
+                raid.replace("$('#menu').hidden", "true"), "await raid({at:9});say(calls)")
     assert run_js(code.replace("STILL", "true")) == [] and run_js(code.replace("STILL", "false")) == [{"id": 1}]
-    filmed = between("const filmed = d =>", "async function watch(d)")
+    filmed = between("const filmed = d =>", "let reel = 0;")
     got = run_js("const CRAFT={falcon_interceptor:1};" + filmed + "const a={attacking_ships:{falcon_interceptor:2},winner:'draw'};console.log(JSON.stringify([a,{...a,combat_kind:'expedition_pirate'},{...a,combat_kind:'world_boss'},{...a,attacking_ships:{}},{resources:{}},null].map(filmed)))")
     assert got == [True, True, False, False, False, False]
+
+
+# The whole film without the 3D world: real start, buttons, numbers and result card; ships and shots are left out.
+def stage_code() -> str:
+    code = WAR.replace("const calm = matchMedia('(prefers-reduced-motion:reduce)').matches", "const calm = false")
+    head = war("  function build(m, S) {", "    B.K = pools(g);")
+    body = code.split("  function build(m, S) {", 1)
+    code = body[0] + head + "Object.assign(B,{T1:1,T2:2,T3:3,take:1,ships:[],crowd:[]}); S.s.add(g); }\n" + body[1].split("\n  }\n", 1)[1]
+    for name in ("space(s, m)", "march()", "jets(into, off)", "effects(dt)", "wipe(b)"):
+        assert code.count("  function " + name + " {") == 1, name
+        code = code.replace("  function " + name + " {", "  function " + name.split("(")[0] + "_real" + name[name.index("("):] + " {")
+    return code.replace("  let B = null, C = null", "  const space=s=>({...World.stage(),s,far:true}),march=()=>{},jets=march,effects=march,wipe=()=>{F.wiped++;};\n  let B = null, C = null", 1)
+
+
+STAGE = r"""
+const F={films:0,wiped:0,busy:[],toast:[],opened:[],asked:[]},real=setTimeout,sleep=n=>new Promise(f=>real(f,n));const gate=n=>F.hold===n?new Promise(f=>{F.go=f;F.hold=null;F.held()}):sleep(0),held=n=>{F.hold=n;return new Promise(f=>{F.held=f})};let TIMES=1;globalThis.setTimeout=(f,n,...a)=>real(f,n/TIMES,...a);
+globalThis.addEventListener=(k,f)=>{(F.on??={})[k]=f};
+class V3{constructor(){}makeScale(){return this}add(){}remove(){}}const T=new Proxy({},{get:()=>V3}),Q={l:1,by:(a,b)=>b};
+const names=()=>{const s=new Set();return {add:(...k)=>k.forEach(q=>s.add(q)),remove:(...k)=>k.forEach(q=>s.delete(q)),contains:k=>s.has(k),toggle:(k,v)=>v?s.add(k):s.delete(k),get list(){return [...s]}}};
+const node=()=>{const kids={},e={classList:names(),style:{},dataset:{},textContent:'',innerHTML:'',disabled:false,listeners:{},querySelector:k=>kids[k]??=node(),querySelectorAll:()=>[],addEventListener:(k,f)=>{e.listeners[k]=f},remove(){if(document.film===e)document.film=null},get isConnected(){return document.film===e},set className(v){for(const k of e.classList.list)e.classList.remove(k);e.classList.add(...v.split(' '))},get className(){return e.classList.list.join(' ')}};return e};
+const document={visibilityState:'visible',film:null,body:{classList:names(),append(e){document.film=e;F.films++}},createElement:node};const menu={hidden:true},hint=node();
+document.querySelector=s=>s==='#film'?document.film:s.startsWith('#film ')?document.film?.querySelector(s.slice(6)):s==='#menu'?menu:hint;
+const $=document.querySelector,CRAFT={falcon_interceptor:1},clamp=v=>v,mix=(a,b,t)=>a+(b-a)*t,smooth=()=>1,TAU=6.28,MAT={},glowTex=0;
+let view='colony',far=false;const World={moving:false,info:()=>({view:far?'ride':view}),stage:()=>({s:new V3(),quiet(){}}),film(){},arena(o){far=!!o;if(o)o.build(new V3())}};
+let gear='ok',have=false;const Gear={ready:()=>have,need:async()=>{if(gear==='hang')return new Promise(()=>{});await gate('gear');if(gear==='throw')throw new Error('x');have=gear==='ok'}};
+const G={gs:{active_planet_id:1},view:'colony',planets:[{planet_id:1,coordinates_formatted:'[1:1:1]'},{planet_id:2,coordinates_formatted:'[1:1:2]'}]},BOOT={player_id:2,alarm:0},bare=c=>String(c||'').replace(/[\[\]]/g,'');
+let room=null,pop=null,boss=null;const Pages={on:false},Sheet={on:false},Duel={on:false},Ride={on:false},Decks={on:false,key:null,open(k,o){F.opened.push([k,o?.tab]);Decks.on=true;Decks.key=k},close(){Decks.on=false;Decks.key=null}};
+const draw=()=>{view=G.view},toast=m=>F.toast.push(m),t=k=>k+(k==='v2_war_winner'||k==='v2_war_loot'?' {name}':k==='v2_war_of'?' {n}/{all}':''),esc=String,fmt=String;
+let letter=null;const api=async u=>{F.asked.push(u.includes('peek')?'letter':'list');await gate(u.includes('peek')?'letter':'list');return {data:u.includes('peek')?{message:{metadata:letter}}:{messages:[{id:5,created_at:F.at??100}]}}};
+const toPlanet=async id=>{Decks.close();G.gs.active_planet_id=id;await gate('hop')};
+const REPORT={attacker_id:9,defender_id:2,attacker_name:'Rot',defender_name:'Blau',target_coords:'[1:1:1]',attacking_ships:{falcon_interceptor:50},defending_ships:{falcon_interceptor:4},defending_defense:{slug_launcher:30},attacker_losses:{falcon_interceptor:7},defender_losses:{slug_launcher:30,falcon_interceptor:4},winner:'attacker',rounds:[{attacker_losses:{falcon_interceptor:5},defender_losses:{slug_launcher:20}},{attacker_losses:{falcon_interceptor:1},defender_losses:{}}],loot:{metal:111},debris:{crystal:222}};
+const press=(k,b=node())=>{document.film.listeners.click({target:{closest:s=>s==='button'?b:{dataset:{war:k}}}});return b};
+const shown=()=>({film:!!document.film,on:War.on,body:document.body.classList.list.join(' '),toast:F.toast.length,hint:hint.classList.list.join(' '),opened:F.opened.length,at:G.gs.active_planet_id,view:G.view});
+const finish=()=>{War._b().t=9;for(let i=0;i<4;i++)War.tick(0,.01)};
+"""
+
+
+def film(body: str):
+    live = between("const defended = m =>", "// Nachfragen beim Server").replace("matchMedia('(prefers-reduced-motion:reduce)').matches", "false")
+    return run_js(STAGE + stage_code() + "\n" + live + "\n(async()=>{" + body + "})().then(v=>{console.log(JSON.stringify(v));process.exit(0)},e=>{console.error(e);process.exit(1)});")
+
+
+MOVES = {"hall": "Decks.on=true;Decks.key='fleet'", "colony": "G.gs.active_planet_id=2", "window": "pop={id:'metal_mine'}", "menu": "menu.hidden=false",
+         "view": "G.view='orbit'", "room": "room={key:'research_lab'}", "page": "Pages.on=true", "boss": "boss={}"}
+QUIET = {"film": False, "on": False, "body": "", "toast": 0, "hint": "", "opened": 0}
+
+
+@pytest.mark.parametrize("move", MOVES)
+@pytest.mark.parametrize("start", ["War.play(REPORT)", "War.play(REPORT,true,()=>F.opened.push(1))", "raid({at:100})"])
+def test_film_never_starts_when_the_player_moved_on_while_it_loads(start, move):
+    got = film(f"letter=REPORT;TIMES=100;const here=held('gear'),run={start};await here;{MOVES[move]};F.go();const r=await run;await sleep(20);return [shown(),F.films,r??null,have]")
+    assert {k: got[0][k] for k in QUIET} == QUIET and got[1:] == [0, None, True]
+
+
+@pytest.mark.parametrize("wait", ["list", "letter"])
+@pytest.mark.parametrize("move", MOVES)
+def test_raid_film_never_starts_when_the_player_moved_on_while_the_report_loads(wait, move):
+    got = film(f"letter=REPORT;TIMES=100;const here=held('{wait}'),run=raid({{at:100}});await here;{MOVES[move]};F.go();await run;await sleep(20);return [shown(),F.films,F.asked]")
+    assert {k: got[0][k] for k in QUIET} == QUIET and got[1:] == [0, ["list", "letter"][:1 + (wait == "letter")]]
+
+
+@pytest.mark.parametrize("own", [1, 0])
+@pytest.mark.parametrize("move", ["Decks.close()", "Decks.key='fleet'", "menu.hidden=false", "Decks.close();G.gs.active_planet_id=2"])
+def test_film_from_a_report_is_dropped_when_the_player_moved_on(own, move):
+    got = film(f"const here=held('gear');Decks.on=true;Decks.key='messages';const m={{...REPORT,defender_id:{2 if own else 8},attacker_id:{9 if own else 2}}},run=watch(m);await here;{move};const before=JSON.stringify([shown(),Decks.on,Decks.key,menu.hidden]);F.go();await run;await sleep(20);return [before===JSON.stringify([shown(),Decks.on,Decks.key,menu.hidden]),F.films]")
+    assert got == [True, 0]
+
+
+def test_film_from_a_report_of_another_colony_goes_there_and_plays():
+    got = film("Decks.on=true;Decks.key='messages';await watch({...REPORT,target_coords:'[1:1:2]'});return [shown(),F.films]")
+    assert got[1] == 1 and got[0]["film"] and got[0]["at"] == 2 and got[0]["toast"] == 0
+    left = film("Decks.on=true;Decks.key='messages';const here=held('hop'),run=watch({...REPORT,target_coords:'[1:1:2]'});await here;pop={id:'p3'};F.go();await run;return F.films")
+    assert left == 0
+
+
+@pytest.mark.parametrize("gear, times", [("throw", 1), ("empty", 1), ("hang", 1000)])
+def test_film_that_cannot_load_ends_cleanly(gear, times):
+    got = film(f"gear='{gear}';TIMES={times};const a=await War.play(REPORT),b=shown();Decks.on=true;Decks.key='messages';await watch(REPORT);return [a,b,shown(),Decks.on,F.films,F.toast]")
+    assert got[0] is False and {k: got[1][k] for k in QUIET} == QUIET
+    assert got[2]["hint"] == got[2]["body"] == "" and got[3:] == [True, 0, ["v2_failed"]]
+
+
+def test_film_shows_the_loading_hint_only_while_it_loads():
+    got = film("TIMES=100;const here=held('gear'),run=War.play(REPORT);await here;await sleep(15);const a=[hint.classList.contains('reel'),document.body.classList.contains('wait')];F.go();await run;return [a,hint.classList.contains('reel'),document.body.classList.contains('wait'),War.on]")
+    assert got == [[True, True], False, False, True]
+
+
+def test_raid_film_only_for_the_right_colony_and_a_new_report_and_never_over_a_hall():
+    run = "letter={m};TIMES=100;{pre};await raid({{at:100}});await sleep(20);return F.films"
+    assert film(run.format(m="REPORT", pre="0")) == 1
+    assert film(run.format(m="{...REPORT,target_coords:'[1:1:2]'}", pre="0")) == 0
+    assert film(run.format(m="{...REPORT,defender_id:8}", pre="0")) == 0
+    assert film(run.format(m="REPORT", pre="F.at=70")) == 0
+    for move in MOVES.values():
+        if "active_planet_id" not in move:
+            assert film(run.format(m="REPORT", pre=move)) == 0, move
+
+
+def test_film_marks_you_in_your_colour_and_names_losses_loot_and_winner_like_the_report():
+    code = "await War.play({...REPORT,%s});finish();return [document.film.innerHTML,document.film.querySelector('.fin').innerHTML]"
+    for me, extra in (("own", "attacker_id:9"), ("foe", "attacker_id:2,defender_id:9")):
+        top, end = film(code % extra)
+        for html, tag in ((top, 'class="team {} {}"'), (end, 'class="{1}"')):
+            for q in ("foe", "own"):
+                part = html.split(tag.format(q, "mine" if q == me else "them"), 1)[1].split("</div>", 1)[0]
+                assert ("v2_you" in part) == (q == me) and ("Rot" if q == "foe" else "Blau") in part
+        foe, own = re.findall(r"v2_war_of (\S+?)<", end)
+        assert (foe, own) == ("7/50", "34/34")
+        assert "v2_war_winner Rot" in end
+        loot, left = re.findall(r'<p class="loot">(.*?)</p>', end)
+        assert "v2_war_loot Rot" in loot and "111" in loot and "222" not in loot
+        assert "v2_debris" in left and "222" in left and "111" not in left
+    assert "v2_war_winner Blau" in film(code % "winner:'defender'")[1]
+
+
+def test_film_leaves_the_black_screen_and_goes_back_to_the_reports():
+    got = film("""Decks.on=true;Decks.key='messages';await watch({...REPORT,defender_id:8,attacker_id:2});const a=[document.film.classList.contains('wait'),War.far];for(let i=0;i<4;i++)War.tick(0,.01);
+        const b=document.film.classList.contains('wait');press('off');return [a,b,shown(),F.opened,F.wiped]""")
+    assert got[0] == [True, True] and got[1] is False and got[3] == [["messages", "combat"]] and got[4] == 1
+    assert got[2]["film"] is False and got[2]["body"] == ""
+
+
+def test_film_again_counts_once_and_can_be_closed_at_once():
+    got = film("""let n=0;await War.play(REPORT,true,()=>n++);finish();const b=press('again');press('again');press('again');await sleep(5);const a=[b.disabled,F.films,War.on,n];
+        finish();press('again');press('off');await sleep(5);return [a,shown(),F.films,n]""")
+    assert got[0] == [True, 2, True, 0]
+    assert got[1]["film"] is False and got[1]["on"] is False and got[1]["body"] == "" and got[2:] == [2, 1]
+
+
+def test_film_report_without_rounds_ends_with_its_losses():
+    lost = run_js(FILM + "const m={attacking_ships:{a:50},defending_defense:{b:30},attacker_losses:{a:7},defender_losses:{b:30}},n=score(m),z=score({attacking_ships:{a:5}});m.rounds=[{attacker_losses:{a:2}},{attacker_losses:{a:1}}];say([n.foe.left,n.own.left,strength(n.own.left,99),z.foe.left,score(m).foe.left])")
+    assert lost == [[50, 43], [30, 0], 0, [5], [50, 48, 43]]  # the last value is always the end of the report
+
+
+def test_the_map_buttons_close_an_open_room_and_the_menu():
+    code = "let room={key:'x'},boss=null,trip=0;const Pages={menu:v=>calls.push('menu'+v)},Decks={on:false},closePop=()=>{},closeRoom=()=>{room=null;calls.push('room')},draw=()=>calls.push(G.view);"
+    assert run_js(page(code, between("async function go(v) {", "\n"), "await go('colony');say(calls)")) == ["menufalse", "room", "colony"]
 
 
 def test_film_frees_what_it_made_and_never_the_shared_ship_models():

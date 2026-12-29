@@ -57,7 +57,7 @@ const War = (() => {
   function score(m) {
     const num = v => Math.max(0, Number(v) || 0), side = (stock, lost, key) => {
       const all = Object.values(stock).reduce((a, v) => a + num(v), 0), of = L => Object.entries(L || {}).reduce((a, [k, v]) => a + Math.min(num(v), num(stock[k])), 0), end = of(lost), out = [all], sum = {};
-      (m.rounds || []).filter(r => r).forEach((r, i, R) => { for (const [k, v] of Object.entries(r[key] || {})) sum[k] = (sum[k] || 0) + num(v); out.push(all - (i === R.length - 1 ? end : Math.min(end, of(sum)))); }); return { all, lost: end, left: out };
+      (m.rounds || []).filter(r => r).forEach((r, i, R) => { for (const [k, v] of Object.entries(r[key] || {})) sum[k] = (sum[k] || 0) + num(v); out.push(all - (i === R.length - 1 ? end : Math.min(end, of(sum)))); }); if (out.length === 1 && end) out.push(all - end); /* Verluste ohne Runden: der Endstand gilt trotzdem */ return { all, lost: end, left: out };
     };
     return { foe: side(m.attacking_ships || {}, m.attacker_losses, 'attacker_losses'), own: side({ ...m.defending_ships, ...m.defending_defense }, m.defender_losses, 'defender_losses') };
   }
@@ -169,7 +169,7 @@ const War = (() => {
   // ---------- Regie: jede Einstellung ist eine langsame Fahrt; Orte liegen ausserhalb der Bebauung ----------
   const SHOT = {
     rise: (u, o, l) => { if (B.S.far) { o.set(mix(-24, -8, u), mix(74, 66, u), mix(122, 112, u)); l.set(0, mix(62, 50, u), -50); return; } o.set(mix(-34, -16, u), mix(9, 13, u), mix(74, 69, u)); l.set(mix(-4, 2, u), mix(24, 47, u), -34); },
-    gun: (u, o, l) => { const L = B.gun.filter(q => q.aim && !q.dead && q.at.z > 30), q = L[B.cut % Math.max(1, L.length)]; if (!q) return SHOT.own(u, o, l); const e = q.at.x > 0 ? -1 : 1, x = q.at.x - e * mix(8.5, 5, u) * q.sc, z = q.at.z + mix(14, 12, u) * q.sc; o.set(x, B.S.hgt(x, z) + 3, z); l.set(mix(q.at.x, 0, .45), q.at.y + 29, q.at.z - 46); },
+    gun: (u, o, l) => { const L = B.gun.filter(q => q.aim && !q.dead && q.at.z > 30), q = L[B.cut % Math.max(1, L.length)]; if (!q) return SHOT.own(u, o, l); if (B.S.far) { const z = q.at.z + mix(116, 106, u); o.set(q.at.x * .7 + (q.at.x > 0 ? 1 : -1) * mix(12, 4, u), 8, z); l.set(q.at.x * .4, 19, z - 60); return; } /* im Raum steht nichts im Weg: von tief hinten, unten die Geschuetze, oben die Schiffe */ const e = q.at.x > 0 ? -1 : 1, x = q.at.x - e * mix(8.5, 5, u) * q.sc, z = q.at.z + mix(14, 12, u) * q.sc; o.set(x, B.S.hgt(x, z) + 3, z); l.set(mix(q.at.x, 0, .45), q.at.y + 29, q.at.z - 46); },
     front: (u, o, l) => { o.set(mix(16, -10, u), mix(56, 60, u), mix(104, 98, u)); l.set(0, 61, -30); },
     side: (u, o, l) => { const w = mix(.95, .62, u); o.set(Math.sin(w) * 112, mix(52, 58, u), Math.cos(w) * 100 - 10); l.set(0, 55, -18); },
     left: (u, o, l) => { const w = mix(-.9, -.55, u); o.set(Math.sin(w) * 114, mix(62, 55, u), Math.cos(w) * 102 - 8); l.set(0, 55, -18); },
@@ -208,16 +208,23 @@ const War = (() => {
     e.innerHTML = `<h2>${said(title)}</h2>${k === 'draw' ? '' : `<p>${said('v2_war_winner', { name: nameOf(B.lost ? 'foe' : 'own') })}</p>`}<div class="both">${half('foe')}${half('own')}</div>${loot ? `<p class="loot">${said('v2_war_loot', { name: nameOf('foe') })}: ${loot}</p>` : ''}${left ? `<p class="loot">${said('v2_debris')}: ${left}</p>` : ''}<div class="keys"><button data-war="again">${said('v2_war_again')}</button><button class="go" data-war="off">${said('v2_ok')}</button></div>`;
   }
   // far = Buehne im Raum; after laeuft, wenn der Spieler den Film schliesst
+  let turn = 0, busy = 0; const LIMIT = 20000;
+  // Geschuetzmodelle holen. false: Laden fehlgeschlagen oder dauert zu lange
+  async function load(m) {
+    const L = Object.keys(m?.defending_defense || {}).filter(k => GUN[k]), here = () => L.every(k => Gear.ready(k)); let late; const slow = setTimeout(() => C.busy(true), 250); busy++;
+    try { await Promise.race([Gear.need(L), new Promise(f => { late = setTimeout(f, LIMIT); })]); return here(); } catch { return false; } finally { clearTimeout(slow); clearTimeout(late); if (!--busy) C.busy(false); }
+  }
+  // true: laeuft. false: geht nicht. null: der Spieler ist inzwischen woanders, dann bleibt alles, wie er es hat
   async function play(m, far = false, after = null) {
-    const free = () => !B && (far || World.info().view === 'colony'); if (!m?.attacking_ships || !share(m.attacking_ships, 1, k => CRAFT[k]).length || !free()) return false; await Gear.need(Object.keys(m.defending_defense || {}).filter(k => GUN[k])); if (!free()) return false;
+    const at = C.spot(), free = () => !B && (far || World.info().view === 'colony'); if (!m?.attacking_ships || !share(m.attacking_ships, 1, k => CRAFT[k]).length || !free()) return false; const my = ++turn, ok = await load(m); if (my !== turn || B || C.spot() !== at) return null; if (!ok || !free()) return false;
     if (far) World.arena({ build: s => build(m, space(s, m)), tick, view: film }); else build(m, { ...World.stage(), dig: 7 }); B.after = after; document.body.classList.remove('film-end'); document.body.classList.add('film');
-    $('#film')?.remove(); const e = document.createElement('div'), team = q => `<div class="team ${q} ${side(q)}">${role(q)}<b></b><em><i></i></em></div>`; e.id = 'film'; e.className = 'wait'; e.innerHTML = `<i class="lid"></i><i class="lid"></i><div class="when"><b></b><span>${B.fought > 1 ? '<i></i>'.repeat(B.fought) : ''}</span></div><button class="x" data-war="off" aria-label="${said('v2_dig_close')}">&#x2715;</button>${team('foe')}${team('own')}<h3>${said('v2_war_head', { a: nameOf('foe'), b: m.target_planet_name || nameOf('own') })}<small>${C.esc(m.target_coords || '')}</small></h3><button class="skip" data-war="skip">${said('v2_war_skip')}</button><div class="fin"></div>`; document.body.append(e);
-    e.addEventListener('click', q => { const k = q.target.closest('[data-war]')?.dataset.war; if (k === 'off') stop(); else if (k === 'again') { const f = B?.after; stop(true); e.classList.add('wait'); play(m, far, f).then(ok => { if (!ok) { close(); f?.(); } }); } else if (k === 'skip') skip(); });
+    $('#film')?.remove(); const e = document.createElement('div'), team = q => `<div class="team ${q} ${side(q)}">${role(q)}<b></b><em><i></i></em></div>`; e.after = after; e.id = 'film'; e.className = 'wait'; e.innerHTML = `<i class="lid"></i><i class="lid"></i><div class="when"><b></b><span>${B.fought > 1 ? '<i></i>'.repeat(B.fought) : ''}</span></div><button class="x" data-war="off" aria-label="${said('v2_dig_close')}">&#x2715;</button>${team('foe')}${team('own')}<h3>${said('v2_war_head', { a: nameOf('foe'), b: m.target_planet_name || nameOf('own') })}<small>${C.esc(m.target_coords || '')}</small></h3><button class="skip" data-war="skip">${said('v2_war_skip')}</button><div class="fin"></div>`; document.body.append(e);
+    e.addEventListener('click', q => { const k = q.target.closest('[data-war]')?.dataset.war; if (k === 'off') quit(); else if (k === 'again') { if (!B) return; /* zweiter Tipp */ q.target.closest('button').disabled = true; stop(true); e.classList.add('wait'); play(m, far, after).then(ok => { if (!ok && e.isConnected) { close(); if (ok === false) after?.(); } }); } else if (k === 'skip') skip(); });
     if (!far) World.film(film); hud(); return true;
   }
   // Ans Ende springen: wer laut Bericht faellt, ist gefallen, ohne dass alles auf einmal explodiert
   function skip() { if (!B || B.end) return; let n = 0; for (const u of [...B.foe, ...B.gun, ...B.ace]) if (u.die && !u.dead) { if (n++ < 6) u.die = B.T2 - .02; else { u.dead = B.T2 - 9; if (u.jz !== undefined) { u.gone = true; u.o.visible = false; } else if (u.aim) u.aim.visible = false; } } B.late.length = 0; B.K.bolt.L.length = B.K.beam.L.length = 0; B.t = Math.max(B.t, B.T2 - .01); B.slow = 0; }
-  addEventListener('keydown', e => { if (e.key !== 'Escape' || !B || B.lent) return; e.preventDefault(); e.stopImmediatePropagation(); stop(); }, true);
+  addEventListener('keydown', e => { if (e.key !== 'Escape' || B?.lent || !B && !$('#film')) return; e.preventDefault(); e.stopImmediatePropagation(); quit(); }, true);
   // Leihgabe fuer den Titanenflug: dieselben Schuesse, Funken und Truemmer in einer anderen Szene
   function lend(g, cam) { if (B) return null; B = { lent: true, K: pools(g), g, S: { cam }, late: [], shake: 0, lum: 0 }; return { bolt, beam, fire, smoke, spark, ring, blast, effects, boom }; }
   function wipe(b) {
@@ -226,8 +233,10 @@ const War = (() => {
   }
   function back() { if (!B?.lent) return; const b = B; B = null; wipe(b); }
   const close = () => { $('#film')?.remove(); document.body.classList.remove('film', 'film-end'); };
+  // Schliessen geht auch in dem Augenblick, in dem "Noch einmal" gerade neu anfaengt
+  function quit() { turn++; if (B) return stop(); const e = $('#film'); if (!e) return; close(); e.after?.(); }
   function stop(keep) {
     if (!B || B.lent) return; const b = B; B = null; b.S.quiet(false); b.S.s.remove(b.g); if (b.S.far) World.arena(null); else World.film(null); wipe(b); if (!keep) { close(); b.after?.(); }
   }
-  return { init, play, stop, tick, lend, back, get on() { return !!B && !B.lent; }, get far() { return !!B?.S.far; }, _b: () => B, _film: film };
+  return { init, load, play, stop, tick, lend, back, get on() { return !!B && !B.lent; }, get far() { return !!B?.S.far; }, _b: () => B, _film: film };
 })();

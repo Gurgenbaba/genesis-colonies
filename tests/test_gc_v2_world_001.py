@@ -807,7 +807,7 @@ def test_battle_film_only_shows_what_the_server_decided():
 def test_battle_film_texts_exist_in_every_language():
     for file in sorted((ROOT / "locales").glob("*.json")):
         data = json.loads(file.read_text(encoding="utf-8"))
-        for key in ("watch", "skip", "again", "win", "lost", "draw", "losses"):
+        for key in ("watch", "skip", "again", "win", "lost", "draw"):
             assert data.get("v2_war_" + key), (file.name, key)
 
 

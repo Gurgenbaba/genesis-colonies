@@ -155,18 +155,27 @@ let tidyT; async function after(r, k) { G.busy = false; if (!r.state) return ref
 // Kampf um die Kolonie: der Film laeuft erst, wenn der Bericht des Servers da ist
 const defended = m => m?.attacking_ships && Number(m.defender_id) === Number(BOOT.player_id) && G.planets.find(p => bare(p.coordinates_formatted) === bare(m.target_coords));
 async function report(id) { const r = await api(`/api/messages/${id}?peek=1`); return r.data?.message?.metadata; }
+// Wo der Spieler gerade ist. Nach jedem Warten verglichen: wer weitergetippt hat, bekommt keinen Film mehr vorgesetzt
+const spot = () => [G.gs?.active_planet_id, G.view, Decks.on && Decks.key, room && `${room.key}/${room.item}`, pop && `${pop.id}`, !!boss, Pages.on, !$('#menu').hidden, Sheet.on, Duel.on, Ride.on, document.body.classList.contains('look')].join('|');
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches; // wer Ruhe will, sieht den Film nur auf eigenen Wunsch
 async function raid(q) { if (still) return;
-  for (let i = 0; i < 4; i++) { await new Promise(f => setTimeout(f, i ? 2500 : 900)); if (G.view !== 'colony' || room || Decks.on || Pages.on || pop || document.visibilityState !== 'visible') return; const r = await api('/api/messages?category=combat&limit=3'), m = (r.data?.messages || []).find(e => Number(e.created_at) >= q.at - 20); if (!m) continue; const d = await report(m.id); if (defended(d)?.planet_id === G.gs.active_planet_id) War.play(d); return; }
+  for (let i = 0; i < 4; i++) { await new Promise(f => setTimeout(f, i ? 2500 : 900)); if (G.view !== 'colony' || room || Decks.on || Pages.on || pop || boss || !$('#menu').hidden || document.visibilityState !== 'visible') return; const at = spot(), r = await api('/api/messages?category=combat&limit=3'), m = (r.data?.messages || []).find(e => Number(e.created_at) >= q.at - 20); if (spot() !== at) return; if (!m) continue; const d = await report(m.id); if (spot() !== at) return; if (defended(d)?.planet_id === G.gs.active_planet_id) War.play(d); return; }
 }
 // Eigene Kolonie: der Film laeuft ueber ihr. Jeder andere Kampf laeuft im Raum, danach stehen wieder die Berichte da
 const filmed = d => !!d?.attacking_ships && !!d.winner && d.combat_kind !== 'world_boss' && Object.keys(d.attacking_ships).some(k => CRAFT[k]);
-async function watch(d) { const p = defended(d); if (Decks.on) Decks.close(true); if (!p) { const back = () => Decks.open('messages', { tab: 'combat' }); if (!await War.play(d, true, back)) { toast(t('v2_failed'), true); back(); } return; } if (p.planet_id !== G.gs.active_planet_id) await toPlanet(p.planet_id); G.view = 'colony'; draw(); for (let i = 0; i < 60 && (World.moving || World.info().view !== 'colony'); i++) await new Promise(f => setTimeout(f, 100)); if (!await War.play(d)) toast(t('v2_failed'), true); }
-War.init({ t, esc, fmt, me: Number(BOOT.player_id), volume: BOOT.alarm });
+let reel = 0; async function watch(d) { if (War.on) return; const my = ++reel, bad = () => toast(t('v2_failed'), true); let at = spot(); const gone = () => my !== reel || spot() !== at;
+  const ok = await War.load(d); if (gone()) return; /* erst laden, solange der Bericht noch dasteht, dann umschalten */ if (!ok) return bad();
+  const p = defended(d); if (Decks.on) Decks.close(true);
+  if (!p) { const back = () => Decks.open('messages', { tab: 'combat' }); if (await War.play(d, true, back) === false) { bad(); back(); } return; }
+  if (p.planet_id !== G.gs.active_planet_id) { const hop = toPlanet(p.planet_id), rest = s => s.slice(s.indexOf('|')); at = spot(); await hop; if (my !== reel || rest(spot()) !== rest(at)) return; if (G.gs.active_planet_id !== p.planet_id) return bad(); }
+  G.view = 'colony'; draw(); at = spot(); for (let i = 0; i < 60 && (World.moving || World.info().view !== 'colony'); i++) { await new Promise(f => setTimeout(f, 100)); if (gone()) return; }
+  if (await War.play(d) === false) bad();
+}
+War.init({ t, esc, fmt, me: Number(BOOT.player_id), volume: BOOT.alarm, spot, busy: v => { $('#load').classList.toggle('reel', v); document.body.classList.toggle('wait', v); } });
 // Nachfragen beim Server: 10 s beim Spielen, nach einer Minute ohne Eingabe 20 s, nach fuenf Minuten 30 s, im Hintergrund gar nicht. Der Zufall verteilt viele Spieler ueber die Zeit
 let used = Date.now(); for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(e, () => { used = Date.now(); }, { passive: true, capture: true });
 function poll() { const idle = Date.now() - used; setTimeout(async () => { try { if (document.visibilityState === 'visible') await refresh(false); } finally { poll(); } }, (boss ? 10000 : idle > 300000 ? 30000 : idle > 60000 ? 20000 : 10000) * (.9 + Math.random() * .2)); }
-async function go(v) { closePop(); if (Decks.on) Decks.close(true); if (boss) closeBoss(); if (v === 'system' && !G.sys) { const c = coords(home()); if (!await travel(c[0], c[1])) return; } const run = ++trip; G.view = v; draw(); if (v === 'orbit') fleetState().then(() => { if (run === trip && G.view === v) draw(); }); if (v === 'system' && G.gs.initiation?.active && /galaxy/.test(G.gs.initiation.route)) api('/api/v2/visit/galaxy', {}).then(() => refresh(true)); }
+async function go(v) { closePop(); Pages.menu(false); if (Decks.on) Decks.close(true); if (room) closeRoom(); if (boss) closeBoss(); if (v === 'system' && !G.sys) { const c = coords(home()); if (!await travel(c[0], c[1])) return; } const run = ++trip; G.view = v; draw(); if (v === 'orbit') fleetState().then(() => { if (run === trip && G.view === v) draw(); }); if (v === 'system' && G.gs.initiation?.active && /galaxy/.test(G.gs.initiation.route)) api('/api/v2/visit/galaxy', {}).then(() => refresh(true)); }
 let trip = 0; async function travel(g, s) { // Knopf und Bild reagieren sofort, die Sternenkarte kommt waehrend der Blende; ein neuerer Klick gewinnt
   const run = ++trip, at = era; World.leave('system'); VIEWS.forEach(q => $(`#nav [data-v=${q}]`).classList.toggle('on', q === 'system')); const ok = await loadSys(g, s, () => run === trip && at === era); if (run !== trip || at !== era) return false; World.land(); if (!ok) { World.stay(); toast(t('v2_failed'), true); draw(); } return ok;
 }
