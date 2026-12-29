@@ -1,27 +1,27 @@
 'use strict';
 // Titanen aus Blender (tools/v2_meshes/titans.py): vier eigene Koerper, Fluegel hat nur der Leviathan
 const TITAN = {
-  ancient_leviathan(p, t) { // Schwingen schlagen langsam, der Koerper folgt
+  ancient_leviathan(p, t, a) { // Schwingen schlagen langsam, der Koerper folgt; beim Ausweichen legt er sie an
     const w = Math.sin(t * 1.15), l = Math.sin(t * 1.15 - .7);
     for (const [k, s] of [['R', 1], ['L', -1]]) {
-      p['wing' + k].rotation.set(l * .1, -s * (.05 + l * .1), s * (w * .3 - .04)); p['fin' + k].rotation.set(Math.sin(t * .9 + s) * .16, 0, s * Math.sin(t * .9) * .2); p['back' + k].rotation.set(Math.sin(t * .9 - 1) * .14, 0, s * Math.sin(t * .9 - 1) * .2);
+      p['wing' + k].rotation.set(l * .1, -s * (.05 + l * .1 + a.dash * .8), s * (w * .3 * (1 + a.vy * .7) * (1 - a.dash * .8) - .04 + a.pow * .22)); p['fin' + k].rotation.set(Math.sin(t * .9 + s) * .16, 0, s * Math.sin(t * .9) * .2); p['back' + k].rotation.set(Math.sin(t * .9 - 1) * .14, 0, s * Math.sin(t * .9 - 1) * .2);
     }
-    p.tail1.rotation.set(Math.sin(t * 1.15 - 1.2) * .1, Math.sin(t * .55) * .14, 0); p.tail2.rotation.set(Math.sin(t * 1.15 - 2) * .16, Math.sin(t * .55 - .8) * .22, 0);
+    p.tail1.rotation.set(Math.sin(t * 1.15 - 1.2) * .1 - a.vy * .2, Math.sin(t * .55) * .14 + a.vx * .28, 0); p.tail2.rotation.set(Math.sin(t * 1.15 - 2) * .16 - a.vy * .3, Math.sin(t * .55 - .8) * .22 + a.vx * .4, 0);
     p.jaw.rotation.x = -.05 - Math.pow(Math.max(0, Math.sin(t * .37)), 6) * .3; return -w * .45;
   },
-  planet_eater(p, t) { // Schweif windet sich, Kiefer oeffnet sich weit
-    for (let i = 1; i < 5; i++) p['tail' + i].rotation.set(Math.sin(t * .8 - i * .8) * .07 * Math.sqrt(i), Math.sin(t * .6 - i * .9) * .13, Math.sin(t * .5 - i) * .06);
-    for (const [k, s] of [['R', 1], ['L', -1]]) { p['fin' + k].rotation.set(Math.sin(t * .8 + s * .4) * .2, 0, s * Math.sin(t * .8) * .16); p['back' + k].rotation.set(Math.sin(t * .8 - 1.2) * .2, 0, s * Math.sin(t * .8 - 1) * .16); }
-    p.jaw.rotation.x = .1 - Math.pow(Math.sin(t * .42) * .5 + .5, 3) * .34; return Math.sin(t * .8) * .3;
+  planet_eater(p, t, a) { // Schweif windet sich und schwingt in der Kurve nach, Kiefer oeffnet sich weit
+    for (let i = 1; i < 5; i++) p['tail' + i].rotation.set(Math.sin(t * .8 - i * .8) * .07 * Math.sqrt(i), Math.sin(t * .6 - i * .9) * (.13 + a.dash * .2) + a.vx * .09 * i, Math.sin(t * .5 - i) * .06);
+    for (const [k, s] of [['R', 1], ['L', -1]]) { p['fin' + k].rotation.set(Math.sin(t * .8 + s * .4) * .2, -s * a.dash * .6, s * (Math.sin(t * .8) * .16 + a.vy * .25)); p['back' + k].rotation.set(Math.sin(t * .8 - 1.2) * .2, 0, s * Math.sin(t * .8 - 1) * .16); }
+    p.jaw.rotation.x = .1 - Math.pow(Math.sin(t * .42) * .5 + .5, 3) * .34 - a.pow * .3 - a.fire * .08; return Math.sin(t * .8) * .3;
   },
-  rogue_ai_nexus(p, t) { // Ring dreht, Drohnen schweben
-    p.ring.rotation.y = t * .12; for (let i = 1; i < 4; i++) { const d = p['drone' + i]; d.userData.y ??= d.position.y; d.position.y = d.userData.y + Math.sin(t * .8 + i * 2) * .35; d.rotation.z = Math.sin(t * .5 + i) * .25; }
+  rogue_ai_nexus(p, t, a) { // Ring dreht, Drohnen schweben und schwaermen bei der Kraft aus
+    p.ring.rotation.y = t * .12 + a.spin; for (let i = 1; i < 4; i++) { const d = p['drone' + i]; const h = d.userData.home ??= d.position.clone(), f = 1 + a.pow * .45 - a.dash * .3; d.position.set(h.x * f - a.vx * .8, h.y * f + Math.sin(t * .8 + i * 2) * .35 - a.vy * .8, h.z); d.rotation.z = Math.sin(t * .5 + i) * .25 + a.spin * i * .3; }
     return Math.sin(t * .4) * .2;
   },
-  void_titan(p, t) { // atmet, hebt das Schwert, Kanonen suchen Ziele, Truemmer kreisen
-    const b = Math.sin(t * .9); p.head.rotation.set(b * .04, Math.sin(t * .35) * .22, 0);
-    p.armL.rotation.set(-.1 - Math.pow(Math.max(0, Math.sin(t * .4)), 4) * .55, 0, -.05 + b * .03); p.armR.rotation.set(Math.sin(t * .5) * .1, 0, .05 - b * .03); p.legL.rotation.set(-.06 + b * .03, 0, -.03); p.legR.rotation.set(.1 - b * .03, 0, .03);
-    p.gunL.rotation.set(Math.sin(t * .3) * .12, Math.sin(t * .27) * .1, 0); p.gunR.rotation.set(Math.sin(t * .33 + 2) * .12, Math.sin(t * .3 + 1) * .1, 0); p.orbit1.rotation.y = t * .1; p.orbit2.rotation.y = -t * .07; return b * .18;
+  void_titan(p, t, a) { // atmet, hebt das Schwert, Kanonen suchen Ziele, Truemmer kreisen; a.cut fuehrt den Hieb
+    const b = Math.sin(t * .9), c = Math.sin(a.cut * Math.PI); p.head.rotation.set(b * .04, Math.sin(t * .35) * .22, 0);
+    p.armL.rotation.set(-.1 - Math.pow(Math.max(0, Math.sin(t * .4)), 4) * .55 - c * 1.7 + a.dash * .5, c * .5, -.05 + b * .03 - c * .4); p.armR.rotation.set(Math.sin(t * .5) * .1 + a.dash * .7, 0, .05 - b * .03 + a.pow * .3); p.legL.rotation.set(-.06 + b * .03 + a.dash * .45 - a.vy * .2, 0, -.03 + a.vx * .16); p.legR.rotation.set(.1 - b * .03 + a.dash * .3 - a.vy * .28, 0, .03 + a.vx * .2);
+    p.gunL.rotation.set(Math.sin(t * .3) * .12 + a.fire * .14, Math.sin(t * .27) * .1, 0); p.gunR.rotation.set(Math.sin(t * .33 + 2) * .12 + a.fire * .14, Math.sin(t * .3 + 1) * .1, 0); p.orbit1.rotation.y = t * .1; p.orbit2.rotation.y = -t * .07; return b * .18;
   },
 };
 // Blitze: Anker als [Teil, x, y, z] -> [Teil, x, y, z]; zucken alle paar Bilder neu
@@ -36,23 +36,23 @@ function arcs(o, p, key) {
   const m = new T.LineSegments(g, new T.LineBasicMaterial({ color: C3(key === 'ancient_leviathan' || key === 'void_titan' ? '#58b8ff' : '#5cf6ff').multiplyScalar(5), transparent: true, blending: T.AdditiveBlending, depthWrite: false })); m.frustumCulled = false; o.add(m); let n = 0;
   const put = (v, k, x, y, z) => { v.set(x, y, z); for (let e = p[k]; e && e !== o; e = e.parent) { e.updateMatrix(); v.applyMatrix4(e.matrix); } return v; };
   const cool = m.material.color.clone(), hot = C3('#ff5a2a').multiplyScalar(7);
-  return (t, w = 0, hit = 0) => { m.material.color.copy(cool).lerp(hot, w).multiplyScalar(1 + hit * 2); const f = t * (14 + w * 10) | 0; if (f === n) return; n = f; let i = 0; for (const [k, x, y, z, l, u, v, w] of L) { const on = Math.sin(f * 12.9 + i) > -.2; put(a, k, x, y, z); put(b, l, u, v, w); const d = a.distanceTo(b) * .05; q.copy(a); for (let j = 1; j <= N; j++) { r.copy(a).lerp(b, on ? j / N : 0); if (on && j < N) r.x += (Math.random() - .5) * d * 2, r.y += (Math.random() - .5) * d * 2, r.z += (Math.random() - .5) * d * 2; P.set([q.x, q.y, q.z, r.x, r.y, r.z], i); i += 6; q.copy(r); } } at.needsUpdate = true; };
+  const run = (t, w = 0, hit = 0) => { m.material.color.copy(cool).lerp(hot, w).multiplyScalar(1 + hit * 2); const f = t * (14 + w * 10) | 0; if (f === n) return; n = f; let i = 0; for (const [k, x, y, z, l, u, v, w] of L) { const on = Math.sin(f * 12.9 + i) > -.2; put(a, k, x, y, z); put(b, l, u, v, w); const d = a.distanceTo(b) * .05; q.copy(a); for (let j = 1; j <= N; j++) { r.copy(a).lerp(b, on ? j / N : 0); if (on && j < N) r.x += (Math.random() - .5) * d * 2, r.y += (Math.random() - .5) * d * 2, r.z += (Math.random() - .5) * d * 2; P.set([q.x, q.y, q.z, r.x, r.y, r.z], i); i += 6; q.copy(r); } } at.needsUpdate = true; }; run.hot = hot; return run;
 }
 const TITAN_R = { ancient_leviathan: 13, planet_eater: 12, rogue_ai_nexus: 11, void_titan: 11 };
 const TITAN_YAW = { ancient_leviathan: .85, planet_eater: 1.05, rogue_ai_nexus: .35, void_titan: .3 };
 const titanWait = {}, needTitan = key => titanWait[key] ??= (window.GC_V2_TITANS || {})[key] ? Mesh.load(window.GC_V2_TITANS[key]) : Promise.resolve(false); // erst laden, wenn er gebraucht wird
 function titan(key, r = 10) { // r = halbe Groesse in der Szene
-  if (!TITAN[key]) key = 'ancient_leviathan'; const g = new T.Group(), u = g.userData; u.key = key; const mood = u.mood = { hit: 0, rage: 0, dead: 0 };
+  if (!TITAN[key]) key = 'ancient_leviathan'; const g = new T.Group(), u = g.userData; u.key = key; const mood = u.mood = { hit: 0, rage: 0, dead: 0 }, pose = u.pose = { vx: 0, vy: 0, dash: 0, fire: 0, cut: 0, pow: 0, spin: 0 }; // pose = was der Koerper im Flug tut; alles 0 ist die ruhige Haltung
   if (Mesh.has(key)) {
     const o = Mesh.make(key, 0), p = o.userData.parts, k = r / TITAN_R[key];
     for (let i = 4; i > 1; i--) { const a = p['tail' + (i - 1)], b = p['tail' + i]; if (a && b) { b.position.sub(a.position); a.add(b); } } // Glieder haengen aneinander
-    o.scale.setScalar(k); g.add(o); u.parts = p; u.body = o; const zap = arcs(o, p, key), glow = halo('#ff3a1a', 30, 0); glow.position.z = -2; g.add(glow); let last = 0, clock = 0, w = 0, base = null;
+    o.scale.setScalar(k); g.add(o); u.parts = p; u.body = o; const zap = arcs(o, p, key), glow = halo('#ff3a1a', 30, 0); glow.position.z = -2; g.add(glow); u.tame = c => { glow.material.color.copy(C3(c)); zap.hot.copy(C3(c)).multiplyScalar(9); }; /* der eigene Titan leuchtet in seiner Farbe, Rot gehoert den Gegnern */ let last = 0, clock = 0, w = 0, base = null;
     // Stimmung: Treffer wirft den Koerper zurueck, Wut beschleunigt ihn und faerbt die Blitze, der Tod reisst ihn in seine Teile
     u.tick = t => {
       const dt = clamp(t - last, 0, .1); last = t; w += (mood.rage - w) * Math.min(1, dt * 2); clock = Math.abs(t - clock) > 1e3 || !w && !mood.dead ? t : clock + dt * (1 + w * 1.1); const h = mood.hit, d = mood.dead;
       if (!d) {
         if (base) { for (const [e, q, r] of base) { e.position.copy(q); e.rotation.copy(r); } base = null; o.scale.setScalar(k); }
-        const y = TITAN[key](p, clock), j = h * h * .5 + w * .06; if (p.jaw) p.jaw.rotation.x -= w * .16 + h * .22; if (p.head) p.head.rotation.x += h * .3;
+        const y = TITAN[key](p, clock, pose), j = h * h * .5 + w * .06; if (p.jaw) p.jaw.rotation.x -= w * .16 + h * .22; if (p.head) p.head.rotation.x += h * .3;
         o.position.set(Math.sin(t * 61) * j * k, (y + Math.sin(t * 47) * j) * k, h * 1.6 * k); o.rotation.set(-h * .16, Math.sin(t * 38) * h * .05, Math.sin(t * 29) * h * .07); glow.scale.setScalar(r * 3.2); glow.material.opacity = w * (.26 + Math.sin(t * 5) * .1);
       } else {
         base ??= o.children.map(e => [e, e.position.clone(), e.rotation.clone()]); base.forEach(([e, q, r0], i) => { if (e.isLineSegments) return; const a = i * 2.4, f = d * d * 9; e.position.set(q.x * (1 + d * .6) + Math.cos(a) * f, q.y * (1 + d * .4) + Math.sin(a * 1.7) * f, q.z + Math.sin(a) * f); e.rotation.set(r0.x + d * d * Math.sin(a) * 1.8, r0.y + d * d * Math.cos(a) * 1.8, r0.z + d * d * Math.sin(a * 2)); });
