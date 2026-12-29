@@ -24,7 +24,7 @@ const World = (() => {
   const labels = new Map();
   // Hochformat: steiler und etwas weiter weg, sonst stehen alle Gebaeude in einem schmalen Streifen hintereinander und der halbe Schirm ist Himmel
   const WIDE = CAM.colony.home, TALL = [0, 3, -5, 114, 0, 1.17];
-  function stand() { const c = CAM.colony, h = cam.aspect < .8 ? TALL : WIDE; if (c.home === h) return; const still = c.to.every((v, i) => v === c.home[i]); c.home = h; if (still) { c.to = h.slice(); if (view !== 'colony') c.cur = h.slice(); } }
+  function stand() { const c = CAM.colony, h = cam.aspect < .8 && typeof Halls !== 'undefined' /* die Startseite fuehrt ihre Kamera selbst */ ? TALL : WIDE; if (c.home === h) return; const still = c.to.every((v, i) => v === c.home[i]); c.home = h; if (still) { c.to = h.slice(); if (view !== 'colony') c.cur = h.slice(); } }
 
   // ---------- Kolonie ----------
   const col = { b: {}, lv: {}, busy: {} };

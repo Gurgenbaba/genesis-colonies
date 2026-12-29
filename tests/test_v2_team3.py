@@ -38,7 +38,7 @@ def test_the_models_are_requested_before_styles_and_scripts():
 
 def test_portrait_has_its_own_camera_and_signs_keep_apart():
     world = _js("world")
-    assert "cam.aspect < .8 ? TALL : WIDE" in world and "WIDE = CAM.colony.home" in world
+    assert "? TALL : WIDE" in world and "typeof Halls !== 'undefined'" in world and "WIDE = CAM.colony.home" in world
     assert "colony: { home: [0, 11, -6, 96, 0, 1.33]" in world, "landscape and desktop keep their view"
     assert "classList.contains('aim')" in world and "!Halls.now?.grid" in world
 
