@@ -1987,7 +1987,7 @@ def inject_discord_ask():
     except Exception:
         logger.exception("discord ask check failed")
         return {"DISCORD_ASK": False}
-    if not ask and discord_auth_logic.discord_oauth_configured():
+    if ask is False and discord_auth_logic.discord_oauth_configured():
         session["discord_ask_done"] = int(user_id)
     return {"DISCORD_ASK": generate_csrf_token() if ask else ""}
 

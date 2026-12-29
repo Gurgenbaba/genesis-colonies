@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import secrets
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -322,8 +323,21 @@ def get_user_auth_row(user_id: int, conn=None) -> Optional[Dict[str, Any]]:
             c.close()
 
 
-def discord_ask_needed(user_id: int, conn=None) -> bool:
-    """GC-DISCORD-ASK-001: remind this player to link Discord? ``GC_DISCORD_ASK``: on by itself on DEV only."""
+def _still_starting(row, user_id: int, conn) -> bool:
+    """New player (first 14 days) who has not finished the first six start goals. Older accounts cost no query."""
+    if int(row["registered_at"] or 0) <= time.time() - 14 * 86400:
+        return False
+    return conn.execute(
+        "SELECT 1 FROM player_initiation WHERE player_id = ? AND status = 'active' AND step_index < 6;",
+        (int(user_id),),
+    ).fetchone() is not None
+
+
+def discord_ask_needed(user_id: int, conn=None) -> Optional[bool]:
+    """GC-DISCORD-ASK-001: remind this player to link Discord? ``GC_DISCORD_ASK``: on by itself on DEV only.
+
+    ``None`` means not yet: a new player is left alone until the first goals are done.
+    """
     from .config import dev_first
 
     if not dev_first("GC_DISCORD_ASK") or not discord_oauth_configured():
@@ -332,9 +346,11 @@ def discord_ask_needed(user_id: int, conn=None) -> bool:
     c = conn or db()
     try:
         row = c.execute(
-            "SELECT discord_id, discord_ask_off FROM users WHERE id = ? LIMIT 1;", (int(user_id),)
+            "SELECT discord_id, discord_ask_off, registered_at FROM users WHERE id = ? LIMIT 1;", (int(user_id),)
         ).fetchone()
-        return bool(row) and not str(row["discord_id"] or "").strip() and not int(row["discord_ask_off"] or 0)
+        if not row or str(row["discord_id"] or "").strip() or int(row["discord_ask_off"] or 0):
+            return False
+        return None if _still_starting(row, user_id, c) else True
     finally:
         if own:
             c.close()
