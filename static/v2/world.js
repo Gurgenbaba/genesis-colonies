@@ -28,11 +28,13 @@ const World = (() => {
 
   // ---------- Kolonie ----------
   const col = { b: {}, lv: {}, busy: {} };
-  const hgt = (x, z) => {
+  const raw = (x, z) => { // Huegel und Berge, auf jedem Planeten gleich
     let h = (fbm(x * .035 + 5, z * .035 + 5, 4) - .47) * 4.4;
     const dx = Math.abs(x) / 1.42, dz = z < 0 ? -z * 1.12 : z * .62, d = Math.sqrt(dx * dx + dz * dz), rim = smooth(48, 104, d + (fbm(x * .02 + 40, z * .02, 3) - .5) * 26);
     h += rim * (13 + ridge(x * .0125 + 3, z * .0125 + 8, 6) * 66) * (z > 10 ? 1 - smooth(10, 70, z) * .86 : 1);
-    if (z > 52) h -= smooth(52, 120, z) * 15;
+    return z > 52 ? h - smooth(52, 120, z) * 15 : h;
+  };
+  const hgt = (x, z, h = raw(x, z)) => {
     if (land?.water) { if (z > 58) h -= smooth(61, 69, z + (fbm(x * .05 + 21, z * .05, 2) - .5) * 3) * 9; /* das Ufer liegt vor der vordersten Strasse (z 59) */ if (z < -60) { const w = Math.abs(x - 12) + z * .3 + 18; if (w < 90) h = mix(h, -9, smooth(-60, -82, z) * (w < 14 ? 1 : 1 - smooth(34, 70, w + (fbm(x * .03 + 9, z * .03, 2) - .5) * 40))); } }
     for (const k in PLACE) { const [px, pz, pr, ph] = PLACE[k], q = Math.hypot(x - px, z - pz); if (q < pr * 1.9) h = mix(ph, h, smooth(pr * 1.02, pr * 1.9, q)); const e = PIT[k]; if (e && q < e[0] && Mesh.has(k)) h -= e[1] * smooth(e[0], e[0] - 1.6, q); }
     return h;
@@ -68,7 +70,9 @@ const World = (() => {
  let lampL; const lamps = () => lampL ??= roads.flatMap(o => { const L = [], k = Math.max(6, Math.round(9 / o.len * o.N)); for (let i = 0; i < o.N - 4; i += k) { const p = o.at[i], q = o.at[(i + 1) % o.N], l = p.distanceTo(q), s = L.length % 2 ? 2.4 : -2.4, x = p.x - (q.z - p.z) / l * s, z = p.z + (q.x - p.x) / l * s; if (lane(x, z) > 2.1 && !Object.values(PLACE).some(e => Math.hypot(e[0] - x, e[1] - z) < e[2] + .8)) L.push(new T.Vector3(x, 0, z)); } return L; });
 
   // Hoehen, Neigung und Flecken des Bodens haengen nicht vom Planeten ab, nur vom Wasser: einmal rechnen, bei jedem Wechsel nur neu faerben
-  const relief = {}, airs = {}, spare = [];
+  // Der teure Teil (Huegel und Berge) laeuft schon, waehrend beim Start noch die Modelle ankommen
+  const relief = {}, airs = {}, spare = [], GRID = () => { const n = Q.by(130, 200, 320); return [n, n * .86 | 0]; }; let hills = null;
+  const survey = () => { if (hills) return hills; const [n, m] = GRID(), a = new Float32Array((n + 1) * (m + 1)); for (let j = 0, i = 0; j <= m; j++) for (let k = 0; k <= n; k++) a[i++] = raw(k / n * 440 - 220, j / m * 380 - 240); return hills = a; };
   const treeMat = () => new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), iceMat = () => new T.MeshStandardMaterial({ color: '#9fd8f5', roughness: .1, metalness: .1, transparent: true, opacity: .82 });
   function waterMat(land) { const m = new T.MeshStandardMaterial({ color: land.water, roughness: .12, metalness: .55, transparent: true, opacity: .93, bumpMap: U.noise.value, bumpScale: .25 }); m.onBeforeCompile = e => { e.uniforms.t = U.time; e.uniforms.uN = U.noise; e.vertexShader = e.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=(modelMatrix*vec4(position,1.)).xyz;'); e.fragmentShader = e.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;uniform float t;uniform sampler2D uN;').replace('#include <normal_fragment_maps>', 'vec2 q=vWp.xz*.03;vec2 wn=texture2D(uN,q+t*.008).rg+texture2D(uN,q*2.3-t*.012).ba-1.;normal=normalize(normal+(viewMatrix*vec4(wn.x,0.,wn.y,0.)).xyz*.34);'); }; return m; }
   // Shader anderer Planetenarten im Leerlauf vorbereiten, damit der erste Besuch nicht stockt; der Treiber uebersetzt nebenher
@@ -87,11 +91,11 @@ const World = (() => {
     const sun = new T.DirectionalLight(land.sun, 3.2); sun.castShadow = true; sun.shadow.mapSize.setScalar(Q.by(1536, 1536, 2048)); Object.assign(sun.shadow.camera, { left: -108, right: 108, top: 78, bottom: -78, near: 20, far: 420 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .12; s.add(sun, sun.target);
     const hemi = new T.HemisphereLight(land.zen, land.b, .55 * AMB); s.add(hemi);
     // Boden
-    const n = Q.by(130, 200, 320), g = new T.PlaneGeometry(440, 380, n, n * .86 | 0).rotateX(-X90).translate(0, 0, -50), A = C3(land.a), B = C3(land.b), R = C3(land.rock), q = new T.Color(), soil = (g, sink) => { const p = g.attributes.position, c = new Float32Array(p.count * 3), uv = g.attributes.uv;
-    const id = [p.count, !!land.water, ...Object.keys(PIT).map(k => +Mesh.has(k))].join(), old = relief[id]; if (old) { p.array.set(old.p); g.attributes.normal.array.set(old.n); } else { for (let i = 0; i < p.count; i++) p.setY(i, hgt(p.getX(i), p.getZ(i)) - sink); g.computeVertexNormals(); }
+    const n = Q.by(130, 200, 320), g = new T.PlaneGeometry(440, 380, n, n * .86 | 0).rotateX(-X90).translate(0, 0, -50), A = C3(land.a), B = C3(land.b), R = C3(land.rock), q = new T.Color(), soil = (g, sink, base) => { const p = g.attributes.position, c = new Float32Array(p.count * 3), uv = g.attributes.uv;
+    const id = [p.count, !!land.water, ...Object.keys(PIT).map(k => +Mesh.has(k))].join(), old = relief[id]; if (old) { p.array.set(old.p); g.attributes.normal.array.set(old.n); } else { for (let i = 0; i < p.count; i++) p.setY(i, hgt(p.getX(i), p.getZ(i), base?.[i]) - sink); g.computeVertexNormals(); }
     const nn = g.attributes.normal, spot = old ? old.f : new Float32Array(p.count); if (!old) { for (let i = 0; i < p.count; i++) spot[i] = fbm(p.getX(i) * .06, p.getZ(i) * .06, 4); relief[id] = { p: p.array.slice(), n: nn.array.slice(), f: spot }; }
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), st = 1 - nn.getY(i), f = spot[i]; q.copy(B).lerp(A, clamp(f * 1.9 - .4)); q.lerp(R, smooth(.12, .42, st + f * .12)); if (land.top > .8) q.lerp(A, smooth(.35, .15, st) * .8); if (key === 'jungle') q.lerp(R, smooth(14, 34, y) * .8); if (land.water && y < 0) q.lerp(C3('#d8c896'), smooth(0, -2, y)); c.set([q.r, q.g, q.b], i * 3); uv.setXY(i, (x + 100) / 200, 1 - (z + 100) / 200); }
-    g.setAttribute('color', new T.BufferAttribute(c, 3)); return g; }; soil(g, 0); const [gm, gl] = groundMaps();
+    g.setAttribute('color', new T.BufferAttribute(c, 3)); return g; }; soil(g, 0, survey().length === g.attributes.position.count ? survey() : null); const [gm, gl] = groundMaps();
     const gmat = new T.MeshStandardMaterial({ vertexColors: true, map: gm, emissiveMap: gl, emissive: '#ffffff', emissiveIntensity: 0, roughness: land.top > .8 ? .75 : .96, metalness: 0 });
     gmat.onBeforeCompile = e => {
       e.uniforms.uN = U.noise; e.vertexShader = e.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=position;');
@@ -439,7 +443,7 @@ const World = (() => {
     strike() { if (view === 'colony' && col.s && typeof Show !== 'undefined') Show.strike(col.s); },
     pause(v) { paused = v; },
     // Vor dem ersten Bild: die teuren Programme gleich zu Beginn, waehrend die Daten noch unterwegs sind
-    prime() { try { cold = localStorage.getItem(COLD) !== navigator.userAgent; } catch { cold = false; } if (!cold) return Promise.resolve(); hold = true; brew(lone(skyMat(true)), cam); const p = LOOK.dry.pl; return Promise.all([brew(lone(planetMat(p[0], p[1], p[2], p[3]), typeof Life === 'undefined' ? skyMat(false) : Life.sky()), cam), brew(lone(post.down, post.up, post.fin), post.c)]); },
+    prime() { survey(); try { cold = localStorage.getItem(COLD) !== navigator.userAgent; } catch { cold = false; } if (!cold) return Promise.resolve(); hold = true; brew(lone(skyMat(true)), cam); const p = LOOK.dry.pl; return Promise.all([brew(lone(planetMat(p[0], p[1], p[2], p[3]), typeof Life === 'undefined' ? skyMat(false) : Life.sky()), cam), brew(lone(post.down, post.up, post.fin), post.c)]); },
     async ready() { if (SC.colony && typeof Life !== 'undefined') Life.settle(); if (cold) { const drop = await brew(col.s, cam); r.compile(col.s, cam); cold = hold = false; drop?.(); try { localStorage.setItem(COLD, navigator.userAgent); } catch { /* ohne Speicher eben jedes Mal */ } }
       const n = frameN, end = performance.now() + 4000; while (frameN <= n && performance.now() < end && document.visibilityState === 'visible') await new Promise(f => setTimeout(f, 16)); }, // das erste Bild ist das teuerste: noch hinter dem Vorhang
     // Szene vor dem Spiel; prep baut die Kolonie im Voraus, damit der Sturzflug nicht stockt
