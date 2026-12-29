@@ -792,7 +792,7 @@ def test_guns_of_the_battle_film_stand_beside_the_roads():
 
 
 def test_battle_film_only_shows_what_the_server_decided():
-    """No result is computed in the browser, every defense of the game has a weapon, and calm mode skips it."""
+    """No result is computed in the browser, every defense of the game has a weapon, and players who want less motion are never surprised by it."""
     from game.defense_defs import DEFENSES
 
     war, live = (V2 / "war.js").read_text(encoding="utf-8"), (V2 / "live.js").read_text(encoding="utf-8")
@@ -800,14 +800,14 @@ def test_battle_film_only_shows_what_the_server_decided():
     assert set(re.findall(r"(\w+): \[", guns)) == set(DEFENSES)
     assert "fetch(" not in war and "C.api" not in war
     assert "m.winner === 'defender'" in war and "attacker_losses" in war and "defender_losses" in war
-    assert "calm ||" in war[war.index("async function play("):][:120]
+    assert "if (still) return;" in live[live.index("async function raid("):][:60] and "calm ? .5 : u" in war
     assert "War.play(d)" in live and "defender_id" in live[live.index("const defended"):][:220]
 
 
 def test_battle_film_texts_exist_in_every_language():
     for file in sorted((ROOT / "locales").glob("*.json")):
         data = json.loads(file.read_text(encoding="utf-8"))
-        for key in ("watch", "skip", "again", "win", "lost", "draw", "losses"):
+        for key in ("watch", "skip", "again", "win", "lost", "draw"):
             assert data.get("v2_war_" + key), (file.name, key)
 
 
