@@ -68,7 +68,7 @@ def main() -> int:
         g = c.new_page()
         g.add_init_script("localStorage.setItem('gc_v2_quality','high')")
         g.route(re.compile(r"/api/game-state|/v2$"), data)
-        g.route(re.compile(r"v2/world\.js"), patch("    thumb, hover, setDay", "    _x: { col, hgt, air, tick: (t, dt) => TICK[view](t, dt), pause: v => { paused = v; }, dig: () => Dig._w?.(), convoys }, thumb, hover, setDay"))
+        g.route(re.compile(r"v2/world\.js"), patch("    thumb, thumbSoon, pic:", "    _x: { col, hgt, air, tick: (t, dt) => TICK[view](t, dt), pause: v => { paused = v; }, dig: () => Dig._w?.(), convoys }, thumb, thumbSoon, pic:"))
         g.route(re.compile(r"v2/dig\.js"), patch("  return { ", "  return { _w: () => W, "))
         g.goto(base + "/v2", wait_until="domcontentloaded")
         g.wait_for_function("getComputedStyle(document.getElementById('load')).opacity<0.1", timeout=60000)
