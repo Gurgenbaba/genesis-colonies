@@ -51,7 +51,8 @@ const Comeback = (() => {
     const bye = item(d.farewell, t('comeback_farewell'), { value: d.farewell.label, text: day(t('comeback_farewell_text')) }), at = Math.max(0, d.days.findIndex(q => q.today)), next = days.slice(at + 1), past = days.slice(0, at), back = [...(d.welcome ? [item(d.welcome, t('comeback_welcome'), { big: true, text: t('comeback_welcome_text') })] : [])];
     const side = past.slice(-(3 - back.length)); while (side.length + back.length < 3 && next.length > 3) side.unshift(next.pop());
     const items = [...back, ...side, days[at], ...next.slice(0, 3), ...past.slice(0, Math.max(0, past.length - side.length)), ...next.slice(3), bye];
-    return { items, head: [[t('comeback_waiting'), d.count], [t('comeback_ends'), C.dur(d.end - C.now())], [t('comeback_catch_left'), `${d.catch_left} / ${d.catch_max}`]], extra: d.discount ? [{ name: t('comeback_discount').replace('{n}', d.discount), run: () => open('shop') }] : [] };
+    if (Halls.tall) items.splice(0, items.length, ...back, ...days, bye); // im Regal zaehlen die Tage der Reihe nach, aufgeschlagen ist heute
+    return { items, start: Halls.tall ? back.length + at : 0, head: [[t('comeback_waiting'), d.count], [t('comeback_ends'), C.dur(d.end - C.now())], [t('comeback_catch_left'), `${d.catch_left} / ${d.catch_max}`]], extra: d.discount ? [{ name: t('comeback_discount').replace('{n}', d.discount), run: () => open('shop') }] : [] };
   }
 
   // Preise der Shophalle: Streichpreis nur, wenn der Server einen echten Vergleichspreis nennt
