@@ -1,19 +1,26 @@
 // Geisterklick: ein Tipp auf die 3D-Flaeche oeffnet schon beim Loslassen ein Fenster, und der Browser schickt den Klick
-// hinterher an das, was jetzt unter dem Finger liegt. Ein Klick zaehlt nur, wenn der Finger auch auf diesem Knopf aufgesetzt hat.
-// Tastatur, Vorleseprogramme (kein Aufsetzen oder detail 0) und Klicks aus dem Programm gehen immer durch.
+// hinterher an das, was jetzt unter dem Finger liegt. Verworfen wird nur ein Klick auf einen Knopf, der beim Aufsetzen des
+// Fingers dort noch nicht zu sehen war. Tastatur, Vorleseprogramme und Klicks aus dem Programm gehen immer durch.
 const Taps = (() => {
-  const ACT = 'button,a[href],input,select,textarea,label,summary,[role=button],[data-go],[data-way]', LATE = 1500; let down = null;
-  const act = e => e?.closest?.(ACT) || null, mark = a => a ? [a.tagName, a.id, JSON.stringify(a.dataset), a.textContent.replace(/\d+/g, '')].join('|') : '';
-  function press(e) { if (e.isPrimary === false) return; const a = act(e.target); down = { t: e.target, a, m: mark(a), at: e.timeStamp }; }
+  const ACT = 'button,a[href],input,select,textarea,label,summary,[role=button],[data-go],[data-way]', LATE = 1500, NEAR = 24, AMOUNT = ['max', 'until', 'eta', 'prog', 'end']; let down = null;
+  const act = e => e?.closest?.(ACT) || null, plain = x => String(x || '').replace(/\d[\d.,\s]*\p{L}*/gu, '').trim(), mid = e => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+  // Was ein Knopf tut: Ueberschrift seines Fensters und data-Felder. Mengen und die Schrift darauf duerfen sich beim Neuzeichnen aendern
+  const mark = a => [a.tagName, a.id, plain(a.closest('.side,#pop,#room,#deck')?.querySelector('h2')?.textContent), ...Object.keys(a.dataset).sort().map(k => AMOUNT.includes(k) ? k : k + '=' + a.dataset[k])].join('|');
+  // Knoepfe, die am Finger zu sehen sind: das iPhone schiebt einen knappen Tipp auf den naechsten davon
+  function around(e, a) {
+    const L = new Set(a ? [a] : []); for (let r = 8; r <= NEAR; r += 8) for (let i = 0; i < 8; i++) { const b = act(document.elementFromPoint(e.clientX + r * Math.cos(i * Math.PI / 4), e.clientY + r * Math.sin(i * Math.PI / 4))); if (b) L.add(b); }
+    return [...L].map(b => ({ b, m: mark(b), p: mid(b) }));
+  }
+  function press(e) { if (e.isPrimary === false) return; down = { t: e.target, near: around(e, act(e.target)), at: e.timeStamp }; }
   function lift(e) { if (down && e.isPrimary !== false) down.at = e.timeStamp; }
   function own(e) {
     if (!e.isTrusted || !e.detail || !down || e.timeStamp - down.at > LATE) return true;
-    const a = act(e.target), b = down.a; if (a && a === b) return true; if (!a && !b) return e.target === down.t || e.target.contains(down.t) || down.t.contains(e.target);
-    if (a && b && (a.control === b || b.control === a)) return true; // Beschriftung und ihr Feld
-    return !!a && !down.t.isConnected && mark(a) === down.m; // der Knopf wurde waehrend des Tippens neu gezeichnet
+    const a = act(e.target); if (!a) return e.target === down.t || e.target.contains(down.t) || down.t.contains(e.target) || !down.t.isConnected;
+    if (down.near.some(n => n.b === a || a.control === n.b || n.b.control === a)) return true; // auch Beschriftung und ihr Feld
+    const m = mark(a), p = mid(a); return down.near.some(n => !n.b.isConnected && n.m === m && Math.hypot(n.p[0] - p[0], n.p[1] - p[1]) <= NEAR); // waehrend des Tippens neu gezeichnet
   }
   function guard(e) { const ok = own(e); if (e.type === 'click') down = null; if (!ok) { e.preventDefault(); e.stopImmediatePropagation(); } }
-  return { press, lift, guard, drop() { down = null; } };
+  return { press, lift, guard, plain, drop() { down = null; } };
 })();
 for (const [k, f] of [['pointerdown', Taps.press], ['pointerup', Taps.lift], ['pointercancel', Taps.drop], ['mousedown', Taps.guard], ['mouseup', Taps.guard], ['click', Taps.guard]]) window.addEventListener(k, f, true);
 // GC-V2-WORLD-001: Bauschleife und Angriffsalarm. Beide stehen in jeder Ansicht und zeigen nur, was der Server meldet.

@@ -37,10 +37,14 @@ def cut(name, start, end):
 # ---------- a tap on the 3D scene never reaches the window it opens ----------
 TAPS = """
 const on={},window={addEventListener:(k,f,c)=>{if(!c)throw Error('must listen in the capture phase');(on[k]??=[]).push(f)}};
-const el=(tag,o={})=>{const e={tagName:tag.toUpperCase(),id:'',dataset:{},textContent:'',isConnected:true,...o};e.closest=()=>/^(BUTTON|INPUT|LABEL)$/.test(e.tagName)?e:null;e.contains=q=>q===e;return e};
-let now=1000;const fire=(type,target,o={})=>{now+=o.wait??20;let stopped=false,prevented=false;const e={type,target,isTrusted:true,detail:1,timeStamp:now,preventDefault(){prevented=true},stopImmediatePropagation(){stopped=true},...o};for(const f of on[type]||[]){f(e);if(stopped)break}return !stopped&&!prevented};
-const tap=(a,b,o={})=>{fire('pointerdown',a);fire('pointerup',a);return {focus:fire('mousedown',b),click:fire('click',b,o)}};
+let shown=[],heading='Mine 5';const rect=(x,y,w=80,h=40)=>({left:x-w/2,top:y-h/2,right:x+w/2,bottom:y+h/2,width:w,height:h});
+const document={elementFromPoint:(x,y)=>shown.find(e=>{const b=e.getBoundingClientRect();return x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom})||world};
+const el=(tag,o={},x=100,y=100,w,h)=>{const box=o.box,e={tagName:tag.toUpperCase(),id:'',dataset:{},textContent:'',isConnected:true,...o};e.getBoundingClientRect=()=>rect(x,y,w,h);const title=o.title||heading;e.closest=s=>s.startsWith('.side')?{querySelector:()=>({textContent:title})}:/^(BUTTON|INPUT|LABEL)$/.test(e.tagName)?e:null;e.contains=q=>q===e;return e};
+let now=1000;const fire=(type,target,o={})=>{now+=o.wait??20;let stopped=false,prevented=false;const e={type,target,isTrusted:true,detail:1,clientX:100,clientY:100,timeStamp:now,preventDefault(){prevented=true},stopImmediatePropagation(){stopped=true},...o};for(const f of on[type]||[]){f(e);if(stopped)break}return !stopped&&!prevented};
+const tap=(a,b,o={},during)=>{fire('pointerdown',a,o.at);during?.();fire('pointerup',a);return {focus:fire('mousedown',b),click:fire('click',b,o)}};
 const world=el('canvas',{id:'world'}),buy=el('button',{dataset:{deckAct:'item:0'},textContent:'Kaufen'}),other=el('button',{textContent:'Abbauen'}),field=el('input'),label=el('label',{control:field}),div=el('div');
+// a button that is drawn again while the finger is down
+const again=(from,to,x=100,y=100)=>{const a=el('button',from),b=el('button',to,x,y);shown=[a];return tap(a,b,{},()=>{a.isConnected=false;shown=[b]}).click};
 const say=o=>console.log(JSON.stringify(o));
 """
 
@@ -55,10 +59,39 @@ def test_a_tap_on_the_scene_never_presses_or_focuses_what_opens_under_the_finger
 
 
 def test_ordinary_taps_keyboard_and_program_clicks_still_work():
-    out = taps("""const old=el('button',{dataset:{deckPage:'1'},textContent:'2 / 3',isConnected:false}),fresh=el('button',{dataset:{deckPage:'1'},textContent:'3 / 3'});
-    say({same:tap(buy,buy).click,label:tap(label,field).click,redrawn:tap(old,fresh).click,scene:tap(world,world).click,
+    out = taps("""say({same:tap(buy,buy).click,label:tap(label,field).click,scene:tap(world,world).click,
      keyboard:tap(world,buy,{detail:0}).click,program:tap(world,buy,{isTrusted:false}).click,later:(fire('pointerdown',world),fire('pointerup',world),fire('click',buy,{wait:5000})),reader:fire('click',buy)})""")
-    assert out == {k: True for k in ("same", "label", "redrawn", "scene", "keyboard", "program", "later", "reader")}
+    assert out == {k: True for k in ("same", "label", "scene", "keyboard", "program", "later", "reader")}
+
+
+def test_a_near_miss_reaches_the_button_that_was_in_sight():
+    """Safari on the iPhone moves a tap that lands beside a button onto it."""
+    out = taps("""const near=el('button',{},100,135),next=el('button',{},185,100),far=el('button',{},100,170);
+    const o={};shown=[near];o.panel=tap(div,near);o.scene=tap(world,near);shown=[buy,next];o.neighbour=tap(buy,next,{at:{clientX:135}});
+    shown=[far];o.far=tap(world,far);shown=[];o.hidden=tap(world,near,{},()=>{shown=[near]});say(o)""")
+    yes, no = {"focus": True, "click": True}, {"focus": False, "click": False}
+    assert out == {"panel": yes, "scene": yes, "neighbour": yes, "far": no, "hidden": no}
+
+
+def test_a_button_drawn_again_during_the_tap_still_works():
+    out = taps("""say([again({dataset:{max:'235'},textContent:'Max.'},{dataset:{max:'238'},textContent:'Max.'}),
+    again({dataset:{job:'4'},textContent:'Mine 1m 0s'},{dataset:{job:'4'},textContent:'Mine 59s'}),again({textContent:'Alles 999 Tsd.'},{textContent:'Alles 1 Mio.'},108,100),
+    again({dataset:{do:''},title:'Mine 5'},{dataset:{do:''},title:'Mine 6'})])""")
+    assert out == [True] * 4
+
+
+def test_another_button_at_the_same_place_is_not_pressed():
+    out = taps("""const act=(is,o)=>({dataset:{deckAct:'item:0',is},...o});
+    say([again(act('Montieren'),act('Kaufen')),again({dataset:{do:'mount'}},{dataset:{do:'buy'}}),again({dataset:{cancel:'4'}},{dataset:{cancel:'5'}}),again({dataset:{do:''},title:'Falke'},{dataset:{do:''},title:'Geier'}),
+    again({dataset:{max:'5'}},{dataset:{fill:'5'}}),again(act('Kaufen'),act('Kaufen'),100,160),(()=>{const a=el('button',act('Kaufen')),b=el('button',act('Kaufen'));shown=[a];return tap(a,b).click})()])""")
+    assert out == [False] * 7
+
+
+def test_hall_buttons_say_what_they_do():
+    code = "const esc=String;" + cut("hud.js", "const Taps = (() => {", "for (const [k, f]") + cut("decks.js", "const deed = ", "const stairs")
+    out = run_js("const document={};" + code + """const is=a=>button(a,0,'item').match(/data-is="([^]*?)" /)[1],W='/api/titan/workshop';
+    console.log(JSON.stringify([is({name:'X',post:W,body:{do:'buy'}})!==is({name:'X',post:W,body:{do:'mount'}}),is({name:'Kaufen',post:W,body:f=>f})!==is({name:'Verkaufen',post:W,body:f=>f}),is({name:'Alles 999 Tsd.',post:W,body:f=>f})===is({name:'Alles 1 Mio.',post:W,body:f=>f})]))""")
+    assert out == [True] * 3
 
 
 # ---------- turning the phone ----------
@@ -87,6 +120,13 @@ def test_turning_with_an_open_sheet_frees_the_camera_before_the_hall_is_rebuilt(
 def test_turning_there_and_back_stays_on_the_page_of_the_first_thing():
     out = run_js(TURN + """size(360,600);hall(27,3);const first=D.ids[D.page*D.per],seen=[];for(const [w,h] of [[844,390],[360,600],[844,390],[360,600]]){size(w,h);relay();seen.push([D.page,D.ids.slice(D.page*D.per,(D.page+1)*D.per).includes(first)])}say(seen)""")
     assert out == [[2, True], [3, True], [2, True], [3, True]]
+
+
+def test_the_browser_turning_the_phone_reaches_the_hall():
+    """Runs the real listeners: without them nothing calls the function above."""
+    wired = "\n".join(re.findall(r"^addEventListener\(.*$", _read("decks.js"), re.M))
+    out = run_js(TURN.replace("const window={},addEventListener=()=>{}", "const on={},window={},addEventListener=(k,f)=>{on[k]=f}") + wired + "hall(27,1,'i9');size(844,390);on.resize?.();say([log,D.item])")
+    assert out == [["blur", "draw"], "i9"]
 
 
 def test_the_keyboard_keeps_the_shelf_and_leaving_the_field_turns_it():
