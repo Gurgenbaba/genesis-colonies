@@ -51,9 +51,11 @@ function landings(L) {
   const had = flew; flew = new Map(L.map(m => [m.movement_id, m])); if (!had) return;
   for (const [id, m] of had) { const q = flew.get(id); if (!q) oldShips = true; if (m.status !== 'returning' && (!q || q.status === 'returning') && m.mission !== 'hold' && !called.has(id)) (landed[POST[m.mission] || 'system'] ??= []).push(m); }
 }
+// Fremde Post bleibt ungelesen: der Betreff nennt das Ziel mit Koordinaten, ein Kampfbericht nur mit Namen; ein Angriff auf die eigene Welt nennt diese
+const fits = (kind, name, M) => M.some(m => name.includes(`[${bare(m.target_coords)}]`)) || kind === 'combat' && (M.some(m => m.target_name && name.includes(m.target_name)) || !G.planets.some(p => name.includes(p.name)));
 async function letters() { // naechste Karte holen. Von vielen Landungen zugleich kommen drei Berichte, der Rest zaehlt nur mit
   asking = true; try {
-    const kind = Object.keys(landed)[0]; if (kind) { const M = landed[kind]; delete landed[kind]; const r = await api(`/api/messages?category=${kind}&limit=${Math.min(20, M.length + 3)}`), since = Math.min(...M.map(m => Number(m.departure_at) || 0)), L = (r.data?.messages || []).filter(q => Number(q.created_at) >= since && !q.is_read && M.some(m => String(q.subject).includes(`[${bare(m.target_coords)}]`))).slice(0, 3); news.push(...L.map((q, i) => ({ id: q.id, M, more: i ? 0 : M.length - L.length }))); }
+    const kind = Object.keys(landed)[0]; if (kind) { const M = landed[kind]; delete landed[kind]; const r = await api(`/api/messages?category=${kind}&limit=${Math.min(20, M.length + 3)}`), since = Math.min(...M.map(m => Number(m.departure_at) || 0)), L = (r.data?.messages || []).filter(q => Number(q.created_at) >= since && !q.is_read && fits(kind, String(q.subject || ''), M)).slice(0, 3); news.push(...L.map((q, i) => ({ id: q.id, M, more: i ? 0 : M.length - L.length }))); }
     while (news.length && !news[0].d) { const q = news[0], d = (await api('/api/messages/' + q.id)).data?.message?.metadata; q.m = q.M.find(e => e.movement_id === Number(d?.fleet_id)); if (q.m) q.d = d; else news.shift(); }
   } finally { asking = false; }
 }

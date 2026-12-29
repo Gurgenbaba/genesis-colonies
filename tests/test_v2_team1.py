@@ -75,7 +75,7 @@ def test_texts_exist_in_all_languages():
 
 
 def landings(first_poll: list, second_poll: list, recalled=()):
-    code = between("const called = new Set()", "async function letters()")
+    code = between("const called = new Set()", "// Fremde Post")
     return run_js(
         f"{code};for(const q of {json.dumps(list(recalled))})called.add(q);landings({json.dumps(first_poll)});"
         f"landings({json.dumps(second_poll)});"
@@ -122,3 +122,14 @@ def test_quick_targets_and_coordinates_field():
     assert 'data-far="4:7:3"' in html and 'data-far="3:50:16"' in html
     assert 'data-far="3:50:14"' not in html, "the planet itself is no target"
     assert "$('#coord').inputMode = 'decimal'" in LIVE
+
+
+def test_report_card_leaves_other_mail_unread():
+    code = between("const fits = ", "async function letters()")
+    calls = [("combat", "Kampfbericht — Karthon"), ("combat", "Verteidigung — Heimat"), ("combat", "Kampfbericht"),
+             ("espionage", "Spionagebericht — [3:50:2]"), ("espionage", "Spionage [3:50:14]"), ("system", "Allianz-Spende")]
+    got = run_js(
+        "const bare=c=>c.replace(/[\\[\\]]/g,''),G={planets:[{name:'Heimat'}]},M=[{target_coords:'[3:50:2]',target_name:'Karthon'}];"
+        f"{code};console.log(JSON.stringify({json.dumps(calls)}.map(([k,n])=>fits(k,n,M))))"
+    )
+    assert got == [True, False, True, True, False, False]
