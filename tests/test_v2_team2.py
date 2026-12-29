@@ -395,3 +395,13 @@ def test_marking_has_its_texts_in_every_language():
             assert str(texts.get(k) or "").strip(), (path.name, k)
             assert k.startswith("v2_") or k.startswith(V2_PAGE_TEXTS["messages"]), k
         assert "%(count)s" in texts["messages.selected_count"], path.name
+
+
+def test_alarm_is_only_a_small_badge_during_a_titan_flight():
+    """The alarm bar once lay on the pause button of the flight."""
+    css = (ROOT / "static/v2/world.css").read_text(encoding="utf-8")
+    badge = css.split("body.ride #alarm:not([hidden]){", 1)[1].split("}", 1)[0]
+    assert "pointer-events:none" in badge and "right:auto" in badge and "width:auto" in badge
+    hidden = css.split("body.ride #alarm::after,", 1)[1].split("}", 1)[0]
+    assert "#alarm .keys" in hidden and "#alarm ul" in hidden and "display:none!important" in hidden
+    assert ".lid #duel" in css
