@@ -103,3 +103,10 @@ def test_a_grant_survives_the_last_piece_being_spent(game):  # noqa: F811
     assert _while_open(p.uid, lambda c: consume_inventory_item(p.uid, "container_rare", 1, conn=c),
                        lambda c: grant_inventory_item(p.uid, "container_rare", 4, conn=c)) == (True, True)
     assert _stock(p.uid, "container_rare") == 4
+
+
+def test_the_won_item_comes_with_its_picture(game):  # noqa: F811
+    p = game.player()
+    _give(p.uid, container_epic=1)
+    body = p.login().post("/api/inventory/open-container", json={"item_key": "container_epic", "amount": 1}).get_json()
+    assert body["ok"] and body["rewards"] and all(r["image"].startswith("img/") for r in body["rewards"]), "the window showed an emoji"

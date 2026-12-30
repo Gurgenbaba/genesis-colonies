@@ -695,6 +695,7 @@ def _reward_display_meta(rtype: str, rkey: str) -> Dict[str, Any]:
             "name_key": meta["name_key"],
             "rarity": meta["rarity"],
             "icon": meta["icon"],
+            **({"image": meta["image"]} if meta.get("image") else {}),
         }
     if rtype == "resource":
         icons = {"metal": "⚙️", "crystal": "💎", "fuel_cells": "🔋"}
