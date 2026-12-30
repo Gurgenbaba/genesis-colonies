@@ -50,7 +50,8 @@ def ensure_player_initiation(
             INSERT INTO player_initiation (
                 player_id, status, step_index, progress_value, target_value,
                 started_at, updated_at, completed_at
-            ) VALUES (?, ?, 0, 0, ?, ?, ?, NULL);
+            ) VALUES (?, ?, 0, 0, ?, ?, ?, NULL)
+            ON CONFLICT(player_id) DO NOTHING;
             """,
             (pid, STATUS_ACTIVE, target, now_i, now_i),
         )

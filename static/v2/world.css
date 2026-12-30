@@ -358,6 +358,9 @@ button.busy:not(.tag)::after{content:"";position:absolute;inset:auto 0 0;width:a
 /* iPhone: a field below 16px makes Safari zoom the whole page in, and it stays that way */
 @media(pointer:coarse){input:not([type=range]):not([type=checkbox]),select,textarea{font-size:16px!important}}
 /* team 1 */
+.need button{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:6px 12px;text-align:left;font-size:14px;color:var(--bad);background:#ffffff0d;border-left:3px solid var(--bad)}.need button::after{content:"\203A";font-size:20px;color:var(--gold)}.eta{margin:0;font-size:14px;color:var(--dim)}
+/* Im System liegen Welten ueber den Schildern der Flotten: ein Ziel bleibt immer antippbar */
+body[data-v=system] #labels .tag.big{z-index:1500!important}
 /* Kampffilm laedt: kleiner Hinweis unten, alles bleibt bedienbar */
 #load.off.reel{opacity:1;visibility:visible;inset:auto auto 0 50%;transform:translateX(-50%);width:max-content;max-width:94vw;margin-bottom:calc(96px + env(safe-area-inset-bottom,0px));padding:10px 18px;border-bottom:3px solid var(--gold);color:var(--ink);pointer-events:none;transition:none}#load.reel b{display:none}
 #pop .flags{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}#pop .flags b{padding:3px 8px;font-size:13px;background:#ffffff12;border-left:3px solid var(--ok)}#pop .flags .bad{border-color:var(--bad);color:#ff9aa8}
