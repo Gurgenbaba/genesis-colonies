@@ -767,7 +767,7 @@ def test_orders_the_server_knows_by_number_always_carry_one():
     got = numbers("plan.push([200,{ok:true}],'gone',[200,{ok:true}],[200,{ok:true}],[200,{ok:true}]);const u='/api/timekeeper/apply',b={domain:'build',mode:'max'};"
                   "await api(u,b);const r=await api(u,b);await api(u,b);await api(u,b);await api('/api/timekeeper/other',b);return [!!r.unsure,out.map(q=>out.indexOf(q)),out.at(-1),b.request_id||0]")
     assert got == [True, [0, 1, 1, 3, 4], None, 0], "each wanted boost has its own number, only the unanswered one is repeated"
-    assert "/\\/(tombola\\/buy|timekeeper\\/apply|shipyard\\/build|defense\\/build|api\\/exchange|trader\\/scrapyard|alliance\\/donate)$/" in LIVE
+    assert "/\\/(buildings\\/upgrade|research\\/start|tombola\\/buy|timekeeper\\/apply|shipyard\\/build|defense\\/build|api\\/exchange|trader\\/scrapyard|alliance\\/donate)$/" in LIVE
 
 
 def test_after_the_memory_of_the_server_an_unclear_order_asks_first_instead_of_buying_twice():

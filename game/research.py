@@ -972,6 +972,7 @@ def summarize_max_queueable_research_jobs(
     total_m = 0.0
     total_c = 0.0
     total_sec = 0
+    steps: List[List[int]] = []
     for i in range(jobs):
         target = from_level + i + 1
         cost_m, cost_c = get_research_payment_cost(
@@ -994,8 +995,10 @@ def summarize_max_queueable_research_jobs(
                 resolver=resolver,
             )
         )
+        steps.append([int(round(total_m)), int(round(total_c)), int(total_sec)])
     return {
         "jobs": int(jobs),
+        "steps": steps,  # what 1, 2, 3 ... levels cost and take together
         "from_level": from_level,
         "to_level": from_level + int(jobs),
         "cost_metal": int(round(total_m)),
@@ -1004,7 +1007,13 @@ def summarize_max_queueable_research_jobs(
     }
 
 
-def queue_research(player: dict, tech_key: str, user_id: Optional[int] = None, *, queue_mode: str = "single"):
+def queue_research(
+    player: dict, tech_key: str, user_id: Optional[int] = None, *, queue_mode: str = "single", levels: int = 0, once: Any = None
+):
+    """Queue one level, several with ``queue_mode="max"``, or with ``levels=n`` exactly n levels or none.
+
+    ``once`` (``game.models.ActionOnce``): the same order number is carried out once (``already_done``).
+    """
     if tech_key not in RESEARCH_TECHS:
         return False, "unknown_tech", None
 
@@ -1019,6 +1028,7 @@ def queue_research(player: dict, tech_key: str, user_id: Optional[int] = None, *
     from .options import vacation_blocks_outbound
 
     want_max = str(queue_mode or "single").strip().lower() == "max"
+    exact = 0 if want_max else max(0, int(levels or 0))
 
     conn = db()
     finished_any = False
@@ -1040,6 +1050,9 @@ def queue_research(player: dict, tech_key: str, user_id: Optional[int] = None, *
         # Lock order (GC-PG-DEADLOCK-190): planet, then player.
         lock_planet_for_update(conn, planet_id)
         lock_player_for_update(conn, uid)
+        if once is not None and once.sent_before(conn) is not None:
+            rollback(conn)
+            return False, "already_done", None
         now = time.time()
 
         from .queue_engine import finish_due_work
@@ -1067,7 +1080,7 @@ def queue_research(player: dict, tech_key: str, user_id: Optional[int] = None, *
         last_payload: Dict[str, Any] = {}
         last_reason = "unknown"
         last_fail: Any = None
-        max_attempts = 64 if want_max else 1
+        max_attempts = 64 if want_max else max(1, exact)
 
         for _ in range(max_attempts):
             cur = conn.cursor()
@@ -1195,13 +1208,20 @@ def queue_research(player: dict, tech_key: str, user_id: Optional[int] = None, *
                     tech_key,
                 )
 
-            if not want_max:
+            if not want_max and jobs_queued >= max_attempts:
                 break
 
-        if jobs_queued <= 0:
+        # An order for n levels is carried out in full or not at all: the rollback takes back debit and jobs.
+        if jobs_queued <= 0 or jobs_queued < exact:
             rollback(conn)
             return False, last_reason, last_fail
 
+        last_payload["jobs_queued"] = int(jobs_queued)
+        if len(job_ids) > 1:
+            last_payload["job_ids"] = job_ids
+        if once is not None and not once.keep(conn, last_payload):
+            rollback(conn)
+            return False, "already_done", None
         commit(conn)
 
         if queued_research:
@@ -1228,9 +1248,6 @@ def queue_research(player: dict, tech_key: str, user_id: Optional[int] = None, *
         if finished_any:
             invalidate_player_score_cache(uid)
 
-        last_payload["jobs_queued"] = int(jobs_queued)
-        if len(job_ids) > 1:
-            last_payload["job_ids"] = job_ids
         return True, "ok", last_payload
 
     except Exception:

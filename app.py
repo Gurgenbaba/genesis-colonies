@@ -12653,6 +12653,21 @@ def _queue_mode(data: Dict[str, Any]) -> str:
     return "max" if raw == "max" else "single"
 
 
+MAX_ORDER_LEVELS = 64  # as many as "max" queues at once; the queue limit is usually far lower
+
+
+def _order_levels(data: Dict[str, Any]) -> Optional[int]:
+    """How many levels a build or research order asks for: 0 = not said, None = not a usable number."""
+    raw = data.get("levels")
+    if raw is None or raw == "":
+        return 0
+    try:
+        n = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return None
+    return n if 1 <= n <= MAX_ORDER_LEVELS else None
+
+
 def _uses_action_state_diet(finish_source: str) -> bool:
     return str(finish_source or "") in (
         "api_buildings_upgrade",
@@ -15723,26 +15738,20 @@ def api_buildings_upgrade():
     user_id = int(session.get("user_id") or 0)
     if not user_id:
         return jsonify({"ok": False, "error": "not_logged_in"}), 401
-    request_id = _extract_request_id(data)
-    if request_id:
-        cached = get_idempotent_action(user_id, request_id)
-        if cached is not None:
-            if perf is not None:
-                from game.live_state import finish_action_perf, is_action_perf_debug_enabled
-
-                if is_action_perf_debug_enabled():
-                    import json as _json
-
-                    cached = dict(cached)
-                    perf_data = finish_action_perf(
-                        response_bytes=len(_json.dumps(cached, separators=(",", ":")).encode("utf-8"))
-                    )
-                    if perf_data is not None:
-                        cached["_action_perf"] = {**perf_data, "cached": True}
-            return jsonify(cached)
-
-    ok, reason, extra = queue_build({"id": user_id}, {}, building_type, queue_mode=_queue_mode(data))
-    resp = _action_json_response(
+    levels = _order_levels(data)
+    once = ActionOnce(user_id, "build", _extract_request_id(data))
+    replayed = False
+    if levels is None:
+        ok, reason, extra = False, "invalid_amount", None
+    else:
+        ok, reason, extra = queue_build(
+            {"id": user_id}, {}, building_type, queue_mode=_queue_mode(data), levels=levels, once=once
+        )
+        if not ok:
+            before = once.answer()
+            if before is not None:
+                ok, reason, extra, replayed = True, "ok", before, True
+    return _action_json_response(
         ok,
         reason,
         payload=extra if not ok else None,
@@ -15750,13 +15759,8 @@ def api_buildings_upgrade():
         finish_source="api_buildings_upgrade",
         include_panel=False,
         panel_delta_keys=[building_type] if building_type else None,
+        replayed=replayed,
     )
-    response_obj = resp.get_json()
-
-    if request_id and isinstance(response_obj, dict):
-        save_idempotent_action(user_id, request_id, response_obj)
-
-    return resp
 
 
 @app.route("/api/buildings/mine-evolve", methods=["POST"])
@@ -16157,28 +16161,26 @@ def api_research_start():
         return jsonify({"ok": False, "error": "not_logged_in"}), 401
     player_view, _buildings = ctx
 
-    user_id = int(player_view["id"])
-    request_id = _extract_request_id(data)
-    if request_id:
-        cached = get_idempotent_action(user_id, request_id)
-        if cached is not None:
-            return jsonify(cached)
-
-    ok, reason, extra = queue_research(player_view, tech_key, queue_mode=_queue_mode(data))
-    resp = _action_json_response(
+    levels = _order_levels(data)
+    once = ActionOnce(int(player_view["id"]), "research", _extract_request_id(data))
+    replayed = False
+    if levels is None:
+        ok, reason, extra = False, "invalid_amount", None
+    else:
+        ok, reason, extra = queue_research(player_view, tech_key, queue_mode=_queue_mode(data), levels=levels, once=once)
+        if not ok:
+            before = once.answer()
+            if before is not None:
+                ok, reason, extra, replayed = True, "ok", before, True
+    return _action_json_response(
         ok,
         reason,
         payload=extra if not ok else None,
         job=extra if ok else None,
         finish_source="api_research_start",
         include_panel=False,
+        replayed=replayed,
     )
-    response_obj = resp.get_json()
-
-    if request_id and isinstance(response_obj, dict):
-        save_idempotent_action(user_id, request_id, response_obj)
-
-    return resp
 
 
 @app.route("/api/research/cancel", methods=["POST"])

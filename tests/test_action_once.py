@@ -1,4 +1,4 @@
-"""One order per number, for more than fleets: shipyard, defense, Timekeeper, exchange, scrapyard, alliance donation.
+"""One order per number, for more than fleets: building, research, shipyard, defense, Timekeeper, exchange, scrapyard, alliance donation.
 
 A request may arrive although the phone already gave it up. Sent again with the same ``request_id`` it must not
 build, spend or boost a second time. Runs on SQLite, and on PostgreSQL with GC_DEADLOCK_TEST_BACKEND=postgres and
@@ -25,6 +25,11 @@ from tests.test_fleet_send_once import game as game  # noqa: F401 - the fixture
 RES = "UPDATE planets SET metal = ?, crystal = ? WHERE player_id = ?;"
 # address, order, what counts as "done once more", what makes it refused and possible again
 ACTIONS = {
+    "build": ("/api/buildings/upgrade", {"building_type": "crystal_mine", "levels": 2},
+              "SELECT COUNT(*) / 2 AS n FROM build_queue q JOIN planets p ON p.id = q.planet_id WHERE p.player_id = ? AND q.building_type = 'crystal_mine';",
+              (RES, 0, 0), (RES, 400000, 400000)),
+    "research": ("/api/research/start", {"tech_key": "energy_tech", "levels": 2},
+                 "SELECT COUNT(*) / 2 AS n FROM research_queue WHERE user_id = ? AND tech_key = 'energy_tech';", (RES, 0, 0), (RES, 400000, 400000)),
     "shipyard": ("/api/shipyard/build", {"ship_key": "falcon_interceptor", "amount": 1},
                  "SELECT COALESCE(SUM(amount), 0) AS n FROM shipyard_queue WHERE player_id = ?;", (RES, 0, 0), (RES, 400000, 400000)),
     "defense": ("/api/defense/build", {"defense_key": "slug_launcher", "amount": 2},
@@ -50,6 +55,7 @@ def act(request, game):  # noqa: F811
 
     def player():
         p = game.player(ships=100)
+        models.save_game_settings(queue_limit=9, research_queue_limit=9)
         conn = db()
         cur = conn.cursor()
         for pid in (p.home, p.colony):
