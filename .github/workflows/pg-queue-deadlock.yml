@@ -6,9 +6,11 @@ name: PostgreSQL Queue Deadlock (GC-PG-DEADLOCK-190)
 on:
   pull_request:
     paths:
+      - "app.py"
       - "game/**"
       - "migrations/**"
       - "tests/test_gc_pg_190_queue_finish_deadlock.py"
+      - "tests/test_fleet_send_once.py"
       - "tests/pg_fixtures.py"
       - ".github/workflows/pg-queue-deadlock.yml"
   workflow_dispatch:
@@ -64,3 +66,5 @@ jobs:
         run: python migrate.py
       - name: Parallel queue finish - no deadlock, no lost or doubled delivery
         run: python -m pytest -q --tb=short tests/test_gc_pg_190_queue_finish_deadlock.py
+      - name: Fleet launch - one number, one fleet, also with parallel requests
+        run: python -m pytest -q --tb=short tests/test_fleet_send_once.py
