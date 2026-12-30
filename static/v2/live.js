@@ -29,7 +29,7 @@ const WAIT = 30000; // eine Anfrage, die so lange haengt (Funkloch, Handy war im
 const SEND = '/api/fleet/send', OPEN = 'gc_v2_open_' + BOOT.player_id, unsure = new Map(), issued = new Set();
 const keyOf = (url, o) => url + G.gs?.active_planet_id + JSON.stringify(o, (k, v) => k === 'request_id' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(q => [q, v[q]])) : v);
 // Nur der Flottenstart wird lange wiedererkannt, manches andere nur zwei Minuten: danach fragt die Seite erst nach, statt still ein zweites Mal zu bauen oder zu kaufen
-const ONCE = /\/(timekeeper\/apply|shipyard\/build|defense\/build|api\/exchange|trader\/scrapyard|alliance\/donate)$/, SURE = 100000;
+const ONCE = /\/(tombola\/buy|timekeeper\/apply|shipyard\/build|defense\/build|api\/exchange|trader\/scrapyard|alliance\/donate)$/, SURE = 100000;
 const fresh = u => u && Date.now() - u.at < (u.o ? 3300000 : 600000), keepOpen = () => { try { localStorage.setItem(OPEN, JSON.stringify([...unsure].filter(q => q[1].o))); } catch { /* dann gilt sie bis zum Neuladen */ } };
 try { for (const [k, u] of JSON.parse(localStorage.getItem(OPEN)) || []) if (fresh(u)) unsure.set(k, u); } catch { /* nichts gemerkt */ }
 async function api(url, body, method) {
