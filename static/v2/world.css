@@ -422,6 +422,9 @@ body:has(#news:not([hidden])) :is(#goal,#gift,#mailask){visibility:hidden}@media
 @media(min-height:521px){#room .side{max-height:calc(100dvh - 150px - var(--al,0px));overflow:auto;overscroll-behavior:contain;box-sizing:border-box}}
 @media(max-width:820px){#room .side{max-height:calc(100dvh - 72px - var(--al,0px))}#room .side .back{margin:-12px -12px -47px 0}#room .side .go[data-do]{bottom:-10px}}
 @media(max-height:520px) and (orientation:landscape){#room .side .back{margin:-10px -12px -48px 0}#room .side{max-height:none}}
+/* team 2: quer lag der Hinweis im Season Pass auf Stufe und XP: bei vielen Werten im Kopf steht er in der Zeile der Reiter. Auf ganz kleinen Handys ist dort kein Platz: Ende und Restzeit stehen im Kopf, der ganze Satz im Hochformat */
+@media(max-height:520px) and (orientation:landscape){#deck:has(.tabs):has(.bar>:nth-child(5)) .hint.low{top:106px;right:152px;max-width:calc(100vw - 500px);padding:4px 8px}}
+@media(max-height:520px) and (max-width:820px) and (orientation:landscape){#deck:has(.tabs):has(.bar>:nth-child(5)) .hint.low{display:none}}
 /* team 2: lange Meldung im Fenster: "OK" ist immer zu sehen */
 #deck .prize{overscroll-behavior:contain}#deck .prize>.go{position:sticky;bottom:-14px;z-index:2}@media(max-width:820px),(max-height:520px){#deck .prize{padding:16px;gap:12px;max-height:80vh}#deck .prize>.go{bottom:-8px}}
 /* team 2: Angriffsalarm. Ein Streifen am oberen Rand; --al ist seine Hoehe, um die alles andere nach unten rueckt, --free der freie Platz links neben den Rohstoffen (beides setzt hud.js) */
