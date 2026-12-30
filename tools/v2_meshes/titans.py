@@ -7,9 +7,9 @@ tief im Koerper, damit beim Bewegen nie eine Luecke entsteht."""
 
 import math
 
-from kit import TAU, X90, Model, V, sec
+from kit import TAU, X90, Model, V
 from rig import Rig, ease
-from skin import Path, Skin, ball, blade, coat, eye, scale_plate, spline, tooth, vein
+from skin import Path, Skin, ball, blade, coat, eye, scale_plate, tooth, vein
 
 
 def at(m, fn, name, piv):
@@ -88,7 +88,7 @@ def crystal_wing(m, g, s, k):
         c = p0.lerp(p1, 0.5)
         mid = g.bone("skin%s%d" % (k, i), near, c + (d1 if i else V((0, 0, 1))) * 1.5)
         nu, nv = 7, 6
-        vs, W = [], []
+        vs = []
         for lay in (0.04, -0.04):
             for a in range(nv):
                 for b in range(nu):
@@ -528,7 +528,6 @@ def lens(m, r):
 
 def rogue_ai_nexus(m):
     """Maschine: jedes Stueck haengt starr an genau einem Gelenk. Zwoelf Blaetter der Huelle klappen am Aequator auf."""
-    from mathutils import Matrix
     r, g = m.r, Rig(m)
     R = 4.6
     eyes = [((-0.62, -0.02, -1), 1.35), ((0.75, 0.42, -0.75), 1.65), ((0.25, -0.72, -0.8), 0.72), ((-0.9, 0.3, 0.7), 1.2), ((0.5, -0.1, 1), 1.4)]
@@ -652,12 +651,12 @@ def rogue_ai_nexus(m):
                     m.torus("vein", 0.7, 0.04, 28, 5)
                 for i in m.around(14, 1.75):
                     m.box("plate2" if i % 2 else "blk", 0.4, 0.62, 0.3, 0.05)
-    k = 0
+    k, took = 0, []
     for i in range(40):  # Greifarme: zwei Gelenke, Zange am Ende
         d = P(r.uniform(0, TAU), r.uniform(-0.8, 0.8), 1)
-        if k == 10 or not free(d, 1.75) or any(d.dot(e) > 0.8 for e in ([] if not k else took)):
+        if k == 10 or not free(d, 1.75) or any(d.dot(e) > 0.8 for e in took):
             continue
-        took = ([] if not k else took) + [d]
+        took.append(d)
         a = d * (R + 0.05)
         t = V((0, 1, 0)).cross(d).normalized()
         b = a + (d + t * r.choice((-0.35, 0.35)) + V((0, 0.25, 0))) * 0.95
