@@ -15738,9 +15738,7 @@ def api_buildings_upgrade():
     if levels is None:
         ok, reason, extra = False, "invalid_amount", None
     else:
-        ok, reason, extra = queue_build(
-            {"id": user_id}, {}, building_type, queue_mode=_queue_mode(data), levels=levels, once=once
-        )
+        ok, reason, extra = queue_build({"id": user_id}, {}, building_type, queue_mode=_queue_mode(data), levels=levels, once=once)
         if not ok:
             before = once.answer()
             if before is not None:
