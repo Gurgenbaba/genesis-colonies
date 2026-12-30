@@ -9462,6 +9462,7 @@
   "v2_send_check": "Kalkış kontrol ediliyor",
   "v2_send_lost": "Filonun kalkıp kalkmadığı belli değil. Tekrar gönderebilirsin, yalnızca bir kez uçar.",
   "v2_sent_before": "Bu filo zaten kalktı",
+  "v2_reload": "Sayfayı yeniden yükle",
   "v2_unsure": "Yanıt yok. Tekrarlamadan önce işe yarayıp yaramadığını kontrol et.",
   "v2_started": "Emir başlatıldı",
   "v2_done": "Tamamlandı",

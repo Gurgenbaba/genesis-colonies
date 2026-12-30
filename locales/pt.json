@@ -9462,6 +9462,7 @@
   "v2_send_check": "A verificar a partida",
   "v2_send_lost": "Não é claro se a frota partiu. Pode enviá-la de novo, só voará uma vez.",
   "v2_sent_before": "Esta frota já partiu",
+  "v2_reload": "Recarregar página",
   "v2_unsure": "Sem resposta. Verifique se funcionou antes de repetir.",
   "v2_started": "Ordem iniciada",
   "v2_done": "Concluído",

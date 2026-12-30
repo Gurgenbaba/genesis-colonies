@@ -9462,6 +9462,7 @@
   "v2_send_check": "Sprawdzanie startu",
   "v2_send_lost": "Nie wiadomo, czy flota wystartowała. Możesz wysłać ją jeszcze raz, poleci tylko raz.",
   "v2_sent_before": "Ta flota już wystartowała",
+  "v2_reload": "Załaduj ponownie stronę",
   "v2_unsure": "Brak odpowiedzi. Sprawdź, czy się udało, zanim powtórzysz.",
   "v2_started": "Zlecenie rozpoczęte",
   "v2_done": "Gotowe",
