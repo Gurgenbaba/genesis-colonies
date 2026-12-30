@@ -263,8 +263,8 @@ def test_env_example_exists():
 
 
 def test_railway_infra_files_exist():
-    """Operator deploy uses railway.toml + Dockerfile + operator runbook + smoke CI."""
-    railway = ROOT / "railway.toml"
+    """Operator deploy uses .railway/railway.ts + Dockerfile + operator runbook + smoke CI."""
+    railway = ROOT / ".railway" / "railway.ts"
     dockerfile = ROOT / "Dockerfile"
     entrypoint = ROOT / "scripts" / "docker-entrypoint.sh"
     dockerignore = ROOT / ".dockerignore"
@@ -278,14 +278,17 @@ def test_railway_infra_files_exist():
     assert ci_workflow.exists()
     railway_text = railway.read_text(encoding="utf-8")
     assert "dockerfile" in railway_text.lower()
-    assert "/health" in railway_text
+    assert 'healthcheck: "/healthz"' in railway_text
     assert "watchPatterns" in railway_text
     assert "/CHANGELOG.md" in railway_text
     assert "GC_EMBEDDED_CRON" in railway_text
-    assert not any(
-        line.strip().startswith("cronSchedule")
-        for line in railway_text.splitlines()
-    )
+    assert not (ROOT / "railway.toml").exists()  # Railway stops reading it on 2027-01-01
+    uni1_text = (ROOT / ".railway" / "uni1" / "railway.ts").read_text(encoding="utf-8")
+    for text, name, branch in ((railway_text, "Genesis-Colonies", "main"), (uni1_text, "Genesis-Colonies-U2", "u2/staging-runtime")):
+        assert f'project("{name}"' in text and f'branch: "{branch}"' in text
+        assert 'builder: "DOCKERFILE"' in text and 'dockerfilePath: "Dockerfile"' in text
+        assert "variables: { managed: false }" in text  # secrets stay in Railway
+        assert "cronSchedule" not in text
     dockerignore_text = dockerignore.read_text(encoding="utf-8")
     assert "tests/" in dockerignore_text
     assert "docs/" in dockerignore_text
