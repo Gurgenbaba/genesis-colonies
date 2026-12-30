@@ -74,10 +74,10 @@ const MAT = {
   sol: new T.MeshStandardMaterial({ color: '#16264d', roughness: .16, metalness: .75, map: tex(canvas(128, 128, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#7a8499'; g.lineWidth = 3; for (let i = 0; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); } })) }),
   cy: glow('#2fc8ff', 1.75), hot: glow('#ff6a14', 2.4), grn: glow('#3cf090', 1.5), red: glow('#ff2030', 1.9), vio: glow('#9a4dff', 2.2), mag: glow('#ff3fd0', 2.2), amb: glow('#ffb52e', 2), lava: glow('#ff4a08', 3.2), ingot: std('#b4552a', .3, .9), cryst: new T.MeshStandardMaterial({ color: '#7fd8ff', emissive: '#1590e0', emissiveIntensity: .9, roughness: .12, metalness: .1 }), wht: glow('#fff0d2', 3), soil: std('#3b2a1c', 1, 0), leaf: new T.MeshStandardMaterial({ color: '#3f9a4c', roughness: .8 }),
   // Titanen: Haut, Panzer, Zaehne, Adern, Kern, Kristall
-  hide: std('#12181d', .62, .3), plate: std('#262d34', .42, .55), plate2: std('#3a434c', .46, .5), horn: std('#7b8790', .38, .15), vein: glow('#16dcd2', 2.3), core: glow('#8af4ff', 4.2),
+  hide: std('#12181d', .62, .3), plate: std('#262d34', .42, .55), plate2: std('#3a434c', .46, .5), horn: std('#7b8790', .38, .15), cape: std('#1c2454', .8, 0), vein: glow('#16dcd2', 2.3), core: glow('#8af4ff', 4.2),
   shard: new T.MeshStandardMaterial({ color: '#123a70', emissive: '#ffffff', emissiveMap: shardTex(0), emissiveIntensity: 1.5, roughness: .14, metalness: .2 }), shard2: new T.MeshStandardMaterial({ color: '#4a90c8', emissive: '#ffffff', emissiveMap: shardTex(1), emissiveIntensity: 1.7, roughness: .1, metalness: 0 }),
 };
-const ENVM = ['gun', 'blk', 'gold', 'rust', 'tan', 'ylw', 'hull', 'dark', 'acc', 'met', 'conc', 'win', 'glass', 'sol', 'hide', 'plate', 'plate2', 'horn', 'shard', 'shard2'];
+const ENVM = ['gun', 'blk', 'gold', 'rust', 'tan', 'ylw', 'hull', 'dark', 'acc', 'met', 'conc', 'win', 'glass', 'sol', 'hide', 'plate', 'plate2', 'horn', 'cape', 'shard', 'shard2'];
 
 // ---------- Baukasten: viele Teile, wenige Zeichenaufrufe ----------
 const G = {
