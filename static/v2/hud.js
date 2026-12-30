@@ -65,6 +65,17 @@ const Hud = (() => {
   // ---------- Naechstes Ziel ----------
   // Startaufgaben des Servers: eine kleine Karte fuehrt neue Spieler zum richtigen Ort
   let small = get('gc_v2_goal') === '0', step = null;
+  // "Los": beim ersten Schiff steht gleich das leichteste da (sonst glaenzt dort "Ausbauen"), bei der Flotte sagt die Meldung, was zu tun ist
+  const EASY = 'spark_drone';
+  async function start(I) {
+    const p = String(I.route || '').split('?')[0], sky = $('#nav [data-v=system]'); if (p === '/fleet' && sky) { sky.click(); return C.toast(C.t(I.hint_key)); }
+    C.goal(I); if (p !== '/shipyard') return;
+    for (let i = 0; i < 40; i++) {
+      await new Promise(f => setTimeout(f, 100)); if (!$('#room.on')) { if (i > 9) return; continue; }
+      const L = [...document.querySelectorAll('#room .strip [data-item]')], own = L.find(b => b.dataset.item === EASY); if (!own) continue; if (!L[0].classList.contains('on')) return;
+      (L.slice(1).find(b => !b.querySelector('img[style]')) || own).click(); return $('#room .strip .on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    }
+  }
   function goal(I) {
     const e = $('#goal'), on = !!I?.active && !!I.title_key; if (on && step !== null && I.step_index > step) C.toast([C.t('v2_finished'), done].join(': ')); step = on ? I.step_index : null; e.hidden = !on; if (!on) return; done = C.t(I.title_key);
     const n = Math.min(Number(I.progress) || 0, I.target), h = small ? `<button data-goal="show">${C.esc(C.t('v2_goal'))}<b>${I.step_index + 1} / ${I.step_count}</b></button>` : `<header><span>${C.esc(C.t('v2_goal'))}</span><b>${I.step_index + 1} / ${I.step_count}</b><button data-goal="hide" aria-label="${C.esc(C.t('v2_goal_hide'))}">×</button></header><h2>${C.esc(done)}</h2><p>${C.esc(C.t(I.hint_key))}</p><div>${I.target > 1 ? `<i style="--p:${n / I.target}"></i><b>${n} / ${I.target}</b>` : ''}<button data-goal="go">${C.esc(C.t('initiation_go_btn'))}</button></div>`;
@@ -160,7 +171,25 @@ const Hud = (() => {
     const b = ev.target.closest?.('#jobs button,#alarm button,.tk button,#goal button'); if (!b) return; const d = b.dataset;
     if (b.closest('#alarm') && (d.v || d.w || d.page)) { Pages.menu(false); if (Pages.on) Pages.close(); if ($('#room').classList.contains('on')) $('#room [data-close]')?.click(); } // sonst wechselt die Ansicht unsichtbar hinter Raum oder Menue
     if (more && b.closest('.keys') && !d.alarm) { more = false; alarm(null, true); } // der Knopf fuehrt weg: aufgeklappte Einzelheiten schliessen
-    if (d.goal) { if (d.goal === 'go') return C.goal($('#goal').go); small = d.goal === 'hide'; put('gc_v2_goal', small ? '0' : '1'); C.redraw(); } else if (d.tk) boost(b); else if (d.boost) { boosting = boosting === d.boost ? '' : d.boost; C.redraw(); } else if (d.orders === 'fleet') C.page('fleet'); else if (d.orders !== undefined) { toggle(d.orders === '1'); C.redraw(); } else if (d.free) C.free(d.free); else if (d.alarm === 'more') { more = !more; C.redraw(); } else if (d.alarm) { more = false; quiet = d.alarm === 'quiet' ? $('#alarm').dataset.key : ''; try { sessionStorage.setItem('gc_v2_quiet', quiet); } catch { } C.redraw(); }
+    if (d.goal) { if (d.goal === 'go') return start($('#goal').go); small = d.goal === 'hide'; put('gc_v2_goal', small ? '0' : '1'); C.redraw(); } else if (d.tk) boost(b); else if (d.boost) { boosting = boosting === d.boost ? '' : d.boost; C.redraw(); } else if (d.orders === 'fleet') C.page('fleet'); else if (d.orders !== undefined) { toggle(d.orders === '1'); C.redraw(); } else if (d.free) C.free(d.free); else if (d.alarm === 'more') { more = !more; C.redraw(); } else if (d.alarm) { more = false; quiet = d.alarm === 'quiet' ? $('#alarm').dataset.key : ''; try { sessionStorage.setItem('gc_v2_quiet', quiet); } catch { } C.redraw(); }
   });
-  return { init(c) { C = c; }, draw, goal, boost: (L, j) => head(L, j) ? boostKeys(j) : '', alarm, tick, show() { quiet = ''; C.redraw(); }, hits: id => foes.some(q => q.kind === 'attack' && q.planet === id), foes: id => foes.filter(q => q.planet === id) };
+
+  // ---------- Zurueck-Taste und Wischen am Handy: schliesst zuerst, was offen ist, statt das Spiel zu verlassen ----------
+  // Je offener Ebene liegt ein Eintrag im Verlauf. Gezaehlt wird am Bild, so macht jedes Fenster mit, ohne davon zu wissen.
+  const LAYERS = ['dialog[open]', '#menu:not([hidden])', 'body.paged', 'body.film', 'body.ride', '#duel:not([hidden])', '#sheet:not([hidden])', '#room.on', '#boss:not([hidden])', '#pop:not([hidden])', '#deck:not([hidden])', '#deck:not([hidden])>.side', '#deck:not([hidden])>.prize'];
+  const root = history.state?.gc | 0, windows = () => LAYERS.filter(q => document.querySelector(q)).length; let step_ = root, sky = '', leap = 0, gone = false;
+  const depth = () => { const v = document.body.dataset.v; if (v !== 'hall') sky = v; return root + windows() + (sky === 'system' || sky === 'orbit' ? 1 : 0); };
+  function trail() {
+    if (!C || gone || Date.now() < leap) return; const n = depth(); if (step_ > n) { leap = Date.now() + 1500; return history.go(n - step_); } while (step_ < n) history.pushState({ gc: ++step_ }, '');
+  }
+  function shut() {
+    const d = document.querySelector('dialog[open]'); if (d) { const x = d.querySelector('[data-close]'); x ? x.click() : d.close(); } else if (windows()) document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); else $('#nav [data-v=colony]')?.click();
+  }
+  addEventListener('popstate', ev => {
+    step_ = ev.state?.gc | 0; if (leap) { leap = 0; return; } if (!C) return;
+    for (let i = 0; i < 9; i++) { const n = depth(); if (n <= Math.max(step_, root)) break; shut(); if (depth() >= n) break; }
+  });
+  addEventListener('pagehide', () => { gone = true; }); addEventListener('pageshow', () => { gone = false; }); document.addEventListener('click', () => setTimeout(trail, 0));
+
+  return { init(c) { C = c; }, draw, goal, boost: (L, j) => head(L, j) ? boostKeys(j) : '', alarm, tick() { trail(); tick(); }, show() { quiet = ''; C.redraw(); }, hits: id => foes.some(q => q.kind === 'attack' && q.planet === id), foes: id => foes.filter(q => q.planet === id) };
 })();

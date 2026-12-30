@@ -327,6 +327,17 @@ def note_v2_visit(key: str, user_id: int) -> bool:
         conn.close()
 
 
+def _picture_drops(inventory: Dict[str, Any]) -> None:
+    """What a container can hold is shown with the same pictures as the items themselves, not with emojis."""
+    from .inventory_catalog import ITEM_CATALOG
+
+    for box in inventory.get("loot_drops") or []:
+        for drop in box.get("drops") or []:
+            image = (ITEM_CATALOG.get(str(drop.get("reward_key") or "")) or {}).get("image")
+            if image:
+                drop["image"] = image
+
+
 def load_v2_page(key: str, user_id: int) -> Dict[str, Any] | None:
     import time
 
@@ -356,6 +367,7 @@ def load_v2_page(key: str, user_id: int) -> Dict[str, Any] | None:
             for battle in [arena.get("active"), *(arena.get("lobby") or []), *(arena.get("mine") or [])]:
                 if isinstance(battle, dict):
                     battle.pop("rolls", None)
+            _picture_drops(out["inventory"].get("inventory") or {})
     elif key == "banned":
         out = _banned()  # opens its own connection
     elif key == "profile":

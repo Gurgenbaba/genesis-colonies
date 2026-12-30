@@ -408,3 +408,83 @@ def test_alarm_is_only_a_small_badge_during_a_titan_flight():
     hidden = css.split("body.ride #alarm::after,", 1)[1].split("}", 1)[0]
     assert "#alarm .keys" in hidden and "#alarm ul" in hidden and "display:none!important" in hidden
     assert ".lid #duel" in css
+
+
+# ---------- a new player on a phone ----------
+def css_text():
+    return (ROOT / "static/v2/world.css").read_text(encoding="utf-8")
+
+
+def test_golden_buttons_in_a_hall_keep_their_colour_on_phones():
+    """The dark background of the footer once made black text on black: Send, Simulate, Open shop."""
+    css = css_text()
+    assert "#deck .foot>*:not(.go){background-color:#060d18}" in css and "#deck .foot>*{background-color" not in css
+
+
+def test_a_room_with_many_orders_stays_on_the_screen():
+    css = css_text()
+    assert "#room .side{max-height:calc(100dvh - 72px - var(--al,0px))}" in css
+    assert "#room .side .back{position:sticky;top:0" in css and "#room .side .go[data-do]{position:sticky;bottom:" in css
+    assert "#deck .prize>.go{position:sticky;bottom:" in css and "#load.off{pointer-events:none}" in css
+
+
+def test_first_ship_goal_opens_the_easiest_ship():
+    from game.fleet_defs import SHIPS
+
+    def effort(ship):
+        need = ship.get("requirements") or {}
+        return sum((need.get("research") or {}).values()) + sum((need.get("buildings") or {}).values())
+
+    code = cut("hud.js", "const EASY = ", "\n") + "\n" + cut("hud.js", "async function start(I) {", "\n  }\n") + "\n  }"
+    easy = re.search(r"EASY = '(\w+)'", code)[1]
+    assert effort(SHIPS[easy]) == min(effort(s) for s in SHIPS.values())
+    assert 'style="filter:grayscale' in (ROOT / "static/v2/live.js").read_text(encoding="utf-8")  # how the strip marks a locked ship
+    out = run_js("""
+    const o=[];let L=[],on=true,sky=null;const strip={scrollIntoView(){o.push('sicht')}};
+    const mk=(item,locked,now)=>({dataset:{item},classList:{contains:()=>!!now},querySelector:q=>q==='img[style]'&&locked?{}:null,click(){o.push('schiff '+item)}});
+    const $=q=>q==='#room.on'?(on?{}:null):q==='#nav [data-v=system]'?{click(){o.push('system')}}:strip,document={querySelectorAll:()=>L};
+    const C={goal:I=>o.push('ziel '+I.route),toast:x=>o.push('sagt '+x),t:k=>k};
+    """ + code + """
+    const real=setTimeout;globalThis.setTimeout=f=>real(f,0);
+    (async()=>{L=[mk('',false,true),mk('mule_courier',true),mk('spark_drone',true)];await start({route:'/shipyard'});
+    L=[mk('',false,true),mk('mule_courier',false),mk('spark_drone',true)];await start({route:'/shipyard?x=1'});
+    L=[mk('',false,false),mk('mule_courier',false,true),mk('spark_drone',true)];await start({route:'/shipyard'});
+    on=false;await start({route:'/shipyard'});await start({route:'/research'});await start({route:'/fleet',hint_key:'tipp'});console.log(JSON.stringify(o))})()""")
+    assert out == ["ziel /shipyard", "schiff spark_drone", "sicht", "ziel /shipyard?x=1", "schiff mule_courier", "sicht", "ziel /shipyard", "ziel /shipyard", "ziel /research", "system", "sagt tipp"]
+
+
+def test_back_key_closes_what_is_open_before_it_leaves_the_game():
+    code = cut("hud.js", "const LAYERS = ", "document.addEventListener('click', () => setTimeout(trail, 0));")
+    out = run_js("""
+    let open=[],view='colony',pop,o=[];const stack=[null];let pos=0;
+    const history={get state(){return stack[pos]},pushState(s){stack.length=++pos;stack.push(s)},go(n){pos+=n;queueMicrotask(()=>pop({state:stack[pos]}))}};
+    const nav={click(){view='colony'}},$=q=>q==='#nav [data-v=colony]'?nav:null,addEventListener=(k,f)=>{if(k==='popstate')pop=f};
+    class KeyboardEvent{constructor(k,x){this.key=x.key}}
+    const document={querySelector:q=>open.includes(q)?{}:null,addEventListener(){},body:{get dataset(){return {v:open.includes('#deck:not([hidden])')?'hall':view}},dispatchEvent(e){if(e.key==='Escape')o.push('zu '+open.pop())}}};let C={};
+    """ + code + """
+    const back=async()=>{if(!pos){o.push('verlassen');return}pos--;pop({state:stack[pos]});await null},say=()=>o.push(pos);
+    (async()=>{open=['#room.on','#sheet:not([hidden])'];trail();say();await back();await back();say();await back();
+    view='system';trail();open=['#deck:not([hidden])'];trail();say();await back();o.push(view);await back();o.push(view);say();
+    open=['#room.on'];trail();say();open=[];trail();await null;await null;trail();say();
+    open=['body.ride'];const keep=document.body.dispatchEvent;document.body.dispatchEvent=()=>o.push('pause');trail();await back();trail();say();console.log(JSON.stringify(o))})()""")
+    assert out == [2, "zu #sheet:not([hidden])", "zu #room.on", 0, "verlassen", 2, "zu #deck:not([hidden])", "system", "colony", 0, 1, 0, "pause", 1]
+
+
+def test_hall_opens_by_itself_when_the_network_is_back():
+    code = cut("decks.js", "function again(key, arg, my) {", "\n}\n") + "\n}"
+    out = run_js("""
+    let run=5,then=null,busy=false,time=1e6;const o=[];Date.now=()=>time;const nav={onLine:false};Object.defineProperty(globalThis,'navigator',{value:nav,configurable:true});
+    const document={body:{matches:()=>busy}},open=k=>o.push(k),addEventListener=(k,f)=>{then=f};
+    """ + code + """
+    again('auction',0,5);then();again('shop',0,5);run=6;then();again('pass',0,6);busy=true;then();busy=false;again('fame',0,6);time+=31000;then();then=null;nav.onLine=true;again('chat',0,6);o.push(then);console.log(JSON.stringify(o))""")
+    assert out == ["auction", None]
+
+
+def test_container_contents_are_shown_with_pictures():
+    from game.v2_pages import _picture_drops
+
+    data = {"loot_drops": [{"drops": [{"reward_key": "booster_build_5m", "icon": "x"}, {"reward_key": "container_rare"}, {"reward_key": "unknown"}, {}]}, {}]}
+    _picture_drops(data)
+    drops = data["loot_drops"][0]["drops"]
+    assert [bool(d.get("image")) for d in drops] == [True, True, False, False]
+    _picture_drops({})
