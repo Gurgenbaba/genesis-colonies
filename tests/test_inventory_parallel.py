@@ -120,3 +120,24 @@ def test_every_item_has_a_picture_that_exists():
     static = Path(__file__).resolve().parents[1] / "static"
     bare = [k for k, v in ITEM_CATALOG.items() if k != "placeholder_special_item" and not (v.get("image") and (static / v["image"]).is_file())]
     assert not bare
+
+
+def test_two_rewards_at_once_both_count(game):  # noqa: F811
+    from game.alliance import _grant_alliance_xp, create_alliance
+    from game.battle_pass import credit_xp
+
+    p = game.player()
+    conn = db()
+    create_alliance("PARX", "Parallel XP", p.uid, conn=conn)
+    conn.commit()
+    aid = int(conn.execute("SELECT id FROM alliances WHERE tag = 'PARX';").fetchone()["id"])
+    before = int(conn.execute("SELECT alliance_xp FROM alliances WHERE id = ?;", (aid,)).fetchone()["alliance_xp"] or 0)
+    assert credit_xp(p.uid, 5, conn=conn)["granted"], "a season is running"
+    conn.commit()
+    conn.close()
+    a, b = _while_open(p.uid, lambda c: credit_xp(p.uid, 100, conn=c), lambda c: credit_xp(p.uid, 30, conn=c))
+    assert (a["xp"], b["xp"]) == (105, 135)
+    _while_open(p.uid, lambda c: _grant_alliance_xp(c, aid, 100), lambda c: _grant_alliance_xp(c, aid, 30))
+    conn = db()
+    assert int(conn.execute("SELECT alliance_xp FROM alliances WHERE id = ?;", (aid,)).fetchone()["alliance_xp"]) == before + 130
+    conn.close()

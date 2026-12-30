@@ -2274,22 +2274,22 @@ def donate_to_alliance(player_id: int, resource: str, amount: int, conn=None, on
 
 
 def _grant_alliance_xp(conn, alliance_id: int, xp: int) -> None:
-    cur = conn.cursor()
-    cur.execute(
-        "SELECT alliance_xp FROM alliances WHERE id = ? LIMIT 1;",
-        (int(alliance_id),),
+    # Added by the database, then read back under the row lock: two members donate at the same moment.
+    conn.execute(
+        "UPDATE alliances SET alliance_xp = COALESCE(alliance_xp, 0) + ? WHERE id = ?;",
+        (max(0, int(xp)), int(alliance_id)),
     )
-    row = cur.fetchone()
+    row = conn.execute("SELECT alliance_xp FROM alliances WHERE id = ? LIMIT 1;", (int(alliance_id),)).fetchone()
     if not row:
         return
-    new_xp = int(row["alliance_xp"] or 0) + max(0, int(xp))
+    new_xp = int(row["alliance_xp"] or 0)
     new_level = alliance_level_from_xp(new_xp)
     conn.execute(
         """
-        UPDATE alliances SET alliance_xp = ?, alliance_level = ?, updated_at = ?
+        UPDATE alliances SET alliance_level = ?, updated_at = ?
         WHERE id = ?;
         """,
-        (new_xp, new_level, _now(), int(alliance_id)),
+        (new_level, _now(), int(alliance_id)),
     )
 
 

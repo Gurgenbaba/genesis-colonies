@@ -1300,16 +1300,19 @@ def credit_xp(
     if ts < float(season["starts_at"]) or (season["ends_at"] and ts > float(season["ends_at"])):
         return {"granted": False, "reason": "season_inactive"}
 
-    progress = _ensure_player_row(int(player_id), int(season["id"]), conn=conn, now=ts)
-    new_xp = int(progress["xp"]) + amt
+    _ensure_player_row(int(player_id), int(season["id"]), conn=conn, now=ts)
+    # Added by the database, then read back under the row lock: a parallel reward must not overwrite this one.
+    where = (int(player_id), int(season["id"]))
+    conn.execute("UPDATE player_battle_pass SET xp = xp + ? WHERE player_id = ? AND season_id = ?;", (amt, *where))
+    new_xp = int(conn.execute("SELECT xp FROM player_battle_pass WHERE player_id = ? AND season_id = ?;", where).fetchone()["xp"])
     new_level = _level_from_xp(new_xp, int(season["xp_per_level"]), int(season["max_level"]))
     conn.execute(
         """
         UPDATE player_battle_pass
-        SET xp = ?, level = ?, updated_at = ?
+        SET level = ?, updated_at = ?
         WHERE player_id = ? AND season_id = ?;
         """,
-        (new_xp, new_level, ts, int(player_id), int(season["id"])),
+        (new_level, ts, *where),
     )
     return {
         "granted": True,
