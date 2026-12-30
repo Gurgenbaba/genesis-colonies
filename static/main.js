@@ -4418,6 +4418,70 @@
     );
   }
 
+  // How many levels one order asks for: the number stands between "+1" and "MAX", the go button then says "+3".
+  function renderOrderLevelsInput(preview) {
+    const max = Math.max(0, Math.floor(Number(preview?.jobs ?? preview) || 0));
+    const label = t("progression_btn_max_queue_aria", "Maximal %(n)s Stufen anreihen").replace("%(n)s", fmtNumber(max));
+    return (
+      `<input type="text" inputmode="numeric" autocomplete="off" maxlength="2" class="gc-bld-head-levels" data-order-levels` +
+      ` value="1" data-max="${max}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}"${max < 2 ? " hidden" : ""}>`
+    );
+  }
+
+  function orderLevelsInput(el) {
+    return el?.closest?.(".gc-bld-card-head-action-group")?.querySelector("[data-order-levels]") || null;
+  }
+
+  function orderLevels(el) {
+    const input = orderLevelsInput(el);
+    if (!input || input.hidden) return 1;
+    return Math.max(1, Math.min(Number(input.dataset.max) || 1, parseInt(input.value, 10) || 1));
+  }
+
+  function showOrderLevels(input) {
+    const label = input?.closest(".gc-bld-card-head-action-group")?.querySelector(".gc-bld-head-action-btn--plus-one .gc-bld-head-action-label");
+    const n = orderLevels(input);
+    if (label) label.textContent = n > 1 ? `+${n}` : t("progression_btn_plus_one", "+1");
+  }
+
+  function resetOrderLevels(el) {
+    const input = orderLevelsInput(el);
+    if (!input) return;
+    input.value = "1";
+    showOrderLevels(input);
+  }
+
+  function syncOrderLevels(cell, max) {
+    const input = cell.querySelector("[data-order-levels]");
+    if (!input) return;
+    const label = t("progression_btn_max_queue_aria", "Maximal %(n)s Stufen anreihen").replace("%(n)s", fmtNumber(max));
+    input.dataset.max = String(max);
+    input.hidden = max < 2;
+    input.title = label;
+    input.setAttribute("aria-label", label);
+    if (document.activeElement !== input) input.value = String(orderLevels(input));
+    showOrderLevels(input);
+  }
+
+  document.addEventListener("input", (e) => {
+    const input = e.target.closest?.("[data-order-levels]");
+    if (!input) return;
+    const digits = input.value.replace(/\D/g, "");
+    input.value = digits && Number(digits) > (Number(input.dataset.max) || 1) ? input.dataset.max : digits;
+    showOrderLevels(input);
+  });
+  document.addEventListener("focusin", (e) => e.target.closest?.("[data-order-levels]")?.select());
+  document.addEventListener("focusout", (e) => {
+    const input = e.target.closest?.("[data-order-levels]");
+    if (input) input.value = String(orderLevels(input));
+  });
+  document.addEventListener("keydown", (e) => {
+    const input = e.key === "Enter" && e.target.closest?.("[data-order-levels]");
+    if (!input) return;
+    e.preventDefault();
+    input.closest(".gc-bld-card-head-action-group")?.querySelector(".gc-bld-head-action-btn--plus-one")?.click();
+  });
+
   function renderPlusOneActionBtn(extraClass, attrName, attrValue, href, actionLabel, idAttr) {
     const idHtml = idAttr ? ` id="${escapeHtml(idAttr)}"` : "";
     return (
@@ -4461,6 +4525,7 @@
     return (
       `<div class="gc-bld-card-head-action-group">` +
       renderPlusOneActionBtn("btn-research", "data-tech-key", key, href, actionLabel) +
+      renderOrderLevelsInput(tech.max_queue_preview || tech.max_queueable) +
       renderMaxQueueActionBtn("btn-research", "data-tech-key", key, tech.max_queue_preview || { jobs: tech.max_queueable }, "research") +
       `</div>`
     );
@@ -4509,6 +4574,7 @@
             maxBtn.removeAttribute("data-max-preview");
           }
           maxBtn.disabled = n < 1;
+          syncOrderLevels(cell, n);
           if (n < 1) maxBtn.setAttribute("aria-disabled", "true");
           else maxBtn.removeAttribute("aria-disabled");
         }
@@ -4564,6 +4630,7 @@
     return (
       `<div class="gc-bld-card-head-action-group">` +
       renderPlusOneActionBtn("btn-upgrade", "data-building", key, href, actionLabel, btnId) +
+      renderOrderLevelsInput(b.max_queue_preview || b.max_queueable) +
       renderMaxQueueActionBtn("btn-upgrade", "data-building", key, b.max_queue_preview || { jobs: b.max_queueable }, "building") +
       `</div>`
     );
@@ -4615,6 +4682,7 @@
             maxBtn.removeAttribute("data-max-preview");
           }
           maxBtn.disabled = n < 1;
+          syncOrderLevels(cell, n);
           if (n < 1) maxBtn.setAttribute("aria-disabled", "true");
           else maxBtn.removeAttribute("aria-disabled");
         }
@@ -45506,8 +45574,9 @@
           const json = await GC.fetchGameAction("/api/buildings/upgrade", {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify({ building_type: buildingType, tab, request_id: newRequestId() }),
+            body: JSON.stringify({ building_type: buildingType, tab, levels: orderLevels(upgradeEl), request_id: newRequestId() }),
           });
+          if (json.ok) resetOrderLevels(upgradeEl);
           applyActionState(json, json.ok ? "upgrade_success" : "upgrade_error");
           if (!json.ok) {
             showNotify(mapActionError(json.reason, json.payload), "error");
@@ -45537,8 +45606,9 @@
           const json = await GC.fetchGameAction("/api/research/start", {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify({ tech_key: techKey, request_id: newRequestId() }),
+            body: JSON.stringify({ tech_key: techKey, levels: orderLevels(researchLink), request_id: newRequestId() }),
           });
+          if (json.ok) resetOrderLevels(researchLink);
           applyActionState(json, json.ok ? "research_start_success" : "research_start_error");
           if (!json.ok) {
             showNotify(mapActionError(json.reason, json.payload), "error");

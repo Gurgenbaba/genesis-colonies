@@ -403,6 +403,36 @@ ITEM_CATALOG: Dict[str, Dict[str, Any]] = {
     },
 }
 
+# Items without artwork of their own borrow the picture of what they stand for (V2 shows its 3D model), never an emoji.
+_BORROWED_IMAGES: Dict[str, str] = {
+    "img/pass/prod_boost.webp": "booster_shipyard_15m booster_shipyard_1h",
+    "img/pass/energy.webp": "booster_energy_surge_24h booster_energy_50",
+    "img/pass/expedition_ticket.webp": "booster_expedition_loot_25_24h",
+    "img/pass/dark_matter.webp": "fragment_quantum mythic_ancient_nexus",
+    "img/pass/genesis_accelerator.webp": "fragment_genesis mythic_genesis_core",
+    "img/pass/hyperdrive_protocol.webp": "utility_fleet_instant_recall",
+    "img/pass/combat_order.webp": "utility_fleet_queue_plus_1",
+    "img/pass/research_booster.webp": "research_instant_level",
+    "img/pass/spy.webp": "utility_alien_scanner utility_pirate_scanner utility_anomaly_scanner",
+    "img/pass/xp.webp": "evo_planet_xp_250 evo_planet_xp_500 evo_planet_xp_5000 evo_planet_xp_50000",
+    "img/lootboxes/Generic_Supply_Container.webp": "booster_container_luck_24h",
+    "img/collectibles/fleet_hyperdrive_module.webp": "booster_fleet_speed_25_24h",
+    "img/collectibles/fleet_computer.webp": "utility_repair_drone",
+    "img/collectibles/fleet_nav_chip.webp": "expo_star_chart",
+    "img/collectibles/fragment_alien.webp": "expo_alien_relic",
+    "img/collectibles/fragment_artifact_alpha.webp": "artifact_core_fragment",
+    "img/collectibles/fragment_wreck_hull.webp": "story_scrap_token",
+    "img/collectibles/fragment_dna_common.webp": "dna_core_common",
+    "img/collectibles/fragment_dna_rare.webp": "dna_core_rare",
+    "img/collectibles/fragment_dna_epic.webp": "dna_core_epic",
+    "img/res/Ferronit.webp": "resource_pack_ferronit",
+    "img/res/Crytite.webp": "resource_pack_crytite",
+    "img/res/Brennzellen.webp": "resource_pack_fuel fleet_fuel_optimizer",
+}
+for _image, _keys in _BORROWED_IMAGES.items():
+    for _key in _keys.split():
+        ITEM_CATALOG[_key].setdefault("image", _image)
+
 # Attach shared Pass Relic art to build / research / production boosters.
 for _key, _spec in ITEM_CATALOG.items():
     if not isinstance(_spec, dict):

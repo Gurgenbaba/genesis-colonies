@@ -1691,8 +1691,8 @@ body.gc-body-ingame.gc-has-planet-landscape button.gc-nav-link.gc-nav-submenu-to
   }
 
   .gc-layout--dual .gc-building-grid .gc-bld-card-hero{
-    min-height: 72px;
-    max-height: 96px;
+    min-height: 98px;
+    max-height: 98px;
   }
 
   .gc-layout--dual .gc-building-grid .gc-bld-card-hero-title{
@@ -10412,6 +10412,42 @@ body.gc-building-tech-open{
 
 .gc-bld-card-head-action-group .gc-bld-head-action-btn--plus-one{
   border-right: 1px solid rgba(70, 229, 255, 0.22);
+}
+
+.gc-bld-head-levels{
+  width: 30px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid rgba(70, 229, 255, 0.22);
+  border-radius: 0;
+  background: rgba(3, 8, 18, 0.95);
+  color: #e6f8ff;
+  font: 700 0.8rem/1 "JetBrains Mono", monospace;
+  text-align: center;
+}
+.gc-bld-head-levels[hidden]{ display: none; }
+.gc-bld-card-hero-action-slot .gc-bld-card-head-action-group:has(.gc-bld-head-levels:not([hidden])) .gc-bld-head-action-btn--plus-one{
+  width: 31px;
+  min-width: 31px;
+}
+.gc-bld-card-hero-action-slot .gc-bld-card-head-action-group:has(.gc-bld-head-levels:not([hidden])) .gc-bld-head-action-btn--queue-max{
+  min-width: 44px;
+  padding: 0 2px;
+  letter-spacing: 0;
+}
+.gc-bld-card-hero-action-slot .gc-bld-head-levels{ width: 24px; }
+/* Narrow card: the name keeps its own line above the buttons instead of shrinking to one letter. */
+.gc-bld-card-hero-title:has(.gc-bld-head-levels:not([hidden])){
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 2px;
+}
+.gc-bld-card-hero-title:has(.gc-bld-head-levels:not([hidden])) > .gc-bld-card-title-wrap{ flex: 1 1 88px; }
+.gc-bld-head-levels:focus{
+  outline: 1px solid rgba(70, 229, 255, 0.85);
+  outline-offset: -1px;
 }
 
 .gc-bld-head-action-btn--plus-one .gc-bld-head-action-label{
