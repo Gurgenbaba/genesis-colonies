@@ -29,7 +29,8 @@ const Hud = (() => {
   let C, prev = null, planet = 0, seen = '', quiet = (() => { try { return sessionStorage.getItem('gc_v2_quiet') || ''; } catch { return ''; } })(), near = [], asked = 0, ctx = null, siren = 0, title = document.title, foes = [];
   const $ = (s, r = document) => r.querySelector(s), box = () => $('#jobs'), KEY = 'gc_v2_orders', LANES = ['build', 'tech', 'orbital_shipyard', 'defense_factory', 'barracks', 'fly'], FULL = 6;
   const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
-  let wide = get(KEY) === null ? innerWidth > 820 && innerHeight > 520 : get(KEY) === '1', inHall = false, open = wide; // in Raeumen startet die Leiste schmal, dort stehen Dinge dahinter
+  const slim = () => innerWidth <= 820 || innerHeight <= 520; // am Handy verdeckt die offene Liste die Szene: sie klappt mit jedem Wechsel der Ansicht zu
+  let wide = !slim() && get(KEY) !== '0', inHall = false, open = wide; // in Raeumen startet die Leiste schmal, dort stehen Dinge dahinter
 
   // ---------- Bauschleife ----------
   const lane = k => k === 'build' ? C.t('v2_lane_build') : k === 'tech' ? C.t('v2_lane_tech') : k === 'fly' ? C.t('v2_lane_fly') : C.building(k);
@@ -55,7 +56,8 @@ const Hud = (() => {
     const h = `<button class="head" data-orders="${open ? 0 : 1}" aria-expanded="${open}"><span>${C.esc(C.t('v2_orders'))}</span><b>${J.length}</b></button>${rows}`;
     e.classList.toggle('open', open); e.classList.toggle('none', !J.length); if (e.dataset.h !== h) { const y = e.scrollTop; e.innerHTML = h; e.dataset.h = h; e.scrollTop = y; }
   }
-  function toggle(v) { if (C.hall()) inHall = v; else { wide = v; put(KEY, v ? '1' : '0'); } }
+  function toggle(v) { if (C.hall()) inHall = v; else { wide = v; if (!slim()) put(KEY, v ? '1' : '0'); } }
+  function fold() { if (slim()) wide = false; }
   // was seit dem letzten Stand fertig wurde oder ankam
   function news(J) {
     const now = C.now(), here = C.planet(); if (prev && planet === here) for (const j of prev) if (j.active && j.end <= now + 2 && !J.some(q => q.id === j.id)) { C.toast(j.kind === 'fly' ? `${C.t(j.back ? 'v2_fleet_back' : 'v2_fleet_there')}: ${j.name}` : `${C.t('v2_finished')}: ${j.name}${j.lvl ? ` ${j.lvl}` : j.amount > 1 ? ` ×${C.fmt(j.amount)}` : ''}`); if (j.kind !== 'fly') { Voice.tone('gain'); const e = box(); e.classList.remove('done'); e.offsetWidth; e.classList.add('done'); } break; }
@@ -192,5 +194,5 @@ const Hud = (() => {
   });
   for (const k of ['pagehide', 'gc-lost']) addEventListener(k, () => { gone = true; }); /* gleich wird neu geladen: keine Schritte mehr anlegen */ addEventListener('pageshow', () => { gone = false; }); document.addEventListener('click', () => setTimeout(trail, 0));
 
-  return { init(c) { C = c; }, draw, goal, boost: (L, j) => head(L, j) ? boostKeys(j) : '', alarm, tick() { trail(); tick(); }, show() { quiet = ''; C.redraw(); }, hits: id => foes.some(q => q.kind === 'attack' && q.planet === id), foes: id => foes.filter(q => q.planet === id) };
+  return { init(c) { C = c; }, draw, fold, goal, boost: (L, j) => head(L, j) ? boostKeys(j) : '', alarm, tick() { trail(); tick(); }, show() { quiet = ''; C.redraw(); }, hits: id => foes.some(q => q.kind === 'attack' && q.planet === id), foes: id => foes.filter(q => q.planet === id) };
 })();
