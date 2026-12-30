@@ -520,3 +520,19 @@ innerWidth=1280;innerHeight=800;toggle(true);fold();out.desk=wide;out.kept=saved
     assert "#deck .foot .go{flex:0 1 auto;max-width:100%;white-space:normal}" in css
     assert re.search(r"\.tag\.big:not\(\.node,\.cell\) span\{[^}]*white-space:normal", css), "a long name on the map wraps"
     assert "#deck .foot:has(.go~.go~.go) .go{flex:1 1 40%;" in css, "four buttons share two rows, the boards stay free"
+
+
+def test_halls_leave_the_tabs_free_on_phones():
+    """Sideways the star map uses the width and the building stage puts its tabs on the left; upright the map fits the free space."""
+    halls, world, decks = (_read(f"{name}.js") for name in ("halls", "world", "decks"))
+    assert "SX = flat() ? clamp(" in halls and "(it.x - cx) * SX" in halls
+    assert "H.lid = up" in halls and "Halls.now?.lid" in world
+    assert "' post'" in decks and "#deck .tabs.post{flex-direction:column" in _read("world.css")
+
+
+def test_descriptions_explain_in_words_not_formulas():
+    import json
+
+    for name in ("de", "en", "es", "fr", "pl", "pt", "ru", "tr"):
+        texts = json.loads((V2.parents[1] / "locales" / f"{name}.json").read_text(encoding="utf-8"))
+        assert not [key for key, text in texts.items() if key.startswith("desc_") and ("^" in text or "∝" in text)], name
