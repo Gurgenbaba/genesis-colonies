@@ -13597,14 +13597,17 @@ def api_fleet_send():
         return ok, reason, result
 
     ok, reason, result = _fleet_write_transaction(_send_once)
-    if not ok and reason == "fleet_already_sent" and result is None:
-        # The parallel launch came from another planet and was first; its answer is committed now.
+    if not ok and send_number and not (reason == "fleet_already_sent" and result):
+        # A parallel launch with this number may have been first and committed now. It is also the likely cause of
+        # a refusal: it took the last fleet slot, the ships or the fuel.
         conn = db()
         try:
-            result = find_action_in_tx(conn, user_id, "fleet_send", send_number)
+            sent_before = find_action_in_tx(conn, user_id, "fleet_send", send_number)
         finally:
             conn.close()
-        if result is None:
+        if sent_before is not None:
+            reason, result = "fleet_already_sent", sent_before
+        elif reason == "fleet_already_sent":
             reason, result = "lock_busy", {"retry": True}
 
     if (ok or reason == "fleet_already_sent") and result:

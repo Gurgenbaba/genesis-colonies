@@ -153,7 +153,8 @@ def test_parallel_requests_launch_one_fleet(game, two_planets):
         assert sum(not d.get("replayed") for d in done) == 1
         assert {d["data"]["fleet"]["id"] for d in done} == {p.flying()[-1]}
         # A request may at worst have been told to try again; doing so launches nothing.
-        assert all(r.get_json().get("reason") == "lock_busy" for r in got if not r.get_json()["ok"])
+        refused = [r.get_json().get("error") for r in got if not r.get_json()["ok"]]
+        assert set(refused) <= {"lock_busy"}, refused
         assert p.send(f"same-{turn}").get_json()["replayed"] is True and len(p.flying()) == before + 1
 
 
@@ -166,6 +167,17 @@ def test_the_other_planet_was_first(game, monkeypatch):
     second = p.send("race", origin=p.colony).get_json()
     assert second["ok"] and second["replayed"] is True
     assert len(p.flying()) == 1 and p.ships(p.colony) == 6, "nothing left the second planet"
+
+
+def test_refused_because_the_first_launch_took_everything(game, monkeypatch):
+    """The parallel launch used the last ships (or slot): the answer is that launch, not a refusal."""
+    p = game.player(ships=1)
+    assert p.send("last").get_json()["ok"]
+    look, blind = game.app.find_action_in_tx, [True]
+    monkeypatch.setattr(game.app, "find_action_in_tx", lambda *a: None if blind and blind.pop() else look(*a))
+    again = p.send("last").get_json()
+    assert again["ok"] and again["replayed"] is True and len(p.flying()) == 1
+    assert p.send("other").get_json()["ok"] is False, "another order is still refused"
 
 
 def test_a_refused_attempt_does_not_burn_the_number(game):
