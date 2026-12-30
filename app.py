@@ -4249,8 +4249,6 @@ def _inventory_open_action_ok_response(
     user_id: int,
     reason: str,
     payload: Dict[str, Any],
-    *,
-    request_id: str = "",
 ):
     """GC-PERF-INVENTORY-OPEN-009 — compact post-open response.
 
@@ -4282,8 +4280,6 @@ def _inventory_open_action_ok_response(
         "containers": containers,
     }
     resp.update(payload)
-    if request_id:
-        save_idempotent_action(user_id, request_id, resp)
     return jsonify(resp)
 
 
@@ -4409,10 +4405,7 @@ def api_inventory_open_container():
         amount = 0
 
     request_id = _extract_request_id(data)
-    if request_id:
-        cached = get_idempotent_action(user_id, request_id)
-        if cached is not None:
-            return jsonify(cached)
+    once = ActionOnce(user_id, "container_open", request_id)
 
     from game.inventory import inventory_schema_ready, open_containers, run_inventory_mutation
     from game.planet_evolution.repository import get_context_planet
@@ -4430,7 +4423,7 @@ def api_inventory_open_container():
 
     try:
         ok, reason, result = run_inventory_mutation(
-            lambda conn: open_containers(user_id, planet_id, item_key, amount, conn=conn)
+            lambda conn: open_containers(user_id, planet_id, item_key, amount, conn=conn), once=once
         )
     except Exception:
         return _inventory_action_error_response(
@@ -4460,8 +4453,8 @@ def api_inventory_open_container():
             "container_name_key": result.get("container_name_key") or "",
             "container_rarity": result.get("container_rarity") or "common",
             "container_image": result.get("container_image") or "",
+            **({"replayed": True} if result.get("replayed") else {}),
         },
-        request_id=request_id,
     )
 
 
@@ -4482,10 +4475,7 @@ def api_inventory_use_item():
         amount = 0
 
     request_id = _extract_request_id(data)
-    if request_id:
-        cached = get_idempotent_action(user_id, request_id)
-        if cached is not None:
-            return jsonify(cached)
+    once = ActionOnce(user_id, "item_use", request_id)
 
     from game.inventory import inventory_schema_ready, run_inventory_mutation
     from game.inventory_use import deposit_timekeeper_domain, use_inventory_item
@@ -4505,13 +4495,13 @@ def api_inventory_use_item():
     try:
         if deposit_domain:
             ok, reason, result = run_inventory_mutation(
-                lambda conn: deposit_timekeeper_domain(user_id, deposit_domain, conn=conn)
+                lambda conn: deposit_timekeeper_domain(user_id, deposit_domain, conn=conn), once=once
             )
         elif not item_key:
             return _inventory_action_error_response(user_id, "missing_item", "inventory_use")
         else:
             ok, reason, result = run_inventory_mutation(
-                lambda conn: use_inventory_item(user_id, planet_id, item_key, amount, conn=conn)
+                lambda conn: use_inventory_item(user_id, planet_id, item_key, amount, conn=conn), once=once
             )
     except Exception:
         return _inventory_action_error_response(
@@ -4531,8 +4521,8 @@ def api_inventory_use_item():
             "effects": result.get("effects") or [],
             "consumed": result.get("consumed") or 0,
             "item_key": result.get("item_key") or item_key,
+            **({"replayed": True} if result.get("replayed") else {}),
         },
-        request_id=request_id,
     )
 
 
@@ -4704,10 +4694,7 @@ def api_inventory_craft():
         amount = 0
 
     request_id = _extract_request_id(data)
-    if request_id:
-        cached = get_idempotent_action(user_id, request_id)
-        if cached is not None:
-            return jsonify(cached)
+    once = ActionOnce(user_id, "item_craft", request_id)
 
     from game.inventory import inventory_schema_ready, run_inventory_mutation
     from game.inventory_use import craft_inventory_item
@@ -4723,7 +4710,7 @@ def api_inventory_craft():
 
     try:
         ok, reason, result = run_inventory_mutation(
-            lambda conn: craft_inventory_item(user_id, recipe_key, amount, conn=conn)
+            lambda conn: craft_inventory_item(user_id, recipe_key, amount, conn=conn), once=once
         )
     except Exception:
         return _inventory_action_error_response(
@@ -4743,8 +4730,8 @@ def api_inventory_craft():
             "crafted": result.get("crafted") or 0,
             "output_key": result.get("output_key") or recipe_key,
             "output_amount": result.get("output_amount") or 0,
+            **({"replayed": True} if result.get("replayed") else {}),
         },
-        request_id=request_id,
     )
 
 
@@ -4763,10 +4750,7 @@ def api_inventory_exchange():
         amount = 0
 
     request_id = _extract_request_id(data)
-    if request_id:
-        cached = get_idempotent_action(user_id, request_id)
-        if cached is not None:
-            return jsonify(cached)
+    once = ActionOnce(user_id, "item_exchange", request_id)
 
     from game.inventory import inventory_schema_ready, run_inventory_mutation
     from game.inventory_use import exchange_inventory_item
@@ -4782,7 +4766,7 @@ def api_inventory_exchange():
 
     try:
         ok, reason, result = run_inventory_mutation(
-            lambda conn: exchange_inventory_item(user_id, recipe_key, amount, conn=conn)
+            lambda conn: exchange_inventory_item(user_id, recipe_key, amount, conn=conn), once=once
         )
     except Exception:
         return _inventory_action_error_response(
@@ -4801,8 +4785,8 @@ def api_inventory_exchange():
             "effect": result.get("effect") or {},
             "exchanged": result.get("exchanged") or 0,
             "exchange": result.get("exchange") or {},
+            **({"replayed": True} if result.get("replayed") else {}),
         },
-        request_id=request_id,
     )
 
 
@@ -4858,10 +4842,7 @@ def api_case_battles_create():
 
     data = request.get_json(silent=True) or {}
     request_id = _extract_request_id(data)
-    if request_id:
-        cached = get_idempotent_action(user_id, request_id)
-        if cached is not None:
-            return jsonify(cached)
+    once = ActionOnce(user_id, "case_battle_create", request_id)
 
     from game.case_battles import case_battles_schema_ready, create_battle
     from game.inventory import run_inventory_mutation
@@ -4892,7 +4873,8 @@ def api_case_battles_create():
                 visibility=visibility,
                 player_limit=player_limit,
                 conn=c,
-            )
+            ),
+            once=once,
         )
     except Exception:
         return _inventory_action_error_response(
@@ -4906,8 +4888,7 @@ def api_case_battles_create():
         user_id,
         reason,
         "case_battles_create",
-        {"battle": result},
-        request_id=request_id,
+        {"battle": result, **({"replayed": True} if (result or {}).get("replayed") else {})},
     )
 
 
@@ -4946,11 +4927,13 @@ def api_case_battles_join():
     try:
         if battle_id <= 0 and join_code:
             ok, reason, result = run_inventory_mutation(
-                lambda c: join_battle_by_code(user_id, str(join_code), conn=c)
+                lambda c: join_battle_by_code(user_id, str(join_code), conn=c),
+                user_id=user_id,
             )
         else:
             ok, reason, result = run_inventory_mutation(
-                lambda c: join_battle(user_id, battle_id, join_code=join_code, conn=c)
+                lambda c: join_battle(user_id, battle_id, join_code=join_code, conn=c),
+                user_id=user_id,
             )
     except Exception:
         return _inventory_action_error_response(
@@ -5002,7 +4985,8 @@ def api_case_battles_cancel():
 
     try:
         ok, reason, result = run_inventory_mutation(
-            lambda c: cancel_battle(user_id, battle_id, conn=c)
+            lambda c: cancel_battle(user_id, battle_id, conn=c),
+            user_id=user_id,
         )
     except Exception:
         return _inventory_action_error_response(
@@ -13125,10 +13109,7 @@ def api_collector_exchange_redeem():
     offer_key = str(data.get("offer_key") or "").strip()
     request_id = _extract_request_id(data)
 
-    if request_id:
-        cached = get_idempotent_action(user_id, request_id)
-        if cached is not None:
-            return jsonify(cached)
+    once = ActionOnce(user_id, "collector_redeem", request_id)
 
     from game.collector_exchange import collector_schema_ready, redeem_collector_offer
     from game.inventory import run_inventory_mutation
@@ -13153,7 +13134,8 @@ def api_collector_exchange_redeem():
                 request_id=request_id,
                 planet_id=planet_id,
                 player_id=user_id,
-            )
+            ),
+            once=once,
         )
     except Exception:
         state, _ = _build_game_state_payload(include_panel=True, finish_source="api_collector_exchange")
@@ -13167,11 +13149,10 @@ def api_collector_exchange_redeem():
     }
     if ok and result is not None:
         resp["job"] = result
+        if result.get("replayed"):
+            resp["replayed"] = True
     elif not ok and result is not None:
         resp["payload"] = result
-
-    if request_id and ok:
-        save_idempotent_action(user_id, request_id, resp)
 
     status = 200 if ok else 400
     if reason in ("collector_exchange_unavailable", "inventory_unavailable"):
@@ -14766,10 +14747,7 @@ def api_troops_train():
         return jsonify(fleet_err("invalid_amount")), 400
 
     request_id = _extract_request_id(data)
-    if request_id:
-        cached = get_idempotent_action(user_id, request_id)
-        if cached is not None:
-            return jsonify(cached)
+    once = ActionOnce(user_id, "troops_train", request_id)
 
     conn = db()
     try:
@@ -14780,13 +14758,26 @@ def api_troops_train():
         planet_id, err = resolve_owned_planet_id(user_id, req_pid, conn=conn)
         if err:
             return jsonify(fleet_err(err)), 404
-        ok, reason, result = enqueue_troop_train(
+        begin_write_transaction(conn)
+        # Same first lock as enqueue_troop_train: a second request with this number waits here.
+        lock_planet_for_update(conn, int(planet_id))
+        before = once.sent_before(conn)
+        ok, reason, result = (False, "already_done", None) if before else enqueue_troop_train(
             player_id=user_id,
             planet_id=int(planet_id),
             troop_key=troop_key,
             amount=amount,
             conn=conn,
         )
+        if ok and not once.keep(conn, {"planet_id": int(planet_id), "result": result}):
+            ok, reason = False, "already_done"
+        if ok:
+            commit(conn)
+        else:
+            rollback(conn)
+            before = before or once.sent_before(conn)
+            if before:
+                ok, planet_id, result = True, int(before["planet_id"]), before["result"]
         if not ok:
             return jsonify(fleet_err(reason or "generic")), 400
         bld = get_planet_buildings(int(planet_id), conn=conn) or {}
@@ -14795,14 +14786,17 @@ def api_troops_train():
             barracks_level=int(bld.get("barracks") or 0),
             conn=conn,
         )
+    except Exception:
+        rollback(conn)
+        raise
     finally:
         conn.close()
 
     state, _ = _build_game_state_payload(include_panel=True, finish_source="api_troops_train")
     body = fleet_ok({"result": result, "troops": troops}, message_key="troops_train_ok")
     body["state"] = state
-    if request_id:
-        save_idempotent_action(user_id, request_id, body)
+    if before:
+        body["replayed"] = True
     return jsonify(body)
 
 

@@ -1,0 +1,105 @@
+"""Items are spent once, also when several orders of one player arrive in the same moment.
+
+Runs on SQLite, and on PostgreSQL with GC_DEADLOCK_TEST_BACKEND=postgres and GC_TEST_POSTGRES_URL.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+
+from game.db import begin_write_transaction, commit, db
+from game.inventory import consume_inventory_item, grant_inventory_item, inventory_amount
+from tests.test_fleet_send_once import game as game  # noqa: F401 - the fixture
+
+
+def _give(uid, **items):
+    conn = db()
+    for key, amount in items.items():
+        assert grant_inventory_item(uid, key, amount, conn=conn)
+    conn.commit()
+    conn.close()
+
+
+def _stock(uid, key):
+    conn = db()
+    try:
+        return inventory_amount(uid, key, conn=conn)
+    finally:
+        conn.close()
+
+
+def _at_once(clients, url, body):
+    gate, got = threading.Barrier(len(clients)), []
+
+    def run(n, client):
+        gate.wait()
+        got.append(client.post(url, json={**body, "request_id": f"n{n}"}))
+
+    threads = [threading.Thread(target=run, args=q) for q in enumerate(clients)]
+    [t.start() for t in threads]
+    [t.join(60) for t in threads]
+    assert len(got) == len(clients) and all(r.status_code < 500 for r in got), [(r.status_code, (r.get_json() or {}).get("reason")) for r in got]
+    return sum(bool(r.get_json()["ok"]) for r in got)
+
+
+def test_three_boxes_open_three_times(game):  # noqa: F811
+    p = game.player()
+    _give(p.uid, container_epic=3)
+    assert _at_once([p.login() for _ in range(6)], "/api/inventory/open-container", {"item_key": "container_epic", "amount": 1}) == 3
+    assert _stock(p.uid, "container_epic") == 0
+
+
+def test_the_free_box_opens_once(game):  # noqa: F811
+    p = game.player()
+    p.sql("DELETE FROM player_inventory_items WHERE user_id = ? AND item_key = 'container_basic';", p.uid)
+    p.sql("UPDATE players SET basic_container_timer_started_at = ?, basic_container_next_free_at = ? WHERE id = ?;", time.time() - 90000, time.time() - 10, p.uid)
+    assert _at_once([p.login() for _ in range(5)], "/api/inventory/open-container", {"item_key": "container_basic", "amount": 1}) == 1
+
+
+def test_material_for_two_cores_makes_two(game):  # noqa: F811
+    p = game.player()
+    _give(p.uid, fragment_dna_common=120)
+    assert _at_once([p.login() for _ in range(5)], "/api/inventory/craft", {"recipe_key": "dna_core_common", "amount": 1}) == 2
+    assert (_stock(p.uid, "fragment_dna_common"), _stock(p.uid, "dna_core_common")) == (20, 2)
+
+
+def _while_open(uid, first, second):
+    """``second`` starts while the transaction of ``first`` is still open."""
+    out = {}
+    a = db()
+    begin_write_transaction(a)
+    out["first"] = first(a)
+
+    def run():
+        b = db()
+        try:
+            begin_write_transaction(b)
+            out["second"] = second(b)
+            commit(b)
+        finally:
+            b.close()
+
+    t = threading.Thread(target=run)
+    t.start()
+    time.sleep(0.4)
+    commit(a)
+    a.close()
+    t.join(30)
+    return out["first"], out["second"]
+
+
+def test_the_last_piece_is_spent_once(game):  # noqa: F811
+    p = game.player()
+    _give(p.uid, container_rare=5)
+    take = lambda n: lambda c: consume_inventory_item(p.uid, "container_rare", n, conn=c)  # noqa: E731
+    assert _while_open(p.uid, take(1), take(2)) == (True, True) and _stock(p.uid, "container_rare") == 2
+    assert _while_open(p.uid, take(2), take(1)) == (True, False) and _stock(p.uid, "container_rare") == 0
+
+
+def test_a_grant_survives_the_last_piece_being_spent(game):  # noqa: F811
+    p = game.player()
+    _give(p.uid, container_rare=1)
+    assert _while_open(p.uid, lambda c: consume_inventory_item(p.uid, "container_rare", 1, conn=c),
+                       lambda c: grant_inventory_item(p.uid, "container_rare", 4, conn=c)) == (True, True)
+    assert _stock(p.uid, "container_rare") == 4

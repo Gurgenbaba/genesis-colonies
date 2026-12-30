@@ -13,6 +13,7 @@ on:
       - "tests/test_fleet_send_once.py"
       - "tests/test_action_once.py"
       - "tests/test_order_levels.py"
+      - "tests/test_inventory_parallel.py"
       - "tests/test_lottery_once.py"
       - "tests/test_first_entry_once.py"
       - "tests/pg_fixtures.py"
@@ -78,7 +79,7 @@ jobs:
         run: python -m pytest -q --tb=short tests/test_fleet_send_once.py
       - name: Building, boosting and trading - one number, one order, also with parallel requests
         if: ${{ !cancelled() }}
-        run: python -m pytest -q --tb=short tests/test_action_once.py tests/test_order_levels.py
+        run: python -m pytest -q --tb=short tests/test_action_once.py tests/test_order_levels.py tests/test_inventory_parallel.py
       - name: Lottery - one draw and one payout, also with parallel requests
         if: ${{ !cancelled() }}
         run: python -m pytest -q --tb=short tests/test_lottery_once.py

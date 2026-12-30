@@ -1,4 +1,4 @@
-"""One order per number, for more than fleets: building, research, shipyard, defense, Timekeeper, exchange, scrapyard, alliance donation.
+"""One order per number, for more than fleets: building, research, shipyard, defense, troops, Timekeeper, inventory, trade, alliance donation.
 
 A request may arrive although the phone already gave it up. Sent again with the same ``request_id`` it must not
 build, spend or boost a second time. Runs on SQLite, and on PostgreSQL with GC_DEADLOCK_TEST_BACKEND=postgres and
@@ -17,6 +17,7 @@ import pytest
 import game.models as models
 from game.alliance import create_alliance
 from game.db import db
+from game.inventory import grant_inventory_item
 from game.planet_evolution.repository import set_active_planet_id
 from game.timekeeper import credit
 from tests.test_fleet import _grant_ship_test_prereqs
@@ -44,6 +45,22 @@ ACTIONS = {
     "donation": ("/api/alliance/donate", {"resource": "metal", "amount": 100},
                  "SELECT COUNT(*) AS n FROM alliance_donations WHERE player_id = ?;", (RES, 0, 0), (RES, 400000, 400000)),
 }
+HIDE = "UPDATE player_inventory_items SET item_key = ? WHERE item_key = ? AND user_id = ?;"
+SPENT = "SELECT (5000 - amount) / {} AS n FROM player_inventory_items WHERE user_id = ? AND item_key IN ('{}', 'x');"
+# address, order, the item that is spent, what counts as "done once more"
+ITEMS = {
+    "open": ("/api/inventory/open-container", {"item_key": "container_epic", "amount": 2}, "container_epic", "SELECT COUNT(*) AS n FROM container_open_log WHERE user_id = ?;"),
+    "use": ("/api/inventory/use-item", {"item_key": "resource_pack_crytite", "amount": 2}, "resource_pack_crytite", SPENT.format(2, "resource_pack_crytite")),
+    "craft": ("/api/inventory/craft", {"recipe_key": "dna_core_common", "amount": 2}, "fragment_dna_common", SPENT.format(100, "fragment_dna_common")),
+    "swap": ("/api/inventory/exchange", {"recipe_key": "dna_core_common_to_rare", "amount": 2}, "dna_core_common", SPENT.format(10, "dna_core_common")),
+    "collector": ("/api/collector-exchange/redeem", {"offer_key": "xeno_dna_common_research_booster"}, "fragment_dna_common",
+                  "SELECT COUNT(*) AS n FROM collector_exchange_log WHERE user_id = ?;"),
+    "case_battle": ("/api/case-battles/create", {"cases": ["container_epic"], "mode": "standard", "visibility": "public"}, "container_epic",
+                    "SELECT COUNT(*) AS n FROM case_battles WHERE creator_id = ?;"),
+}
+ACTIONS.update({kind: (url, order, count, (HIDE, "x", item), (HIDE, item, "x")) for kind, (url, order, item, count) in ITEMS.items()})
+ACTIONS["troops"] = ("/api/troops/train", {"troop_key": "militia", "amount": 2},
+                     "SELECT COALESCE(SUM(amount), 0) / 2 AS n FROM troop_queue WHERE player_id = ?;", (RES, 0, 0), (RES, 400000, 400000))
 BALANCE = "UPDATE timekeeper_balances SET balance_sec = ? WHERE player_id = ?;"
 
 
@@ -60,12 +77,14 @@ def act(request, game):  # noqa: F811
         cur = conn.cursor()
         for pid in (p.home, p.colony):
             _grant_ship_test_prereqs(cur, pid, p.uid)
-            cur.execute("UPDATE planet_buildings SET orbital_shipyard = 5, defense_factory = 5 WHERE planet_id = ?;", (pid,))
+            cur.execute("UPDATE planet_buildings SET orbital_shipyard = 5, defense_factory = 5, barracks = 5 WHERE planet_id = ?;", (pid,))
             now = time.time()
             cur.execute("INSERT INTO build_queue (planet_id, building_type, start_time, finish_time) VALUES (?, 'metal_mine', ?, ?);", (pid, now - 10, now + 90000))
         cur.execute("INSERT INTO research_queue (user_id, tech_key, start_at, finish_at) VALUES (?, 'mining_tech', ?, ?);", (p.uid, now - 10, now + 90000))
         cur.execute(RES, (400000, 400000, p.uid))
         credit(p.uid, 36000, "test", conn=conn)
+        if request.param in ITEMS:
+            assert grant_inventory_item(p.uid, ITEMS[request.param][2], 5000, conn=conn)
         conn.commit()
         tag = uuid.uuid4().hex[:5].upper()
         create_alliance(tag, f"Once {tag}", p.uid, conn=conn)
@@ -194,7 +213,7 @@ def test_looking_at_a_queue_writes_nothing(game, kind):  # noqa: F811
     conn = db()
     cur = conn.cursor()
     _grant_ship_test_prereqs(cur, p.home, p.uid)
-    cur.execute("UPDATE planet_buildings SET orbital_shipyard = 5, defense_factory = 5 WHERE planet_id = ?;", (p.home,))
+    cur.execute("UPDATE planet_buildings SET orbital_shipyard = 5, defense_factory = 5, barracks = 5 WHERE planet_id = ?;", (p.home,))
     cur.execute(RES, (400000, 400000, p.uid))
     conn.commit()
     set_active_planet_id(p.uid, p.home, conn=conn)

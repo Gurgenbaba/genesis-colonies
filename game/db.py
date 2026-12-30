@@ -639,6 +639,17 @@ def lock_player_for_update(conn: DbConn, user_id: int) -> None:
 
 
 _QUEUE_FINISH_LOCK_CLASS = 190_001
+_INVENTORY_LOCK_CLASS = 190_002
+
+
+def lock_player_inventory(conn: DbConn, player_id: int) -> None:
+    """One inventory order of a player after the other. Always the first lock of such an order.
+
+    Opening, crafting and exchanging touch item rows in an order that depends on the loot. SQLite already
+    serializes writers.
+    """
+    if get_db_backend() == "postgres":
+        conn.execute("SELECT pg_advisory_xact_lock(?, ?);", (_INVENTORY_LOCK_CLASS, int(player_id)))
 
 
 def try_claim_player_queue_finish(conn: DbConn, player_id: int) -> bool:
