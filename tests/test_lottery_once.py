@@ -129,3 +129,32 @@ def test_a_round_is_paid_once(game, kind):  # noqa: F811
         assert sorted(got) == [(False, "no_active_round")] * 5 + [(True, "ok")]
         paid = _do("SELECT payout_sec FROM space_lottery_rounds WHERE player_id = ? AND request_id = ?;", p.uid, f"r{turn}")[0]["payout_sec"]
         assert paid > 600 and _balance(p) == before + paid
+
+
+def test_a_repeated_purchase_buys_once(game):  # noqa: F811
+    p = _rich(game.player())
+    client, url = p.login(), "/api/space-lottery/tombola/buy"
+    mine = lambda: sum(r["ticket_count"] for r in _do("SELECT ticket_count FROM space_lottery_tickets WHERE player_id = ?;", p.uid))
+    _do("UPDATE space_lottery_weeks SET status = 'open' WHERE week_id = ?;", lottery.current_week_id())
+    before, price = _balance(p), lottery.TICKET_PRICE_SEC
+    first = client.post(url, json={"count": 2, "request_id": "t1"}).get_json()
+    again = client.post(url, json={"count": 2, "request_id": "t1"}).get_json()
+    assert first["ok"] and again["ok"] and again["replayed"] is True and "replayed" not in first
+    assert mine() == 2 and _balance(p) == before - 2 * price and again["space_lottery"]["tombola"]["my_tickets"] == 2
+    assert client.post(url, json={"count": 99, "request_id": "t2"}).get_json()["reason"] == "invalid_ticket_count"
+    assert client.post(url, json={"count": 1, "request_id": "t2"}).get_json()["ok"] and mine() == 3, "a refusal keeps the number free"
+    for _ in range(2):
+        assert client.post(url, json={"count": 1}).get_json()["ok"]
+    assert mine() == 5
+
+
+def test_only_one_draws_when_two_weeks_are_due(game, monkeypatch):  # noqa: F811
+    drawn = []
+    monkeypatch.setattr(lottery, "draw_week", lambda w, conn: (drawn.append(w), (False, "week_busy", None))[1])
+    for w in ("2020-W09", OLD_WEEK):
+        _do("DELETE FROM space_lottery_tickets WHERE week_id = ?;", w)
+        _do("DELETE FROM space_lottery_weeks WHERE week_id = ?;", w)
+        _do("INSERT INTO space_lottery_weeks (week_id, pool_sec, status, ticket_price_sec, created_at, updated_at) VALUES (?, 10, 'open', 60, 1, 1);", w)
+    conn = db()
+    assert lottery.maybe_settle_due_weeks(conn=conn) == 0 and drawn == ["2020-W09"]
+    conn.close()

@@ -168,12 +168,13 @@ class Post {
     this.L = [];
   }
   // Farbformat mit 4 statt 8 Byte je Punkt, Deckkraft braucht hier niemand. Kann ein Geraet es nicht fehlerfrei, bleibt das alte.
+  // Alte Handys malen auch in das nicht: dort 8 Bit, helle Stellen werden matter, aber das Bild bleibt nicht schwarz.
   packs() {
-    const r = this.r, gl = r.getContext(); if (!r.capabilities.isWebGL2 || !gl.getExtension('EXT_color_buffer_float')) return false; let ok = false; while (gl.getError()) { /* alte Meldungen leeren */ }
-    const t = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, format: 'RGB', internalFormat: 'R11F_G11F_B10F', samples: Q.by(0, 2, 4) });
-    try { r.setRenderTarget(t); r.clear(); ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE && !gl.getError(); } catch { } r.setRenderTarget(null); t.dispose(); return ok;
+    const r = this.r, gl = r.getContext(), wide = { type: T.HalfFloatType, format: T.RGBAFormat }, slim = { type: T.HalfFloatType, format: 'RGB', internalFormat: 'R11F_G11F_B10F' }, fits = (o, samples = 0) => { let ok = false; while (gl.getError()) { /* alte Meldungen leeren */ }
+      const t = new T.WebGLRenderTarget(4, 4, { ...o, samples }); try { r.setRenderTarget(t); r.clear(); ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE && !gl.getError(); } catch { } r.setRenderTarget(null); t.dispose(); return ok; };
+    if (r.capabilities.isWebGL2 && gl.getExtension('EXT_color_buffer_float') && fits(slim, Q.by(0, 2, 4))) return slim; return fits(wide) ? wide : { type: T.UnsignedByteType, format: T.RGBAFormat };
   }
-  size(w, h, samples) { [this.main, ...this.L].forEach(e => e?.dispose()); const o = { type: T.HalfFloatType, ...(this.slim ??= this.packs()) ? { format: 'RGB', internalFormat: 'R11F_G11F_B10F' } : { format: T.RGBAFormat } }; this.main = new T.WebGLRenderTarget(w, h, { ...o, samples }); this.L = Q.by([2, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6]).map(i => new T.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), { ...o, depthBuffer: false })); }
+  size(w, h, samples) { [this.main, ...this.L].forEach(e => e?.dispose()); const o = this.kind ??= this.packs(); this.main = new T.WebGLRenderTarget(w, h, { ...o, samples }); this.L = Q.by([2, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6]).map(i => new T.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), { ...o, depthBuffer: false })); }
   go(m, to) { this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.s, this.c); }
   render(scene, cam) {
     const r = this.r; r.autoClear = true; r.setRenderTarget(this.main); const sun = r.shadowMap.needsUpdate; r.render(scene, cam); this.n = { calls: r.info.render.calls, tris: r.info.render.triangles, sun }; r.autoClear = false; r.shadowMap.needsUpdate = false;

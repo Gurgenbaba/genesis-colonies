@@ -311,7 +311,7 @@ function titan(key, r = 10) { // r = halbe Groesse in der Szene
   if (!TITAN[key]) key = 'ancient_leviathan'; const g = new T.Group(), u = g.userData; u.key = key; const mood = u.mood = { hit: 0, rage: 0, dead: 0 }, pose = u.pose = { vx: 0, vy: 0, dash: 0, fire: 0, cut: 0, pow: 0, spin: 0 }; // pose = was der Koerper im Flug tut; alles 0 ist die ruhige Haltung
   // Ersatz, wenn das Modell fehlt oder etwas daran scheitert: ein kaputter Titan nimmt nie Flug, Halle oder Systemansicht mit
   const spare = () => { freeTitans(g); if (u.fit) { u.fit.scale.setScalar(r / TITAN_R[key]); u.fit.removeFromParent(); } [...g.children].forEach(e => { g.remove(e); if (e.isSprite) e.material.dispose(); }); const o = eater(); o.scale.setScalar(r / 9); g.add(o); if (u.fit) g.add(u.fit); u.parts = u.body = u.mind = u.tame = undefined; u.tick = o.userData.tick; };
-  if (Mesh.has(key)) try {
+  if (Q.skin !== false && Mesh.has(key)) try { // ohne Texturen im Eckpunkt-Shader gibt es keine Knochen: Ersatzkoerper
     const o = Mesh.make(key, Q.l ? 1 : 0), p = o.userData.parts, k = r / TITAN_R[key]; g.add(o); const rig = u.mind = living(o, g, r, key);
     o.scale.setScalar(k); u.parts = p; u.body = o; const zap = arcs(o, p, key), glow = halo('#ff3a1a', 30, 0); glow.position.z = -2; g.add(glow); u.tame = c => { glow.material.color.copy(C3(c)); rig.paint(c); zap.hot.copy(C3(c)).multiplyScalar(9); }; /* der eigene Titan leuchtet in seiner Farbe, Rot gehoert den Gegnern */ let last = 0, clock = 0, w = 0;
     // Stimmung: Treffer wirft den Koerper zurueck, Wut beschleunigt ihn und faerbt die Blitze, der Tod reisst ihn in seine Teile

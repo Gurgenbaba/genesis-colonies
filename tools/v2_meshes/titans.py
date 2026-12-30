@@ -900,11 +900,22 @@ def void_titan(m):
     grip = A[-1][2] + A[-1][3] * 0.95
     g.bone("sword", "handL", grip)
 
+    def pull(p):  # 0 = Rumpf, 1 = Arm, dazwischen dehnt sich die Achsel
+        S, _, _, d, _ = A[1 if p.x > 0 else -1]
+        if abs(p.x) <= 1.9 or p.y <= -3.5:
+            return 0
+        q = (p - S).dot(d)
+        if q > 2.2:
+            return 1 if abs(p.x) > 2.9 - (p.y - 1) * 0.35 else 0
+        # die Flanke liegt dicht am Oberarm: nur was wirklich an ihm sitzt, geht mit ihm hoch
+        return ease(-1.0, 0.75, q) * ease(0.35, 0.05, (p - S - d * q).length - 0.95)
+
+    def calm(p):  # wo die Haut sich dehnt, wuerde eine Leuchtader zum Keil
+        return not 0.06 < pull(p) < 0.94
+
     def flesh(p):  # Schulter und Leiste dehnen sich zwischen Rumpf und Glied
         s = 1 if p.x > 0 else -1
-        S, _, _, d, arm = A[s]
-        H, _, _, leg = B[s]
-        a = ease(-1.0, 0.75, (p - S).dot(d)) if abs(p.x) > 1.9 and p.y > -3.5 and abs(p.x) > 2.9 - (p.y - 1) * 0.35 else 0
+        arm, leg, a = A[s][4], B[s][3], pull(p)
         if a:
             return arm(p) if a >= 1 else [(g.id["chest"], 1 - a), (g.id["arm%s1" % ("R" if s > 0 else "L")], a)]
         a = ease(-1.7, -3.0, p.y)
@@ -966,9 +977,9 @@ def void_titan(m):
                 pts.append(sk.top(a, V((0, 0, z)), 1.2) + V((0, 0, z * 0.02)))
             m.tube("vein", pts, w, 4, 5)
         for i in range(6):
-            vein(m, sk, (s * r.uniform(1.2, 2.3), r.uniform(-0.4, 2.8), -1.0 if i % 2 else 1.0), (0, 1, 0), 6, 0.3, 0.045)
+            vein(m, sk, (s * r.uniform(1.2, 2.3), r.uniform(-0.4, 2.8), -1.0 if i % 2 else 1.0), (0, 1, 0), 6, 0.3, 0.045, calm=calm)
         for i in range(3):
-            vein(m, sk, up[s].at(0.2)[0] + V((0, 0, (-1, 1, 0.4)[i])), A[s][3], 6, 0.35, 0.05)
+            vein(m, sk, up[s].at(0.2)[0] + V((0, 0, (-1, 1, 0.4)[i])), A[s][3], 6, 0.35, 0.05, calm=calm)
             vein(m, sk, thigh[s].at(0.1)[0] + V((-s * 0.6, 0, (-0.9, 0.9, 0.2)[i])), (0, -1, 0), 7, 0.4, 0.05)
     with m.bound(mid, True):
         for i in range(8):  # Rueckgrat

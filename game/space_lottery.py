@@ -918,7 +918,7 @@ def maybe_settle_due_weeks(*, conn) -> int:
     if not schema_ready(conn):
         return 0
     rows = conn.execute(
-        "SELECT week_id FROM space_lottery_weeks WHERE status = ?;",
+        "SELECT week_id FROM space_lottery_weeks WHERE status = ? ORDER BY week_id;",
         (WEEK_OPEN,),
     ).fetchall()
     n = 0
@@ -926,6 +926,8 @@ def maybe_settle_due_weeks(*, conn) -> int:
         ok, reason, _ = draw_week(str(row["week_id"]), conn=conn)
         if ok and reason in ("ok", "empty_pool", "already_paid"):
             n += 1
+        elif reason == "week_busy":
+            break  # somebody else is drawing: two draws side by side could wait for each other's balance
     return n
 
 

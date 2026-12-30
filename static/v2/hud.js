@@ -186,10 +186,11 @@ const Hud = (() => {
     const d = document.querySelector('dialog[open]'); if (d) { const x = d.querySelector('[data-close]'); x ? x.click() : d.close(); } else if (windows()) document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); else $('#nav [data-v=colony]')?.click();
   }
   addEventListener('popstate', ev => {
+    if (gone) return;
     step_ = ev.state?.gc | 0; root = Math.min(root, step_); /* nach Neuladen in der Tiefe: Eintraege von vorher nie neu anlegen, sonst kommt man nicht mehr hinaus */ if (leap) { leap = 0; return; } if (!C) return;
     for (let i = 0; i < 9; i++) { const n = depth(); if (n <= Math.max(step_, root)) break; shut(); if (depth() >= n) break; }
   });
-  addEventListener('pagehide', () => { gone = true; }); addEventListener('pageshow', () => { gone = false; }); document.addEventListener('click', () => setTimeout(trail, 0));
+  for (const k of ['pagehide', 'gc-lost']) addEventListener(k, () => { gone = true; }); /* gleich wird neu geladen: keine Schritte mehr anlegen */ addEventListener('pageshow', () => { gone = false; }); document.addEventListener('click', () => setTimeout(trail, 0));
 
   return { init(c) { C = c; }, draw, goal, boost: (L, j) => head(L, j) ? boostKeys(j) : '', alarm, tick() { trail(); tick(); }, show() { quiet = ''; C.redraw(); }, hits: id => foes.some(q => q.kind === 'attack' && q.planet === id), foes: id => foes.filter(q => q.planet === id) };
 })();

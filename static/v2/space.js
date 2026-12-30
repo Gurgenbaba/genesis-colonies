@@ -19,7 +19,7 @@ const Space = (() => {
   const FACE = 'varying vec2 u;uniform float face;vec3 dir(){float s=u.x,t=u.y;return normalize(face<.5?vec3(1.,-t,-s):face<1.5?vec3(-1.,-t,s):face<2.5?vec3(s,1.,t):face<3.5?vec3(s,-1.,-t):face<4.5?vec3(s,-t,1.):vec3(-s,-t,-1.));}';
   const bakeCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), bakeQuad = new T.Mesh(new T.PlaneGeometry(2, 2)), bakeScene = new T.Scene(); bakeQuad.frustumCulled = false; bakeScene.add(bakeQuad);
   const bakeMat = (fs, u) => new T.ShaderMaterial({ depthTest: false, depthWrite: false, extensions: EXT, uniforms: { face: { value: 0 }, rnd: RND, ...u }, vertexShader: 'varying vec2 u;void main(){u=position.xy;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FACE + fs });
-  const cube = size => { const c = new T.WebGLCubeRenderTarget(size, { type: T.HalfFloatType, format: T.RGBAFormat, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, depthBuffer: false }); return c; };
+  const cube = size => { const c = new T.WebGLCubeRenderTarget(size, { type: Q.half ?? T.HalfFloatType, format: T.RGBAFormat, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, depthBuffer: false }); return c; };
   function face(rt, m, i, put) { const old = R.getRenderTarget(), ac = R.autoClear; put?.(); m.uniforms.face.value = i; bakeQuad.material = m; rt.texture.generateMipmaps = i === 5; R.autoClear = false; R.setRenderTarget(rt, i); R.render(bakeScene, bakeCam); R.setRenderTarget(old); R.autoClear = ac; }
   const RIDGE = 'float rid(vec3 p){float s=0.,a=.5,w=1.;for(int i=0;i<5;i++){float n=1.-abs(n3(p)*2.-1.);n*=n*w;w=clamp(n*1.9,0.,1.);s+=a*n;p=p*2.07+3.1;a*=.5;}return s;}';
   // r Hoehe, g Feuchte und Gestein, b Wolken, a Staedte

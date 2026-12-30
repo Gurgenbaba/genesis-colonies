@@ -5192,15 +5192,23 @@ def _lottery_action_response(
     return jsonify(payload), (status if not ok else 200)
 
 
-def _run_lottery_mutation(user_id: int, mut_fn, *, finish_source: str):
+def _run_lottery_mutation(user_id: int, mut_fn, *, finish_source: str, once: Optional[ActionOnce] = None):
     conn = db()
+    replayed = False
     try:
         begin_write_transaction(conn)
-        ok, reason, lottery_state = mut_fn(conn)
+        if once is not None and once.sent_before(conn) is not None:
+            ok, reason, lottery_state = False, "already_done", None
+        else:
+            ok, reason, lottery_state = mut_fn(conn)
+            if ok and once is not None and not once.keep(conn, {}):
+                ok, reason, lottery_state = False, "already_done", None
         if ok:
             commit(conn)
         else:
             rollback(conn)
+            if once is not None and once.sent_before(conn) is not None:
+                ok, reason, replayed = True, "ok", True
     except Exception:
         try:
             rollback(conn)
@@ -5216,6 +5224,7 @@ def _run_lottery_mutation(user_id: int, mut_fn, *, finish_source: str):
         lottery_state=lottery_state,
         finish_source=finish_source,
         status=400 if not ok else 200,
+        extra={"replayed": True} if replayed else None,
     )
 
 
@@ -5289,7 +5298,7 @@ def api_space_lottery_tombola_buy():
         return buy_tombola_tickets(user_id, count, conn=conn, request_id=request_id)
 
     try:
-        return _run_lottery_mutation(user_id, _mut, finish_source="space_lottery_tombola")
+        return _run_lottery_mutation(user_id, _mut, finish_source="space_lottery_tombola", once=ActionOnce(user_id, "tombola_buy", request_id))
     except Exception:
         return _lottery_action_response(
             user_id, ok=False, reason="lottery_unavailable", finish_source="space_lottery", status=500
