@@ -2,6 +2,7 @@
 
 import gzip
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -704,11 +705,21 @@ let n=0,top=0;for(let i=0;i<x.count;i+=3){const q=[0,1,2].map(k=>arm(x.getX(i+k)
 
 def test_an_opened_titan_fills_the_free_space_on_a_phone():
     """On the shelf it is a few pixels tall; the opened window showed it just as small between the bars."""
-    got = _run("""const V=new T.Vector3(),cam={aspect:2.16},H=844;%s
+    got = _run("""const V=new T.Vector3(),cam={aspect:2.16,fov:40},H=844;let bar=150;globalThis.document={querySelector:()=>({getBoundingClientRect:()=>({bottom:bar})})};%s
 const item=(x,y,z,pop,mood)=>{const g=new T.Group(),o=new T.Group();o.userData.mood=mood;o.position.y=.6;o.add(new T.Mesh(new T.BoxGeometry(x,y,z)));g.add(o);g.position.set(-16,8,-9);g.scale.setScalar(pop);return {g}},see=(...a)=>{const to=[-16,8,-9,16];near(item(...a),to);return to.map(v=>+v.toFixed(2))};
-const wide=see(3,1,2,1,{}),popping=see(3,1,2,.3,{}),tall=(()=>{const e=item(3,1,2,1,{});e.g.children[0].userData.key='void_titan';const to=[-16,8,-9,16];near(e,to);return to})(),other=see(3,1,2,1),huge=see(40,40,40,1,{});const drop=q=>(q[1]-8)/q[3],pc=drop(tall),quer=(H=>{const e=item(3,1,2,1,{});e.g.children[0].userData.key='void_titan';const to=[-16,8,-9,16];new Function('e','to','H','cam','T','V','NEAR',near.toString().replace(/^function near\(e, to\)/,'')+'')(e,to,H,cam,T,V,NEAR);return drop(to)})(390);cam.aspect=.59;console.log(JSON.stringify({pc,quer,wide,popping,tall,other,huge,high:see(3,1,2,1,{})}))""" % _between(_js("world"), "  function near(e, to) {", "\n  const lim = "))
+const wide=see(3,1,2,1,{}),popping=see(3,1,2,.3,{}),tall=(()=>{const e=item(3,1,2,1,{});e.g.children[0].userData.key='void_titan';const to=[-16,8,-9,16];near(e,to);return to})(),other=see(3,1,2,1),huge=see(40,40,40,1,{});const drop=q=>(q[1]-8)/q[3],pc=drop(tall),quer=(H=>{const e=item(1,6,1,1,{});e.g.children[0].userData.key='void_titan';const to=[-16,8,-9,16];new Function('e','to','H','cam','T','V','NEAR',near.toString().replace(/^function near\(e, to\)/,'')+'')(e,to,H,cam,T,V,NEAR);return to})(390);cam.aspect=.59;const high=see(3,1,2,1,{}),slim=see(1,6,1,1,{}),slimPop=see(1,6,1,.3,{});bar=250;const less=see(1,6,1,1,{});console.log(JSON.stringify({pc,quer,wide,popping,tall,other,huge,high,slim,slimPop,less}))""" % _between(_js("world"), "  function near(e, to) {", "\n  const lim = "))
     assert 3 < got["wide"][3] < 6 and got["wide"][1] > 8.6 and got["wide"] == got["popping"], "same picture while the shelf still pops up"
     assert got["tall"][3] > got["wide"][3] and got["wide"][3] < got["high"][3] < 8
-    assert got["quer"] > got["pc"] + 0.08, "in a low window the tabs end below its head"
+    assert got["slim"] == got["slimPop"], "upright: same picture while the shelf still pops up"
+    px = 2 * math.tan(math.radians(20)) * 1.35 / 844  # world per pixel at distance 1
+    for key, bar in (("slim", 150), ("less", 250)):
+        x, y, z, dist = got[key]
+        middle = 844 * 0.28 + (y - 8.6) / dist / px  # where its middle lands on the screen
+        half = 3 / dist / px
+        assert bar < middle - half and middle + half < 844 * 0.44, (key, "between the bar and the window")
+    x, y, z, dist = got["quer"]
+    px = 2 * math.tan(math.radians(20)) / 390
+    middle, half = 195 + (y - 8.6) / dist / px, 3 / dist / px
+    assert 150 < middle - half and middle + half < 390, "in a low window between the tabs and the edge, head and feet"
     assert got["other"] == got["huge"] == [-16, 8, -9, 16]
     assert "if (Halls.now.grid) near(e, c.to);" in _js("world")
