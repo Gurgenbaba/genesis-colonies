@@ -1812,6 +1812,8 @@ def test_inactive_autoplay_budget_stops_standing_rr(autoplay_db, monkeypatch):
         return real_run(*args, **kwargs)
 
     monkeypatch.setattr(mod, "_run_player_economy", _slow_economy)
+    # The night shift allows only two sessions; the budget must be what stops the tick.
+    monkeypatch.setattr(mod, "shift_cap", lambda **_kw: 4)
 
     conn = db()
     try:

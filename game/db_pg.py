@@ -9,12 +9,21 @@ Owner remains game.db — this module is a private dialect adapter:
 
 from __future__ import annotations
 
+import logging
 import os
 import threading
 import time
-from typing import Any, Iterable, Optional, Sequence
+from contextlib import contextmanager
+from functools import lru_cache
+from typing import Any, Iterable, Iterator, Optional, Sequence
+
+from game import pg_request_reads
+
+_LOG = logging.getLogger(__name__)
 
 
+# Both only look at the text of the statement. The game has a few hundred texts and sends them again and again.
+@lru_cache(maxsize=4096)
 def _needs_sqlite_dialect_rewrite(sql: str) -> bool:
     """True when runtime SQL still uses SQLite-only idioms (ensure_* / legacy helpers)."""
     upper = str(sql or "").upper()
@@ -40,6 +49,7 @@ def _needs_sqlite_dialect_rewrite(sql: str) -> bool:
     return False
 
 
+@lru_cache(maxsize=4096)
 def rewrite_sqlite_placeholders(sql: str) -> str:
     """Rewrite unbound ``?`` placeholders to psycopg ``%s`` (skip quotes/comments)."""
     out: list[str] = []
@@ -135,6 +145,8 @@ class PgRow(dict):
 
 def _invalidate_request_hot_read_caches_for_sql(sql: str) -> None:
     """Invalidate request memos when legacy code writes their backing tables."""
+    if not str(sql or "").lstrip()[:8].upper().startswith(("INSERT", "UPDATE", "DELETE", "REPLACE")):
+        return
     text = " ".join(str(sql or "").strip().upper().split())
     if not text.startswith(("INSERT ", "UPDATE ", "DELETE ", "REPLACE ")):
         return
@@ -166,6 +178,18 @@ def _invalidate_request_hot_read_caches_for_sql(sql: str) -> None:
         pass
 
 
+def _changes_schema_metadata(sql: str) -> bool:
+    """DDL that can add or remove tables or columns. Indexes are not part of the cached metadata."""
+    words = str(sql or "").lstrip()[:60].upper().split()
+    return bool(words) and words[0] in ("CREATE", "ALTER", "DROP") and "INDEX" not in words[1:3]
+
+
+def _row_count(cur: Any) -> int:
+    """Rows touched, as sqlite3 reports it: 0 means nothing matched, -1 only that the driver does not know."""
+    count = getattr(cur, "rowcount", None)
+    return -1 if count is None else int(count)
+
+
 class PgCursor:
     def __init__(self, raw_cursor: Any, connection: Any = None) -> None:
         self._cur = raw_cursor
@@ -177,6 +201,7 @@ class PgCursor:
         self.rowcount: int = -1
         self.description = None
         self._skipped_result = False
+        self._replay: Optional[list] = None  # rows of a read this request already knows (GC-V2-PERF-002)
 
     @property
     def lastrowid(self) -> Optional[int]:
@@ -212,6 +237,7 @@ class PgCursor:
     def execute(self, sql: str, params: Sequence[Any] | None = None):
         text = str(sql or "")
         self._skipped_result = False
+        self._replay = None
         if _needs_sqlite_dialect_rewrite(text):
             from game.sql_pg_rewrite import rewrite_sqlite_statement
 
@@ -225,6 +251,39 @@ class PgCursor:
                 return self
             text = dialect
         rewritten = rewrite_sqlite_placeholders(text)
+        kind = pg_request_reads.statement_kind(text)
+        store = key = None
+        if getattr(self.connection, "_gc_saves_round_trips", False):
+            if kind in (pg_request_reads.SAVEPOINT, pg_request_reads.RELEASE):
+                if self.connection.defer_savepoint(kind, text):
+                    self.description = None
+                    self.rowcount = -1
+                    self._skipped_result = True
+                    return self
+            elif kind == pg_request_reads.READ:
+                store = pg_request_reads.read_store()
+                key = pg_request_reads.read_key(rewritten, params) if store is not None else None
+                hit = pg_request_reads.remembered(store, key) if key is not None else None
+                if key is not None:
+                    ahead = pg_request_reads.ahead_of(key, store, hit is None)
+                    if ahead and self.connection.read_ahead(ahead, store):
+                        hit = pg_request_reads.remembered(store, key)
+                if hit is not None:
+                    self.description, self.rowcount = hit[1], hit[2]
+                    self._replay = list(hit[3])
+                    return self
+            if kind == pg_request_reads.BARRIER and rewritten.lstrip()[:12].upper() == "ROLLBACK TO ":
+                target = self.connection.rollback_target(rewritten)
+                if target is not None:
+                    pg_request_reads.forget_reads()
+                    if not target:
+                        self.description = None
+                        self.rowcount = -1
+                        self._skipped_result = True
+                        return self
+                    rewritten = f"ROLLBACK TO SAVEPOINT {target}"
+            self.connection.send_late_savepoints(self._cur, kind)
+        pg_request_reads.forget_for(kind, text)
         perf_timing = bool(getattr(self.connection, "_gc_perf_cursor_timing", False))
         perf_t0 = time.perf_counter() if perf_timing else 0.0
         try:
@@ -232,6 +291,9 @@ class PgCursor:
                 self._cur.execute(rewritten)
             else:
                 self._cur.execute(rewritten, tuple(params))
+        except Exception:
+            pg_request_reads.forget_reads()
+            raise
         finally:
             if perf_timing:
                 try:
@@ -244,18 +306,22 @@ class PgCursor:
                 except Exception:
                     pass
         self.description = self._cur.description
-        self.rowcount = int(getattr(self._cur, "rowcount", -1) or -1)
+        self.rowcount = _row_count(self._cur)
         _invalidate_request_hot_read_caches_for_sql(text)
         # GC-PERF-PG-SCHEMA-CACHE-001: tests/migrations may execute DDL through
         # this wrapper. Runtime schema is immutable after migrate, but clearing
         # on real DDL keeps metadata caches correct for migration/tests too.
-        if rewritten.lstrip().upper().startswith(("CREATE ", "ALTER ", "DROP ")):
+        if _changes_schema_metadata(rewritten):
             clear_postgres_schema_metadata_cache()
         # Match sqlite3: lastrowid persists across non-INSERT statements.
         # Resolve lazily — bulk INSERT seeds (game_settings) must not pay lastval RTT.
         if rewritten.lstrip().upper().startswith("INSERT"):
             self._lastrowid = None
             self._lastrowid_pending = True
+        if key is not None:
+            rows = self._cur.fetchall() or []
+            store[key] = (time.perf_counter(), self.description, self.rowcount, rows)
+            self._replay = list(rows)
         return self
 
     def executemany(self, sql: str, seq_of_params: Iterable[Sequence[Any]]):
@@ -269,6 +335,10 @@ class PgCursor:
                 return self
             text = dialect
         rewritten = rewrite_sqlite_placeholders(text)
+        self._replay = None
+        if getattr(self.connection, "_gc_saves_round_trips", False):
+            self.connection.send_late_savepoints(self._cur, pg_request_reads.WRITE)
+        pg_request_reads.forget_reads()
         perf_timing = bool(getattr(self.connection, "_gc_perf_cursor_timing", False))
         perf_t0 = time.perf_counter() if perf_timing else 0.0
         try:
@@ -284,7 +354,7 @@ class PgCursor:
                     )
                 except Exception:
                     pass
-        self.rowcount = int(getattr(self._cur, "rowcount", -1) or -1)
+        self.rowcount = _row_count(self._cur)
         _invalidate_request_hot_read_caches_for_sql(text)
         if rewritten.lstrip().upper().startswith(("CREATE ", "ALTER ", "DROP ")):
             clear_postgres_schema_metadata_cache()
@@ -305,11 +375,16 @@ class PgCursor:
     def fetchone(self):
         if self._skipped_result:
             return None
+        if self._replay is not None:
+            return self._wrap_row(self._replay.pop(0)) if self._replay else None
         return self._wrap_row(self._cur.fetchone())
 
     def fetchall(self):
         if self._skipped_result:
             return []
+        if self._replay is not None:
+            known, self._replay = self._replay, []
+            return [self._wrap_row(r) for r in known]
         rows = self._cur.fetchall() or []
         return [self._wrap_row(r) for r in rows]
 
@@ -327,6 +402,103 @@ class PgConnection:
         self._conn = raw_conn
         self.row_factory = None
         self._in_tx = False
+        self._gc_saves_round_trips = False
+        self._late_savepoints = pg_request_reads.LateSavepoints()
+
+    def _status(self) -> Optional[int]:
+        """psycopg transaction status: 0 idle, 2 in transaction, 3 aborted; None when unknown."""
+        try:
+            return int(self._conn.info.transaction_status)
+        except Exception:
+            return None
+
+    def defer_savepoint(self, kind: str, sql: str) -> bool:
+        """Hold SAVEPOINT / RELEASE back, only inside a healthy open transaction."""
+        status = self._status()
+        healthy = status == 2 or (status == 0 and self._in_tx)
+        return healthy and self._late_savepoints.defer(kind, sql)
+
+    def rollback_target(self, sql: str) -> Optional[str]:
+        target = self._late_savepoints.rollback_target(pg_request_reads.savepoint_name(sql))
+        # "" means nothing was sent since; an aborted transaction has to be rewound for real
+        return None if target == "" and self._status() == 3 else target
+
+    def send_late_savepoints(self, raw_cursor: Any, kind: str) -> None:
+        waiting = self._late_savepoints.before(kind)
+        if len(waiting) == 1:
+            raw_cursor.execute(waiting[0])
+        elif waiting:  # one message; several commands can not be a prepared statement
+            raw_cursor.execute("; ".join(waiting), prepare=False)
+
+    def read_ahead(self, keys: Sequence[Any], store: dict) -> bool:
+        """Send known reads in one message and put the answers into the request store.
+
+        A failing read must not hurt the request: inside a transaction a savepoint of its own surrounds the bundle.
+        """
+        import psycopg
+        from psycopg.rows import dict_row
+
+        status = self._status()
+        if status not in (0, 2) or not psycopg.Pipeline.is_supported():
+            return False
+        guarded = status == 2 or getattr(self._conn, "autocommit", None) is not True
+        started = time.perf_counter()
+        cursors = []
+        try:
+            with self._conn.pipeline():
+                if guarded:
+                    self._conn.execute("SAVEPOINT gc_read_ahead")
+                for key in keys:
+                    cur = self._conn.cursor(row_factory=dict_row)
+                    cur.execute(key[0], key[1] or None)
+                    cursors.append(cur)
+                if guarded:
+                    self._conn.execute("RELEASE SAVEPOINT gc_read_ahead")
+            answers = [(cur.description, _row_count(cur), cur.fetchall() or []) for cur in cursors]
+        except psycopg.Error as exc:
+            _LOG.warning("read ahead of %d reads failed: %s", len(keys), type(exc).__name__)
+            pg_request_reads.forget_habit()
+            if guarded and self._status() == 3:
+                if status == 0:  # nothing but the bundle happened in this transaction
+                    self._conn.rollback()
+                else:
+                    self._conn.execute("ROLLBACK TO SAVEPOINT gc_read_ahead")
+                    self._conn.execute("RELEASE SAVEPOINT gc_read_ahead")
+            return False
+        now = time.perf_counter()
+        for key, answer in zip(keys, answers):
+            store[key] = (now, *answer)
+        if getattr(self, "_gc_perf_cursor_timing", False):
+            try:
+                from game.live_state import record_request_perf_sql_timing
+
+                record_request_perf_sql_timing("SELECT read_ahead", (now - started) * 1000.0)
+            except Exception:
+                pass
+        return True
+
+    def begin(self) -> bool:
+        """Open a transaction without a message of its own. False: the caller has to send BEGIN.
+
+        psycopg sends BEGIN by itself in front of the first statement when autocommit is off.
+        """
+        if getattr(self._conn, "autocommit", None) is not False or self._status() != 0:
+            return False
+        self._in_tx = True
+        pg_request_reads.forget_for(pg_request_reads.LOCK, "")
+        return True
+
+    @contextmanager
+    def single_reads(self) -> Iterator[None]:
+        """Reads that stand alone: no BEGIN in front and no ROLLBACK behind. Inside a transaction nothing changes."""
+        alone = getattr(self._conn, "autocommit", None) is False and self._status() == 0 and not self._in_tx
+        if alone:
+            self._conn.autocommit = True  # only a flag of the client, psycopg sends nothing
+        try:
+            yield
+        finally:
+            if alone:
+                self._conn.autocommit = False
 
     @property
     def in_transaction(self) -> bool:
@@ -335,7 +507,7 @@ class PgConnection:
             if info is not None and getattr(info, "transaction_status", None) is not None:
                 # 0 = IDLE in psycopg
                 status = int(info.transaction_status)
-                return status != 0
+                return status != 0 or bool(self._in_tx)
         except Exception:
             pass
         return bool(self._in_tx)
@@ -351,10 +523,17 @@ class PgConnection:
         return cur
 
     def commit(self) -> None:
+        self._late_savepoints.reset()
+        if self._gc_saves_round_trips:
+            pg_request_reads.forget_for(pg_request_reads.LOCK, "")
+        else:  # another connection of the request: only now its writes are visible to the pinned one
+            pg_request_reads.forget_reads()
         self._conn.commit()
         self._in_tx = False
 
     def rollback(self) -> None:
+        self._late_savepoints.reset()
+        pg_request_reads.forget_reads()
         self._conn.rollback()
         self._in_tx = False
 

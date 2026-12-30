@@ -408,6 +408,7 @@ Spieler erleben operative High-Command-Befehle statt einer Quest-Liste. Das Syst
 ```yaml
 ---
 codex_id: imperial_directives
+title: "Imperiale Direktiven"
 band: IV
 difficulty: intermediate
 estimated_read: 4 min
@@ -436,25 +437,23 @@ teaser_key: codex_unlock_imperial_directives_teaser
 
 ## Quick Help
 
-**Imperial Directives** sind persönliche High-Command-Befehle: **3 Daily** und **1 Weekly**. Fortschritt aus normalem Spielen; Belohnungen manuell claimen unter `/imperial-directives`.
+Erledige drei Tagesaufgaben und eine Wochenaufgabe und hol die Belohnung ab.
 
 ## Summary
 
-Imperial Directives belohnen Economy, Science, Fleet, Military und Exploration — ohne separates Quest-Annehmen. Ziele skalieren serverseitig mit deinem Imperiums-Score. Abgeschlossene Direktiven geben Container/Booster ins **Inventar** nach Claim. Unfertige verfallen beim Reset.
+**Imperiale Direktiven** sind deine persönlichen Aufgaben. Du bekommst jeden Tag drei und jede Woche eine.
 
 ## Why
 
-High Command soll operatives Spielen belohnen, nicht eine zweite Fortschrittsleiste erzwingen. Kein Accept/Track — Direktiven sind immer aktiv und verschwinden beim Periodenwechsel, wenn unerledigt.
+Sie belohnen dich für Dinge, die du sowieso tust.
 
 ## How it works
 
-- Seite **`/imperial-directives`**: Karten mit Kategorie, Seltenheit, Fortschritt, Restzeit, Belohnungsvorschau.
-- **Daily:** 3 Befehle, Reset alle 24 h (UTC). **Weekly:** 1 Befehl, wöchentlicher Reset.
-- Fortschritt entsteht aus Gameplay-Events (Gebäude fertig, Forschung, Flotte, Expeditionen, Verteidigung, …) — kein eigenes Polling.
-- Status: aktiv → abgeschlossen → **Claim** → claimed bis Reset.
-- Belohnungen: Inventory-Container und Booster — kein paralleles Loot-System.
-- **Nicht** Galactic Directives / Diplomacy: jene sind Galaxie-Politik; diese sind account-persönlich.
-- Ziele und Skalierung nur Server — Codex enthält keine Formeln.
+- Öffne **Imperiale Direktiven** und schau dir deine Aufgaben an.
+- Spiel ganz normal. Bauen, Forschen und Fliegen zählen von selbst.
+- Ist eine Aufgabe fertig, hol die Belohnung ab.
+- Container und Booster landen in deinem **Inventar**.
+- Um Mitternacht UTC gibt es neue Tagesaufgaben.
 
 ## Related Systems
 
@@ -469,23 +468,23 @@ High Command soll operatives Spielen belohnen, nicht eine zweite Fortschrittslei
 
 ## Commander Tips
 
-- Claim nicht vergessen — abgeschlossen ≠ automatisch eingesammelt.
-- Daily/Weekly ergänzen normales Bauen und Fliegen; nichts erzwingen.
-- Nav-Badge zeigt claimbare Direktiven.
+- Hol fertige Aufgaben ab, bevor der Tag endet.
+- Größere Imperien bekommen größere Ziele.
+- Schau erst auf deine Aufgaben und plane dann deinen Tag.
 
 ## FAQ
 
-**Imperial vs. Galactic Directives?**
-Imperial = deine persönlichen Befehle. Galactic = Galaxie-Abstimmung und Makro-Buffs/Politik.
+**Was ist der Unterschied zu Galaktischen Direktiven?**
+Diese Aufgaben gehören nur dir. **Galaktische Direktiven** sind Abstimmungen einer ganzen Galaxie.
 
-**Muss ich Direktiven annehmen?**
-Nein — sie sind sofort aktiv. Nicht geschafft → Ersatz beim nächsten Reset.
+**Muss ich Aufgaben annehmen?**
+Nein, sie sind sofort aktiv. Was nicht fertig ist, wird beim nächsten Wechsel ersetzt.
 
-**Wo landen Belohnungen?**
-Nach Claim im **Inventar** (Container/Booster).
+**Wo sind meine Belohnungen?**
+In deinem **Inventar**, sobald du sie abgeholt hast.
 
 ## Discord Summary
 
-**Imperial Directives — High-Command-Befehle**
+**Imperiale Direktiven**
 
-3 Daily + 1 Weekly, Fortschritt aus Gameplay, manuell claimen. `/imperial-directives`. ≠ Galactic Diplomacy. Freischaltung nach erstem Besuch.
+**Imperiale Direktiven** sind deine persönlichen Aufgaben. Du bekommst jeden Tag drei und jede Woche eine.

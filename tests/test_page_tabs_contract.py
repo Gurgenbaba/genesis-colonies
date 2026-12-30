@@ -26,7 +26,7 @@ def test_page_tabs_css_uses_identity_tokens():
 
 def test_page_tabs_migrated_surfaces_markup():
     surfaces = [
-        ("templates/records.html", "gc-page-tabs--cols-6"),
+        ("templates/records.html", "gc-page-tabs--cols-7"),
         ("templates/hall_of_fame.html", "gc-page-tab"),
         ("templates/chronicles.html", "gc-page-tabs--cols-5"),
         ("templates/ranking.html", "gc-page-tabs--auto"),
@@ -62,8 +62,10 @@ def test_admin_dual_tab_rails_share_page_tabs():
     """Group + detail admin rails must both use gc-page-tabs (no solid-fill clash)."""
     html = _read("templates/admin_panel.html")
     css = _read("static/admin.css")
-    assert 'gc-page-tabs gc-page-tabs--auto gc-page-tabs--sm admin-group-rail' in html
-    assert 'gc-page-tabs gc-page-tabs--auto admin-tabs' in html
+    # Left-column navigation since 77b83123: same tabs, no --auto columns.
+    assert 'gc-page-tabs gc-page-tabs--sm admin-group-rail' in html
+    assert 'gc-page-tabs admin-tabs' in html
+    assert 'gc-page-tabs--auto admin-tabs' not in html
     assert "gc-page-tab admin-group-btn" in html
     assert "gc-page-tab admin-tab-btn" in html
     assert ".admin-group-btn.is-active" not in css

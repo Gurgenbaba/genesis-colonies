@@ -87,6 +87,7 @@ Strategic World (expedition type, unclaimed optional)
 ```yaml
 ---
 codex_id: expeditions
+title: "Expeditionen"
 band: III
 difficulty: intermediate
 estimated_read: 5 min
@@ -116,25 +117,23 @@ teaser_key: codex_unlock_expeditions_teaser
 
 ## Quick Help
 
-**Expeditionen** sind Erkundungsmissionen: klassischer Expeditions-Slot in der Galaxie oder Strategic Worlds (Expeditionszonen, Anomalien, Ruinen) — Flotte senden, Event bei Ankunft, Bericht in den Nachrichten.
+Schick **Odyssey**-Schiffe und Frachter mit **Expedition** zu Platz 16.
 
 ## Summary
 
-Expeditionen nutzen die **kanonische Fleet-Mission Expedition** und die Event-Engine. Ziele: **Position 16** (synthetischer Expeditions-Slot) in der Systemansicht und **Expedition Worlds** auf der Weltkarte (`expedition_zone`, `anomaly_zone`, `ruins_world`). Kein paralleles Loot-System — Ergebnis und Bericht kommen aus dem bestehenden Expeditions-Pipeline.
+Bei **Expeditionen** erkundet deine Flotte das Unbekannte. Sie kann Rohstoffe, Container oder Schiffe finden, aber auch auf Piraten treffen.
 
 ## Why
 
-Nicht jede Welt soll sofort Kolonie werden. Expeditionen belohnen Erkundung mit Funden, Risiken und Berichten — und erschließen Orte, die man **expeditioniert**, statt zu kolonisieren.
+Du bekommst Beute, ohne andere Spieler anzugreifen.
 
 ## How it works
 
-- **Klassisch:** Galaxie-Systemansicht → Expeditions-Slot (Position 16) → Fleet mit Mission Expedition.
-- **Weltkarte:** Strategic World vom Expeditionstyp → Inspector „Expedition starten“ → Prefill auf Fleet mit `world_key`.
-- Bei Ankunft würfelt der Server Events (Funde, Hazards, Piraten, seltene Begegnungen) — UI zeigt nur Serverdaten.
-- **Expo-Hüllen** tragen die Loot-Rolle; **Frachter** erhöhen Bergungskapazität; Kampf-/Eskort-Rollen schützen bei Piraten, zählen nicht als Expo-Wert.
-- Berichte landen im **Posteingang** (Event-Karte); Piratenkämpfe können zusätzlich einen Kampfbericht öffnen.
-- Mass-Expedition und Tagesrhythmus: Server begrenzt Effizienz bei sehr vielen Expeditionen am selben UTC-Tag — Details nur in der UI/Preview, nicht im Codex rechnen.
-- Ancient Relay und höhere Expansion Sites öffnen mit Ark-Stufe weitere Expeditions-/Welt-Optionen — Codex-Freischaltung ab Entwicklungsstufe **10**.
+- Baue **Odyssey**-Schiffe. Sie und der **Voidrunner** bestimmen, wie viel du findest.
+- Nimm Frachter mit, damit du mehr tragen kannst.
+- Schick die Flotte mit **Expedition** zu Platz 16 eines Systems oder zu einer besonderen Welt auf der Karte.
+- Wähle 1 bis 4 Stunden Aufenthalt.
+- Das Ergebnis steht in den **Nachrichten**.
 
 ## Related Systems
 
@@ -147,23 +146,23 @@ Nicht jede Welt soll sofort Kolonie werden. Expeditionen belohnen Erkundung mit 
 
 ## Commander Tips
 
-- Expo-Schiffe für Funde mitnehmen; Frachter für Bergung; Eskorten gegen Piraten.
-- World-Expeditionen über Inspector starten — Ziel bleibt an den Ort gebunden.
-- Berichte immer im Posteingang lesen; Preview nur vom Server vertrauen.
+- Kampfschiffe als Begleitung schützen vor Piraten.
+- Um 00:00 Uhr UTC beginnt die Tageszählung neu.
+- Schick nie deine ganze Flotte, es kann Verluste geben.
 
 ## FAQ
 
-**Expedition vs. Kolonisierung?**
-Kolonisierung gründet mit Seed Ark eine Welt. Expedition erkundet und bringt Bericht/Loot — keine neue Kolonie.
+**Was ist der Unterschied zum Kolonisieren?**
+Kolonisieren gründet einen neuen Planeten. Eine Expedition bringt Beute und kommt zurück.
 
-**Wo starte ich?**
-Fleet-Mission Expedition: klassischer Slot Pos. 16 oder Expedition World auf der Weltkarte.
+**Wohin schicke ich sie?**
+Zu Platz 16 eines Systems oder zu einer Expeditionswelt auf der Weltkarte.
 
-**Warum wenig Loot?**
-Cargo-Cap der Expo-/Fracht-Hüllen und serverseitige Event-/Tageslogik — keine Client-Formel.
+**Warum finde ich so wenig?**
+Du hast zu wenige Odyssey-Schiffe, zu wenig Frachtraum oder heute schon viele Expeditionen. Nach je 30 Expeditionen am Tag sinkt die Beute um 5 Prozent.
 
 ## Discord Summary
 
-**Expeditionen — Erkundung statt Kolonie**
+**Expeditionen**
 
-Mission Expedition: Galaxie-Slot 16 oder Expedition Worlds (Zonen, Anomalien, Ruinen). Event-Engine, Inbox-Bericht. Expo-Hüllen + Frachter. Codex ab Ark-Stufe 10.
+Bei **Expeditionen** erkundet deine Flotte das Unbekannte. Sie kann Rohstoffe, Container oder Schiffe finden, aber auch auf Piraten treffen.

@@ -76,7 +76,8 @@ def _ensure_row(player_id: int, *, conn) -> None:
         INSERT INTO player_commander (
             player_id, class_key, chosen_at, swap_count,
             skill_points_unspent, skill_points_earned, updated_at
-        ) VALUES (?, NULL, NULL, 0, 0, 0, ?);
+        ) VALUES (?, NULL, NULL, 0, 0, 0, ?)
+        ON CONFLICT(player_id) DO NOTHING;
         """,
         (int(player_id), _now()),
     )

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 import time
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
@@ -41,6 +42,7 @@ _CATALOG_V5_FLAIR_MARKER = "imperial"
 
 # Soft-capped passive BP XP from activity_xp (planet XP stays uncapped).
 PASSIVE_DRIP_DAILY_CAP = 40
+SEASON_NOTICE_SEC = 3 * 86400
 PASSIVE_DRIP_OP_KEY = "_passive_drip"
 
 OP_BUILD = "op_build_1"
@@ -491,6 +493,205 @@ def ensure_default_season(conn, *, now: Optional[float] = None) -> Optional[int]
     return sid
 
 
+def season_number(slug: Any) -> int:
+    """genesis_s2 -> 2"""
+    tail = str(slug or "").rpartition("_s")[2]
+    return int(tail) if tail.isdigit() else 1
+
+
+def _season_date(ts: Any) -> str:
+    return _utc_dt(float(ts or 0)).strftime("%d.%m.%Y")
+
+
+def season_message(kind: str, number: int, ends_at: float, *, locale: Optional[str] = None) -> Tuple[str, str]:
+    """Subject and text of the message about a season start ("start") or its near end ("soon")."""
+    from .i18n import tr
+
+    values = {
+        "n": int(number),
+        "next": int(number) + 1,
+        "date": _season_date(ends_at),
+    }
+    if kind == "start":
+        subject = tr("bp_season_started", locale=locale, **values)
+        keys = ("bp_season_started_levels", "bp_season_started_keep", "bp_season_started_premium", "bp_season_rule")
+    else:
+        subject = tr("bp_season_soon_title", locale=locale, **values)
+        keys = ("bp_season_rule", "bp_season_started_keep")
+    return subject, "\n\n".join(tr(key, locale=locale, **values) for key in keys)
+
+
+def _tell_everyone(conn, kind: str, number: int, ends_at: float) -> int:
+    from .i18n import DEFAULT_LOCALE
+    from .messages import SYSTEM_BROADCAST_SENDER, create_message
+
+    # Stored in the default language; game/system_messages.py shows it in the reader's language.
+    subject, body = season_message(kind, number, ends_at, locale=DEFAULT_LOCALE)
+    meta = {"kind": "bp_season", "event": kind, "number": int(number), "ends_at": float(ends_at)}
+    sent = 0
+    for row in conn.execute("SELECT id FROM players ORDER BY id ASC;").fetchall():
+        result = create_message(
+            int(row["id"]), subject, body, category="system", sender_name=SYSTEM_BROADCAST_SENDER, metadata=meta, conn=conn
+        )
+        sent += 1 if result.get("ok") else 0
+    return sent
+
+
+def _start_next_season(conn, old: Mapping[str, Any], *, now: float) -> int:
+    """Close the ended season and open the next one. Runs inside the caller's write transaction."""
+    closed = conn.execute(
+        "UPDATE battle_pass_seasons SET active = 0 WHERE id = ? AND active = 1;", (int(old["id"]),)
+    )
+    if int(closed.rowcount or 0) != 1:
+        return 0
+    number = season_number(old["slug"]) + 1
+    slug, ends_at = f"genesis_s{number}", now + DEFAULT_SEASON_DAYS * 86400
+    conn.execute(
+        """
+        INSERT INTO battle_pass_seasons (
+            slug, title_key, starts_at, ends_at, xp_per_level, max_level, active, created_at
+        ) VALUES (?, 'bp_season_default_title', ?, ?, ?, ?, 1, ?);
+        """,
+        (slug, now, ends_at, DEFAULT_XP_PER_LEVEL, DEFAULT_MAX_LEVEL, now),
+    )
+    sid = int(conn.execute("SELECT id FROM battle_pass_seasons WHERE slug = ?;", (slug,)).fetchone()["id"])
+    _seed_season_levels(conn, sid)
+    # Premium bought after the old season had already ended was worth nothing: it counts for the new one.
+    conn.execute(
+        """
+        INSERT INTO player_battle_pass (
+            player_id, season_id, xp, level, premium_unlocked, premium_unlocked_at, updated_at
+        )
+        SELECT player_id, ?, 0, 0, 1, ?, ? FROM player_battle_pass
+        WHERE season_id = ? AND premium_unlocked = 1 AND premium_unlocked_at > ?;
+        """,
+        (sid, now, now, int(old["id"]), float(old["ends_at"])),
+    )
+    _tell_everyone(conn, "start", number, ends_at)
+    return number
+
+
+def season_auto_start() -> bool:
+    """``GC_SEASON_AUTO_START``: ``on`` | ``off``. Read per call.
+
+    Without a value only the DEV universe starts the next season by itself. Any other universe waits
+    for the owner's explicit ``on``: a started season can not be taken back.
+    """
+    from .config import dev_first
+
+    return dev_first("GC_SEASON_AUTO_START")
+
+
+def run_season_tick(*, now: Optional[float] = None) -> Dict[str, Any]:
+    """Maintenance: warn before a season ends and start the next one right after it."""
+    from .db import begin_write_transaction, commit, db, rollback
+
+    if not season_auto_start():
+        return {"ok": True, "skipped": "auto_start_off"}
+
+    ts = float(now if now is not None else time.time())
+    query = """
+        SELECT id, slug, ends_at, end_notice_sent FROM battle_pass_seasons
+        WHERE active = 1 ORDER BY id DESC LIMIT 1;
+    """
+    conn = db()
+    try:
+        if not schema_ready(conn):
+            return {"ok": True, "skipped": "schema"}
+        row = conn.execute(query).fetchone()
+        if not row or not row["ends_at"] or ts < float(row["ends_at"]) - SEASON_NOTICE_SEC:
+            return {"ok": True}
+        ended = ts > float(row["ends_at"])
+        if not ended and int(row["end_notice_sent"] or 0):
+            return {"ok": True}
+        rollback(conn)
+        begin_write_transaction(conn)
+        if ended:
+            started = _start_next_season(conn, dict(row), now=ts)
+            commit(conn)
+            return {"ok": True, "started": started}
+        marked = conn.execute(
+            "UPDATE battle_pass_seasons SET end_notice_sent = 1 WHERE id = ? AND end_notice_sent = 0;", (int(row["id"]),)
+        )
+        if int(marked.rowcount or 0) == 1:
+            _tell_everyone(conn, "soon", season_number(row["slug"]), float(row["ends_at"]))
+        commit(conn)
+        return {"ok": True, "noticed": True}
+    except Exception:
+        rollback(conn)
+        raise
+    finally:
+        conn.close()
+
+
+def _leftovers(player_id: int, *, conn) -> Tuple[Optional[Dict[str, Any]], List[Tuple[int, str, Dict[str, Any]]]]:
+    """Reached but unclaimed rewards of the season before the active one."""
+    row = conn.execute(
+        """
+        SELECT s.id, s.slug, p.level, p.premium_unlocked
+        FROM battle_pass_seasons s
+        JOIN player_battle_pass p ON p.season_id = s.id AND p.player_id = ?
+        WHERE s.id = (SELECT MAX(id) FROM battle_pass_seasons WHERE active = 0);
+        """,
+        (int(player_id),),
+    ).fetchone()
+    if not row or int(row["level"] or 0) <= 0:
+        return None, []
+    sid = int(row["id"])
+    claimed = {
+        (int(r["level"]), str(r["track"]))
+        for r in conn.execute(
+            "SELECT level, track FROM battle_pass_claims WHERE player_id = ? AND season_id = ?;", (int(player_id), sid)
+        ).fetchall()
+    }
+    out = []
+    for r in conn.execute(
+        """
+        SELECT level, free_reward_json, premium_reward_json FROM battle_pass_levels
+        WHERE season_id = ? AND level <= ? ORDER BY level ASC;
+        """,
+        (sid, int(row["level"])),
+    ).fetchall():
+        for track, column in ((TRACK_FREE, "free_reward_json"), (TRACK_PREMIUM, "premium_reward_json")):
+            if track == TRACK_PREMIUM and not row["premium_unlocked"]:
+                continue
+            if (int(r["level"]), track) not in claimed:
+                out.append((int(r["level"]), track, _json_loads(r[column])))
+    return {"id": sid, "number": season_number(row["slug"])}, out
+
+
+def claim_leftovers(player_id: int, *, conn, now: Optional[float] = None) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
+    """Hand out everything the player had earned in the last season but not collected."""
+    if not schema_ready(conn):
+        return False, "battle_pass_unavailable", None
+    ts, pid = float(now if now is not None else time.time()), int(player_id)
+    season, rewards = _leftovers(pid, conn=conn)
+    if not season or not rewards:
+        return False, "nothing_to_claim", None
+    items: Dict[str, int] = {}
+    total: Dict[str, Any] = {"timekeeper_sec": 0, "themes": [], "badges": [], "auras": [], "title_flairs": []}
+    for level, track, reward in rewards:
+        # The unique key stops a second request before anything is handed out twice.
+        conn.execute(
+            """
+            INSERT INTO battle_pass_claims (player_id, season_id, level, track, reward_json, claimed_at)
+            VALUES (?, ?, ?, ?, ?, ?);
+            """,
+            (pid, season["id"], level, track, _json_dumps(reward), ts),
+        )
+        for item in reward.get("items") or []:
+            key = str(item.get("item_key") or "")
+            items[key] = items.get(key, 0) + int(item.get("amount") or 0)
+        total["timekeeper_sec"] += int(reward.get("timekeeper_sec") or 0)
+        for kind in ("themes", "badges", "auras", "title_flairs"):
+            total[kind] += [key for key in reward.get(kind) or [] if key not in total[kind]]
+    total["items"] = [{"item_key": key, "amount": amount} for key, amount in items.items()]
+    ok, granted = _grant_bundle(pid, total, conn=conn, source=f"battle_pass:{season['id']}:rest")
+    if not ok:
+        return False, "grant_failed", None
+    return True, "ok", {"count": len(rewards), "reward": _reward_preview(total), "granted": granted}
+
+
 def get_active_season(conn, *, now: Optional[float] = None) -> Optional[Dict[str, Any]]:
     if not schema_ready(conn):
         return None
@@ -519,6 +720,10 @@ def get_active_season(conn, *, now: Optional[float] = None) -> Optional[Dict[str
         "xp_per_level": int(row["xp_per_level"] or DEFAULT_XP_PER_LEVEL),
         "max_level": int(row["max_level"] or DEFAULT_MAX_LEVEL),
         "active": bool(row["active"]),
+        "number": season_number(row["slug"]),
+        "ended": bool(row["ends_at"]) and ts > float(row["ends_at"]),
+        "ends_date": _season_date(row["ends_at"]),
+        "auto_next": season_auto_start(),
         "seconds_remaining": remaining,
         "remaining_label": format_duration_human(remaining, max_parts=3),
     }
@@ -557,6 +762,7 @@ def _ensure_player_row(player_id: int, season_id: int, *, conn, now: float) -> D
             conn=conn,
             season_id=None,
         )
+    # Two first actions at the same moment: a duplicate key would abort the whole action on PostgreSQL.
     conn.execute(
         """
         INSERT INTO player_battle_pass (
@@ -760,6 +966,8 @@ def apply_op_progress(
     season = get_active_season(conn, now=ts)
     if not season:
         return {"updated": False, "reason": "no_season", "ops": [], "completed": []}
+    if season["ended"]:
+        return {"updated": False, "reason": "season_inactive", "ops": [], "completed": []}
     sid = int(season["id"])
     pid = int(player_id)
     _ensure_player_row(pid, sid, conn=conn, now=ts)
@@ -826,6 +1034,8 @@ def claim_op(
     season = get_active_season(conn, now=ts)
     if not season:
         return False, "no_season", None
+    if season["ended"]:
+        return False, "season_inactive", None
     sid = int(season["id"])
     pid = int(player_id)
     _ensure_player_row(pid, sid, conn=conn, now=ts)
@@ -866,7 +1076,7 @@ def claim_op(
     }
 
 
-def _serialize_op_row(row: Mapping[str, Any], meta: Mapping[str, Any]) -> Dict[str, Any]:
+def _serialize_op_row(row: Mapping[str, Any], meta: Mapping[str, Any], *, ended: bool = False) -> Dict[str, Any]:
     progress = int(row.get("progress") or 0)
     target = int(row.get("target") or meta.get("target") or 1)
     claimed = row.get("claimed_at") is not None
@@ -884,7 +1094,7 @@ def _serialize_op_row(row: Mapping[str, Any], meta: Mapping[str, Any]) -> Dict[s
         "xp_reward": int(row.get("xp_reward") or meta.get("xp_reward") or 0),
         "complete": complete,
         "claimed": claimed,
-        "claimable": bool(complete and not claimed),
+        "claimable": bool(complete and not claimed and not ended),
     }
 
 
@@ -894,17 +1104,11 @@ def _op_row_for_serialize(
     period_key: str,
     op_key: str,
     *,
-    conn,
+    rows: Mapping[Tuple[str, str], Mapping[str, Any]],
 ) -> Dict[str, Any]:
     """Read-only current-period row; missing Ops are virtual until a real mutation."""
     meta = OPS_CATALOG[str(op_key)]
-    row = _get_op_row(
-        int(player_id),
-        int(season_id),
-        str(period_key),
-        str(op_key),
-        conn=conn,
-    )
+    row = rows.get((str(period_key), str(op_key)))
     if row is None:
         return {
             "player_id": int(player_id),
@@ -923,7 +1127,7 @@ def _op_row_for_serialize(
         row = dict(row)
         row["target"] = int(meta["target"])
         row["xp_reward"] = int(meta["xp_reward"])
-    return row
+    return dict(row)
 
 
 def serialize_ops(
@@ -932,6 +1136,7 @@ def serialize_ops(
     *,
     conn,
     now: Optional[float] = None,
+    ended: bool = False,
 ) -> Dict[str, Any]:
     if not ops_schema_ready(conn):
         return {"daily": [], "weekly": [], "drip_cap": PASSIVE_DRIP_DAILY_CAP, "drip_today": 0}
@@ -940,19 +1145,32 @@ def serialize_ops(
     sid = int(season_id)
     daily_key = daily_period_key(ts)
     weekly_key = weekly_period_key(ts)
-    drip_today = _drip_granted_today(pid, sid, daily_key, conn=conn)
+    rows = {
+        (str(row["period_key"]), str(row["op_key"])): dict(row)
+        for row in conn.execute(
+            """
+            SELECT player_id, season_id, period_key, op_key, progress, target,
+                   xp_reward, claimed_at, updated_at
+            FROM battle_pass_ops_progress
+            WHERE player_id = ? AND season_id = ? AND period_key IN (?, ?);
+            """,
+            (pid, sid, str(daily_key), str(weekly_key)),
+        ).fetchall()
+    }
+    drip = rows.get((str(daily_key), PASSIVE_DRIP_OP_KEY))
+    drip_today = int(drip["progress"]) if drip else 0
 
     daily: List[Dict[str, Any]] = []
     for op_key in DAILY_OP_KEYS:
         meta = OPS_CATALOG[op_key]
-        row = _op_row_for_serialize(pid, sid, daily_key, op_key, conn=conn)
-        daily.append(_serialize_op_row(row, meta))
+        row = _op_row_for_serialize(pid, sid, daily_key, op_key, rows=rows)
+        daily.append(_serialize_op_row(row, meta, ended=ended))
 
     weekly: List[Dict[str, Any]] = []
     for op_key in WEEKLY_OP_KEYS:
         meta = OPS_CATALOG[op_key]
-        row = _op_row_for_serialize(pid, sid, weekly_key, op_key, conn=conn)
-        weekly.append(_serialize_op_row(row, meta))
+        row = _op_row_for_serialize(pid, sid, weekly_key, op_key, rows=rows)
+        weekly.append(_serialize_op_row(row, meta, ended=ended))
 
     return {
         "daily": daily,
@@ -984,6 +1202,7 @@ def claimable_count_for_nav(
         """
         SELECT
             s.id AS season_id,
+            s.ends_at AS ends_at,
             COALESCE(p.level, 0) AS level,
             COALESCE(p.premium_unlocked, 0) AS premium_unlocked
         FROM battle_pass_seasons s
@@ -1023,7 +1242,8 @@ def claimable_count_for_nav(
         if premium:
             claimable += max(0, level - premium_claimed)
 
-    if ops_schema_ready(conn):
+    ended = bool(progress["ends_at"]) and ts > float(progress["ends_at"])
+    if not ended and ops_schema_ready(conn):
         daily_key = daily_period_key(ts)
         weekly_key = weekly_period_key(ts)
         daily_placeholders = ",".join("?" for _ in DAILY_OP_KEYS)
@@ -1385,7 +1605,7 @@ def serialize_for_client(
         if progress["premium_unlocked"] and (level, TRACK_PREMIUM) not in claimed:
             claimable += 1
 
-    ops = serialize_ops(int(player_id), int(season["id"]), conn=conn, now=ts)
+    ops = serialize_ops(int(player_id), int(season["id"]), conn=conn, now=ts, ended=season["ended"])
     ops_claimable = 0
     for op in list(ops.get("daily") or []) + list(ops.get("weekly") or []):
         if op.get("claimable"):
@@ -1443,4 +1663,6 @@ def serialize_for_client(
                 }
             )
         out["levels"] = levels_out
+        previous, rest = _leftovers(int(player_id), conn=conn)
+        out["previous"] = {"number": previous["number"], "count": len(rest)} if previous and rest else None
     return out

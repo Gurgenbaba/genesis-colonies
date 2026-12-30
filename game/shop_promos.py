@@ -341,11 +341,15 @@ def preview_pricing(
     else:
         catalog = list_catalog(conn=conn)
 
+    from .comeback_event import shop_discount_bps
+
+    # The checkout takes the better of the two, so the preview shows the same price.
+    shown_bps = max(int(promo["discount_bps"]), shop_discount_bps(buyer_player_id))
     priced = []
     for p in catalog:
         br = price_breakdown(
             int(p.get("price_cents") or 0),
-            int(promo["discount_bps"]),
+            shown_bps,
             int(promo["commission_bps"]),
         )
         priced.append(

@@ -275,6 +275,12 @@ def test_api_messages_flow(app_client, temp_db):
     assert len(data["data"]["messages"]) >= 1
     mid = data["data"]["messages"][0]["id"]
 
+    peek = client.get(f"/api/messages/{mid}?peek=1")
+    assert peek.status_code == 200
+    assert peek.get_json()["data"]["message"]["is_read"] is False
+    listed = client.get("/api/messages").get_json()["data"]["messages"]
+    assert next(m for m in listed if m["id"] == mid)["is_read"] is False
+
     r2 = client.get(f"/api/messages/{mid}")
     assert r2.status_code == 200
     assert r2.get_json()["data"]["message"]["is_read"] is True
@@ -282,6 +288,7 @@ def test_api_messages_flow(app_client, temp_db):
     with client.session_transaction() as sess:
         sess["user_id"] = b
 
+    assert client.get(f"/api/messages/{mid}?peek=1").status_code == 404
     r_forbidden = client.get(f"/api/messages/{mid}")
     assert r_forbidden.status_code == 404
 
@@ -561,6 +568,28 @@ def test_admin_broadcast_system_message(app_client, temp_db):
         sess["user_id"] = player_a
     inbox = client.get("/api/messages?category=system").get_json()
     assert any(m["subject"] == "API Broadcast" for m in inbox["data"]["messages"])
+
+
+def test_broadcast_uses_the_language_of_each_player(temp_db):
+    _run_migrate(temp_db)
+    init_db()
+    _close_db()
+    german, french = _create_player("lang_de"), _create_player("lang_fr")
+    conn = db()
+    try:
+        conn.execute("UPDATE users SET locale = 'fr' WHERE id = ?;", (french,))
+        conn.commit()
+    finally:
+        conn.close()
+    _close_db()
+
+    half = admin_broadcast_system_message("Neues", "Text auf Deutsch", subject_en="News")
+    assert not half["ok"]
+    res = admin_broadcast_system_message("Neues", "Text auf Deutsch", subject_en="News", body_en="English text")
+    assert res["ok"]
+    for pid, subject in ((german, "Neues"), (french, "News")):
+        found = [m["subject"] for m in list_messages(pid, category="system")["data"]["messages"]]
+        assert [s for s in found if s in ("Neues", "News")] == [subject]
 
 
 def test_notify_helpers_category_and_metadata(temp_db):

@@ -241,6 +241,19 @@ def _try_psutil():
     return _psutil
 
 
+_metrics_seen: Tuple[float, Dict[str, Any]] = (0.0, {})
+METRICS_MAX_AGE_S = 5.0
+
+
+def recent_process_metrics() -> Dict[str, Any]:
+    """Snapshot for the bookkeeping behind every single request: at most a few seconds old."""
+    global _metrics_seen
+    now = time.monotonic()
+    if not _metrics_seen[1] or now - _metrics_seen[0] > METRICS_MAX_AGE_S:
+        _metrics_seen = (now, collect_process_metrics())
+    return _metrics_seen[1]
+
+
 def collect_process_metrics() -> Dict[str, Any]:
     """Best-effort process/system snapshot. Never raises."""
     out: Dict[str, Any] = {
@@ -533,7 +546,7 @@ class PerfIntelStore:
         p50 = percentile(ordered, 50)
         cpu = None
         try:
-            snap = collect_process_metrics()
+            snap = recent_process_metrics()
             cpu = snap.get("cpu_percent")
         except Exception:
             cpu = None
@@ -995,7 +1008,7 @@ def _emit_slow_request_log(sample: RequestSample) -> None:
             key=lambda kv: -kv[1],
         )[:6]
         top_lines = " ".join(f"{n}={round(v, 1)}ms" for n, v in phases_sorted)
-        proc = collect_process_metrics()
+        proc = recent_process_metrics()
         cpu = proc.get("cpu_percent")
         rss = proc.get("rss_mb")
         logger.info(

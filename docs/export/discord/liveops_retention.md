@@ -1,3 +1,3 @@
-**LiveOps — Login-Kalender & Battle Pass**
+**Season Pass & Login**
 
-`/login-rewards` + `/premium`: tägliche Streak, Free/Premium-Tracks, Season Ops. Meta-Rewards only. Premium = Shop-Entitlement.
+Für jeden Tag, an dem du spielst, gibt es eine Login-Belohnung. Im **Season Pass** sammelst du Erfahrung und schaltest weitere Belohnungen frei.

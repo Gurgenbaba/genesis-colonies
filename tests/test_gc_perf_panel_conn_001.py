@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from game.buildings import get_buildings_panel_rows
 from game.db import db
+from game.mine_evolution import nodebuster, service  # noqa: F401  (a first import while db() is patched would keep the patch)
 from game.models import get_homeworld, get_planet_buildings, get_research_levels
 
 pytest_plugins = ["tests.test_game_state_live"]
@@ -54,7 +55,7 @@ def test_buildings_panel_rows_reuses_passed_conn(game_client):
             "game.models.db", side_effect=_guard_db
         ), patch("game.buildings.db", side_effect=_guard_db), patch(
             "game.galactic_directives.state.db", side_effect=_guard_db
-        ):
+        ), patch("game.mine_evolution.nodebuster.db", side_effect=_guard_db):
             rows = get_buildings_panel_rows(
                 planet,
                 buildings,

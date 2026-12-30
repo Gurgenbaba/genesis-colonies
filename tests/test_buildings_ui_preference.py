@@ -99,6 +99,15 @@ def test_options_update_does_not_rearm_prompt(bui_db):
     assert data["buildings_ui_prompt_pending"] is False
 
 
+def test_explicit_save_counts_without_mark_choice_done(bui_db):
+    """A save that reports success must not be ignored on the next read."""
+    pid, _ = _create_player()
+    ok, _, data = update_buildings_ui_settings(pid, buildings_ui_mode="stage")
+    assert ok is True
+    assert data["buildings_ui_mode"] == "stage"
+    assert get_buildings_ui_settings(pid)["buildings_ui_mode"] == "stage"
+
+
 def test_update_rejects_invalid_mode(bui_db):
     pid, _ = _create_player()
     ok, err, _ = update_buildings_ui_settings(pid, buildings_ui_mode="neon")

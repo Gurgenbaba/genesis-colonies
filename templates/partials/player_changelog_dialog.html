@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="{{ url_for('static', filename='css/player_changelog.css') }}?v={{ GC_ASSET_VERSION }}">
+<link rel="stylesheet" href="{{ asset('css/player_changelog.css') }}">
 
 <dialog class="gc-player-changelog" data-gc-changelog-dialog
         data-label-loading="{{ T('changelog_loading', 'Loading complete development history…') }}"
@@ -32,4 +32,4 @@
     <div class="gc-player-changelog-list" data-gc-changelog-list></div>
   </section>
 </dialog>
-<script src="{{ url_for('static', filename='js/player_changelog.js') }}?v={{ GC_ASSET_VERSION }}" defer></script>
+<script src="{{ asset('js/player_changelog.js') }}" defer></script>

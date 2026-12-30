@@ -518,7 +518,11 @@ def list_news(
     audience: str | None = None,
     locale: str | None = None,
     conn: sqlite3.Connection | None = None,
+    live_events: bool = True,
 ) -> List[Dict[str, Any]]:
+    """Newest news first. ``live_events=False`` leaves boss and pirate messages out before the limit counts:
+    several are written every day, and they pushed every release off the news page.
+    """
     own = conn is None
     if own:
         conn = db()
@@ -532,6 +536,11 @@ def list_news(
         if audience in (AUDIENCE_PLAYER, AUDIENCE_DEV):
             clauses.append("audience = ?")
             params.append(audience)
+        if not live_events:
+            clauses.append("UPPER(TRIM(COALESCE(category, ''))) <> 'EVENT'")
+            clauses.append("LOWER(COALESCE(source_ref, '')) NOT LIKE ?")
+            clauses.append("LOWER(COALESCE(source_ref, '')) NOT LIKE ?")
+            params.extend(("world_boss:%", "pirate%"))
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         params.append(max(1, int(limit)))
         cur.execute(
@@ -544,13 +553,23 @@ def list_news(
             """,
             tuple(params),
         )
-        return [
-            _maybe_localize_entry(_row_to_entry(row), locale=locale, conn=conn)
-            for row in cur.fetchall()
-        ]
+        entries = [_row_to_entry(row) for row in cur.fetchall()]
+        bosses = _boss_events_of(entries, conn=conn)
+        return [_maybe_localize_entry(entry, locale=locale, conn=conn, boss_events=bosses) for entry in entries]
     finally:
         if own:
             conn.close()
+
+
+def _boss_events_of(entries: List[Dict[str, Any]], *, conn: sqlite3.Connection) -> Dict[int, Dict[str, Any]] | None:
+    """All boss events the news talk about in one read; one read per entry took over a second."""
+    from game.world_boss import get_events_by_ids, world_boss_news_ref
+
+    ids = {world_boss_news_ref(str(entry.get("source_ref") or ""))[1] for entry in entries if entry} - {0}
+    try:
+        return get_events_by_ids(ids, conn=conn) if ids else {}
+    except Exception:
+        return None  # every entry looks for itself
 
 
 def get_news_entry(
@@ -584,6 +603,7 @@ def _maybe_localize_entry(
     *,
     locale: str | None = None,
     conn: sqlite3.Connection | None = None,
+    boss_events: Dict[int, Dict[str, Any]] | None = None,
 ) -> Optional[Dict[str, Any]]:
     if not entry:
         return entry
@@ -600,7 +620,7 @@ def _maybe_localize_entry(
     try:
         from game.world_boss import localize_world_boss_news_entry
 
-        return localize_world_boss_news_entry(entry, locale=locale, conn=conn)
+        return localize_world_boss_news_entry(entry, locale=locale, conn=conn, events=boss_events)
     except Exception:
         return entry
 
@@ -893,6 +913,32 @@ def _player_sections_for_version(entries: List[Dict[str, Any]]) -> List[Dict[str
     return sections
 
 
+def _is_changelog_row(entry: Dict[str, Any]) -> bool:
+    return str(entry.get("source_ref") or "").startswith("changelog:")
+
+
+def _readable_rows(
+    rows: List[Dict[str, Any]], pack: Dict[str, Any] | None, *, tag: str, locale: str | None
+) -> List[Dict[str, Any]]:
+    """The imported changelog is German and written for developers. A version with a written pack shows the
+    pack in the reader's language instead; without one, readers of other languages get the version and its intro.
+    """
+    raw = [r for r in rows if _is_changelog_row(r) and not r.get("is_major_release")]
+    if not raw or (not pack and str(locale or "de").lower().startswith("de")):
+        return rows
+    kept = [r for r in rows if not (_is_changelog_row(r) and not r.get("is_major_release"))]
+    if not pack or any(str(r.get("source_ref") or "").startswith("release:") for r in kept):
+        return kept
+    for section in ("added", "changed", "fixed"):
+        for i, text in enumerate(pack.get(section) or []):
+            row = dict(raw[0], title=str(text)[:200], body=str(text), entry_section=section, is_banner=False)
+            row["id"] = f"{tag}-{section}-{i}"
+            row["source_ref"] = f"release:{tag}:{section}:{i}"
+            row["category"] = "BUGFIX" if section == "fixed" else "FEATURE"
+            kept.append(row)
+    return kept
+
+
 def _version_block_recency(version: Dict[str, Any]) -> Tuple[int, int, int, str]:
     """Newest-first key: major published_at, then version number, then tag."""
     rows = version.get("entries") or []
@@ -930,6 +976,7 @@ def build_player_timeline(
             version_label = str(version.get("version_label") or "").strip()
             clean_label = _sanitize_player_text(version_label.split("*")[0])
             # Prefer curated pack label for known releases (already locale-resolved on entries).
+            pack_slice = None
             try:
                 from game.universe_news_packs import get_pack_locale
 
@@ -943,8 +990,13 @@ def build_player_timeline(
             if major:
                 release_date = str(major.get("published_label") or "")
                 intro = _sanitize_player_text(major.get("body") or "")
-                if not intro or intro == _sanitize_player_text(major.get("title") or ""):
+                # The import stored its intro in one language; the reader gets it in theirs.
+                stored = _is_changelog_row(major) and intro == _major_release_intro(clean_label or version_label, locale="de")
+                if stored or not intro or intro == _sanitize_player_text(major.get("title") or ""):
                     intro = _major_release_intro(clean_label or version_label, locale=locale)
+                if pack_slice and pack_slice.get("intro") and _is_changelog_row(major):
+                    intro = str(pack_slice["intro"]).strip()
+            rows = _readable_rows(rows, pack_slice, tag=tag, locale=locale)
             sections = _player_sections_for_version(rows)
             if not sections and not major:
                 continue
@@ -1027,7 +1079,7 @@ def news_page_payload(*, locale: str | None = None, conn: sqlite3.Connection | N
     from game.i18n import current_locale, normalize_locale
 
     loc = normalize_locale(locale or current_locale())
-    all_entries = list_news(limit=800, locale=loc, conn=conn)
+    all_entries = list_news(limit=800, locale=loc, conn=conn, live_events=False)
     player_entries = [
         e
         for e in all_entries
@@ -1051,9 +1103,12 @@ def news_page_payload(*, locale: str | None = None, conn: sqlite3.Connection | N
 
 
 def devlog_page_payload(*, conn: sqlite3.Connection | None = None) -> Dict[str, Any]:
-    entries = list_news(limit=800, conn=conn)
+    entries = list_news(limit=800, conn=conn, live_events=False)
     timeline = build_dev_timeline(entries)
     return {"ok": True, "entries": entries, "timeline": timeline, "audience": AUDIENCE_DEV}
+
+
+WHATS_NEW_MAX_AGE_S = 30 * 86400
 
 
 def whats_new_payload(*, conn: sqlite3.Connection | None = None) -> Dict[str, Any]:
@@ -1078,6 +1133,9 @@ def whats_new_payload(*, conn: sqlite3.Connection | None = None) -> Dict[str, An
             break
     if not latest:
         return {"ok": True, "show": False}
+    newest = max((int(row.get("published_at") or 0) for row in latest.get("entries") or []), default=0)
+    if newest < _now_ts() - WHATS_NEW_MAX_AGE_S:
+        return {"ok": True, "show": False}  # a release from months ago is not news any more
 
     highlights = []
     for section in latest.get("sections") or []:

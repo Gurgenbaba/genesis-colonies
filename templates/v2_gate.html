@@ -1,0 +1,18 @@
+{# GC-V2-WORLD-001: shell of the signed-out pages. Same blocks as base.html, so the pages keep their own forms. #}
+<!DOCTYPE html>
+<html lang="{{ GC_LOCALE }}">
+<head>
+<title>{{ T("title") }}</title>
+{% include "partials/v2_gate_head.html" %}
+</head>
+<body class="gate" data-shot="dock">
+<canvas id="world" aria-hidden="true"></canvas>
+<header id="bar"><a class="brand" href="{{ url_for('landing') }}">{% set brand = T('landing_title').split(' ', 1) %}{{ brand[0] }} <b>{{ brand[1] if brand|length > 1 else '' }}</b></a></header>
+<main id="main-content" tabindex="-1">
+{% for category, message in get_flashed_messages(with_categories=true) %}<p class="note note-{{ category }}" role="status">{{ message|striptags }}</p>
+{% endfor %}{% block content %}{% endblock %}
+</main>
+{% include "partials/cookie_notice.html" %}
+{% include "partials/v2_gate_scripts.html" %}
+</body>
+</html>

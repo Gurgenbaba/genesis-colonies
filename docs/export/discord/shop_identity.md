@@ -1,3 +1,3 @@
-**Shop & Identity**
+**Shop**
 
-`/shop`: Season Pass, TK, Meta-Packs, Cosmetics. Theme/Aura = Shell; Name-Style = Name only. Kein Resource/Ship-Shop. Free Shop = Ark-Token.
+Im **Shop** findest du den Season Pass, **Timekeeper**-Zeit, Booster, Container und Stile für deinen Namen.

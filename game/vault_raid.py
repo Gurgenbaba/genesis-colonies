@@ -140,6 +140,35 @@ def build_vault_panel_state(player_id: int, *, conn) -> Dict[str, Any]:
     }
 
 
+def _lock_vault_rows(attacker_id: int, defender_id: int, *, conn) -> None:
+    """GC-COMBAT-ONCE-001: balances, then boxes of both players by ascending player id.
+
+    The steal itself debits the defender and then credits the attacker. Two players who rob each
+    other at the same moment would lock those rows crosswise.
+    """
+    from .db import get_db_backend
+    from .timekeeper import schema_ready
+
+    if get_db_backend() != "postgres":
+        return
+    pair = tuple(sorted((int(attacker_id), int(defender_id))))
+    if schema_ready(conn):
+        conn.execute(
+            "SELECT player_id FROM timekeeper_balances WHERE player_id IN (?, ?) "
+            "ORDER BY player_id FOR NO KEY UPDATE;",
+            pair,
+        ).fetchall()
+    keys = sorted({str(b["item_key"]) for b in list_vault_boxes(int(defender_id), conn=conn, limit=VAULT_BOX_CAP)})
+    if keys:
+        marks = ",".join("?" for _ in keys)
+        conn.execute(
+            "SELECT id FROM player_inventory_items WHERE user_id IN (?, ?) "
+            f"AND planet_id IS NULL AND item_key IN ({marks}) "
+            "ORDER BY user_id, id FOR UPDATE;",
+            (*pair, *keys),
+        ).fetchall()
+
+
 def apply_vault_steal(
     *,
     attacker_id: int,
@@ -162,6 +191,7 @@ def apply_vault_steal(
     if int(attacker_id) <= 0 or int(defender_id) <= 0 or int(attacker_id) == int(defender_id):
         return dict(empty)
 
+    _lock_vault_rows(int(attacker_id), int(defender_id), conn=conn)
     snap = vault_snapshot(int(defender_id), conn=conn)
     stolen_tk = 0
     want_tk = int(snap.get("timekeeper_sec") or 0)

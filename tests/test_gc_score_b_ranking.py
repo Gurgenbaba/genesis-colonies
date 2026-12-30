@@ -82,7 +82,7 @@ def _starter_resource_score() -> int:
     )
 
 
-def test_sanitize_total_excludes_destroyed_includes_resources():
+def test_sanitize_total_excludes_destroyed_and_liquid_resources():
     clean = _sanitize_scores(
         {
             "resource_score": 100,
@@ -94,17 +94,19 @@ def test_sanitize_total_excludes_destroyed_includes_resources():
             "evolution_score": 25,
         }
     )
-    assert clean["total_score"] == 100 + 1000 + 500 + 200 + 50 + 25
+    # docs/SCORE_SYSTEM.md: liquid storage is a separate wealth value, not progress.
+    assert clean["resource_score"] == 100
+    assert clean["total_score"] == 1000 + 500 + 200 + 50 + 25
     assert clean["destroyed_score"] == 999
     assert clean["military_score"] == clean["combat_score"] + 999
 
 
-def test_new_player_scores_include_starter_storage():
+def test_new_player_starter_storage_is_wealth_not_progress():
     pid = _create_player("starter_storage")
     scores = compute_player_scores(pid)
     expected_resources = _starter_resource_score()
     assert scores["resource_score"] == expected_resources
-    assert scores["total_score"] == expected_resources
+    assert scores["total_score"] == 0
     assert scores["building_score"] == 0
     assert scores["fleet_score"] == 0
 
@@ -132,7 +134,8 @@ def test_compute_player_scores_fleet_uses_resource_score():
     scores = compute_player_scores(pid)
     # mule_courier: 2500/2500/0 -> 1 + 2 = 3 points per hull
     assert scores["fleet_score"] == 30
-    assert scores["total_score"] == _starter_resource_score() + 30
+    assert scores["resource_score"] == _starter_resource_score()
+    assert scores["total_score"] == 30
 
 
 def test_destroyed_prestige_not_in_total_score():
@@ -160,11 +163,7 @@ def test_destroyed_prestige_not_in_total_score():
         conn.commit()
         assert scores["destroyed_score"] == prestige
         assert scores["destroyed_score"] > 0
-        assert scores["destroyed_score"] not in (
-            scores["total_score"],
-            scores["total_score"] - scores["resource_score"],
-        )
-        assert scores["total_score"] == scores["resource_score"]
+        assert scores["total_score"] == 0
     finally:
         conn.close()
     _close_db()

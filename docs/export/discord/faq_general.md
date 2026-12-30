@@ -1,3 +1,3 @@
-**Allgemeine FAQ — Antworten für die erste Stunde**
+**Erste Schritte**
 
-Immer offener Codex-Eintrag: Start auf der Ark, Planet Scope, Unlock-Teaser, wohin vertiefen.
+Kurze Antworten für deine ersten Stunden: womit du anfängst und wo du Hilfe findest.

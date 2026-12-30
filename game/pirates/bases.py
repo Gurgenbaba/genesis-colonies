@@ -470,9 +470,10 @@ def escalate_due_bases(conn, *, now: Optional[float] = None) -> List[int]:
         return []
     ts = float(now if now is not None else _now())
     cur = conn.execute(
-        """
+        f"""
         SELECT * FROM pirate_bases
-        WHERE status = ? AND escalates_at IS NOT NULL AND escalates_at <= ?;
+        WHERE status = ? AND escalates_at IS NOT NULL AND escalates_at <= ?
+        ORDER BY id {_row_lock()};
         """,
         (STATUS_ACTIVE, ts),
     )
@@ -736,6 +737,13 @@ def get_base_by_id(base_id: int, *, conn) -> Optional[Dict[str, Any]]:
     return _row_to_base(row) if row else None
 
 
+def _row_lock() -> str:
+    """GC-COMBAT-ONCE-002: hit points are read, reduced and written back, so read them locked."""
+    from ..db import get_db_backend
+
+    return "FOR NO KEY UPDATE" if get_db_backend() == "postgres" else ""
+
+
 def compute_base_hp_damage(
     *,
     defender_ships_before: Mapping[str, int],
@@ -972,7 +980,8 @@ def _grant_destroy_rewards(conn, base: Mapping[str, Any], *, now: float) -> None
     )
     rows = cur.fetchall()
     total_dmg = sum(int(r["damage"] or 0) for r in rows) or 1
-    for row in rows:
+    # GC-COMBAT-ONCE-001: several players in one transaction, always by ascending player id.
+    for row in sorted(rows, key=lambda r: int(r["player_id"])):
         pid = int(row["player_id"])
         contribution = max(0, int(row["damage"] or 0))
         share = contribution / total_dmg  # this player's fraction of all damage dealt
@@ -1053,6 +1062,12 @@ def resolve_attack_arrival(
     ts_sys = int(movement["target_system"])
     tp = int(movement["target_position"])
     base = get_active_base_at(tg, ts_sys, tp, conn=conn, now=ts)
+    if base and _row_lock():
+        # A second fleet waits here and then meets what the first one left, or no base at all.
+        conn.execute(
+            f"SELECT id FROM pirate_bases WHERE id = ? {_row_lock()};", (int(base["id"]),)
+        ).fetchall()
+        base = get_active_base_at(tg, ts_sys, tp, conn=conn, now=ts)
     if not base:
         return {
             "ok": False,

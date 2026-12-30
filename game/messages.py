@@ -168,6 +168,8 @@ def _row_to_dict(row: Any, *, recipient_name: str | None = None) -> dict[str, An
 
 def _row_to_list_item(row: Any) -> dict[str, Any]:
     """Inbox list row — omit body/metadata (loaded on detail fetch)."""
+    from .system_messages import localize_subject
+
     sender_raw = row["sender_player_id"]
     sender_player_id = _safe_int(sender_raw, 0) if sender_raw is not None else None
     if sender_player_id is not None and sender_player_id <= 0:
@@ -178,7 +180,7 @@ def _row_to_list_item(row: Any) -> dict[str, Any]:
         "sender_player_id": sender_player_id,
         "sender_name": str(row["sender_name"]) if row["sender_name"] is not None else None,
         "category": str(row["category"] or "system"),
-        "subject": str(row["subject"] or ""),
+        "subject": str(row["subject"] or "") if sender_player_id else localize_subject(str(row["subject"] or "")),
         "is_read": bool(_safe_int(row["is_read"], 0)),
         "is_archived": bool(_safe_int(row["is_archived"], 0)),
         "created_at": _safe_int(row["created_at"], 0),
@@ -673,14 +675,24 @@ def dispatch_combat_reports(
 ) -> dict[str, Any]:
     """Persist combat inbox messages for attacker and defender (``player_messages``)."""
     raw_meta = dict(metadata or {})
+    honor = raw_meta.pop("honor", None)
+    evade = raw_meta.pop("evade", None)
+    evade_failed = raw_meta.pop("evade_failed", None)
     if conn is not None:
         try:
             from .alliance_war import record_war_combat_report
 
+            # GC-COMBAT-HONOR-001: ships shot by a titan are nobody's war score.
+            war_attacker_losses = raw_meta.get("attacker_losses") or {}
+            if honor:
+                from .combat_honor import credited_attacker_losses
+
+                war_attacker_losses = credited_attacker_losses(war_attacker_losses, honor)
+
             war_meta = record_war_combat_report(
                 attacker_player_id=int(attacker_id),
                 defender_player_id=int(defender_id),
-                attacker_losses=raw_meta.get("attacker_losses") or {},
+                attacker_losses=war_attacker_losses,
                 defender_losses=raw_meta.get("defender_losses") or {},
                 result=str(raw_meta.get("result") or raw_meta.get("winner") or "undecided"),
                 fleet_id=raw_meta.get("fleet_id"),
@@ -700,11 +712,29 @@ def dispatch_combat_reports(
     # ``coords`` kept for call-site compatibility; subjects use names only.
     _ = coords
     atk_subject = _combat_report_subject(locale=attacker_locale, metadata=meta)
+    intel_revealed = meta.pop("intel_revealed", None)
     atk_meta = {**meta, "perspective": "attacker"}
+    if intel_revealed and meta.get("winner") == "defender":
+        atk_meta["intel_revealed"] = intel_revealed
+    if honor:
+        atk_meta["honor"] = dict(honor)
+    types_info = meta.get("combat_types")
+    if types_info:
+        # GC-COMBAT-TYPES-001: a tiny scout attack must not read the defender's setting.
+        from .combat_types import report_block
+
+        winner = str(meta.get("winner") or "")
+        atk_meta["combat_types"] = report_block(types_info, winner=winner, perspective="attacker")
+    atk_body = body
+    if evade:
+        from .fleet_evade import report_block as evade_block, report_line
+
+        atk_meta["evade"] = evade_block(evade, perspective="attacker")
+        atk_body = f"{body}\n\n{report_line(evade, perspective='attacker', locale=attacker_locale)}"
     out["attacker"] = notify_combat(
         int(attacker_id),
         atk_subject,
-        body,
+        atk_body,
         metadata=atk_meta,
         locale=attacker_locale,
         conn=conn,
@@ -717,10 +747,29 @@ def dispatch_combat_reports(
             defender_perspective=True,
         )
         def_meta = {**meta, "perspective": "defender"}
+        if honor:
+            from .combat_honor import report_block as honor_block
+
+            seen = honor_block(honor, perspective="defender")
+            if seen:
+                def_meta["honor"] = seen
+        if intel_revealed and meta.get("winner") == "attacker":
+            def_meta["intel_revealed"] = intel_revealed
+        if types_info:
+            def_meta["combat_types"] = report_block(types_info, winner=winner, perspective="defender")
+        def_body = body
+        if evade:
+            def_meta["evade"] = evade_block(evade, perspective="defender")
+            def_body = f"{body}\n\n{report_line(evade, perspective='defender', locale=defender_locale)}"
+        elif evade_failed:
+            from .fleet_evade import failed_line
+
+            def_meta["evade_failed"] = dict(evade_failed)
+            def_body = f"{body}\n\n{failed_line(evade_failed, locale=defender_locale)}"
         out["defender"] = notify_combat(
             def_id,
             def_subject,
-            body,
+            def_body,
             metadata=def_meta,
             locale=defender_locale,
             conn=conn,
@@ -1118,10 +1167,14 @@ def get_message(player_id: int, message_id: int, *, mark_read: bool = True) -> d
             )
             row = cur.fetchone()
 
-        message = _enrich_expedition_pirate_combat_message(
-            _row_to_dict(row),
-            player_id=int(player_id),
-            conn=conn,
+        from .system_messages import localize_message
+
+        message = localize_message(
+            _enrich_expedition_pirate_combat_message(
+                _row_to_dict(row),
+                player_id=int(player_id),
+                conn=conn,
+            )
         )
         return _with_unread(player_id, {"message": message}, conn=conn)
     finally:
@@ -1746,12 +1799,22 @@ def admin_send_message(
 SYSTEM_BROADCAST_SENDER = "Genesis Command"
 
 
-def admin_broadcast_system_message(subject: str, body: str) -> dict[str, Any]:
-    """Deliver one unread system inbox message to every player."""
+def admin_broadcast_system_message(
+    subject: str, body: str, *, subject_en: str = "", body_en: str = ""
+) -> dict[str, Any]:
+    """Deliver one unread system inbox message to every player.
+
+    With an English version, players whose game is not set to German get that one.
+    """
     subject_n = _norm_text(subject, SUBJECT_MAX)
     body_n = _norm_text(body, BODY_MAX)
     if len(subject_n) < SUBJECT_MIN or len(body_n) < BODY_MIN:
         return _err("validation")
+    english = None
+    if str(subject_en or "").strip() or str(body_en or "").strip():
+        english = (_norm_text(subject_en, SUBJECT_MAX), _norm_text(body_en, BODY_MAX))
+        if len(english[0]) < SUBJECT_MIN or len(english[1]) < BODY_MIN:
+            return _err("validation")
 
     conn = db()
     try:
@@ -1761,6 +1824,10 @@ def admin_broadcast_system_message(subject: str, body: str) -> dict[str, Any]:
         cur = conn.cursor()
         cur.execute("SELECT id FROM players ORDER BY id ASC;")
         player_ids = [int(row["id"]) for row in cur.fetchall()]
+        foreign: set[int] = set()
+        if english:
+            cur.execute("SELECT id FROM users WHERE locale IS NOT NULL AND locale <> '' AND locale <> 'de';")
+            foreign = {int(row["id"]) for row in cur.fetchall()}
         if not player_ids:
             return _err("no_players")
 
@@ -1769,6 +1836,7 @@ def admin_broadcast_system_message(subject: str, body: str) -> dict[str, Any]:
         begin_write_transaction(conn)
         delivered = 0
         for pid in player_ids:
+            text = english if english and pid in foreign else (subject_n, body_n)
             cur.execute(
                 """
                 INSERT INTO player_messages (
@@ -1777,7 +1845,7 @@ def admin_broadcast_system_message(subject: str, body: str) -> dict[str, Any]:
                     metadata_json, created_at
                 ) VALUES (?, NULL, ?, 'system', ?, ?, 0, 0, ?, ?);
                 """,
-                (pid, SYSTEM_BROADCAST_SENDER, subject_n, body_n, meta_json, now),
+                (pid, SYSTEM_BROADCAST_SENDER, *text, meta_json, now),
             )
             delivered += 1
         commit(conn)

@@ -1,3 +1,3 @@
-**Expeditionen — Erkundung statt Kolonie**
+**Expeditionen**
 
-Mission Expedition: Galaxie-Slot 16 oder Expedition Worlds (Zonen, Anomalien, Ruinen). Event-Engine, Inbox-Bericht. Expo-Hüllen + Frachter. Codex ab Ark-Stufe 10.
+Bei **Expeditionen** erkundet deine Flotte das Unbekannte. Sie kann Rohstoffe, Container oder Schiffe finden, aber auch auf Piraten treffen.

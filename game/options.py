@@ -12,6 +12,7 @@ import secrets
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
+from . import mail_hub
 from .db import (
     begin_write_transaction,
     column_exists,
@@ -508,13 +509,14 @@ def ensure_account_safety_schema(conn=None) -> None:
     c = conn or db()
     cur = c.cursor()
     try:
-        for col, typedef in (
+        columns = (
             ("vacation_mode_active", "INTEGER NOT NULL DEFAULT 0"),
             ("vacation_locked_until", "INTEGER"),
             ("account_deletion_requested_at", "INTEGER"),
             ("account_deletion_due_at", "INTEGER"),
             ("account_deleted_at", "INTEGER"),
-        ):
+        )
+        for col, typedef in columns:
             ensure_column(c, "players", col, typedef)
         cur.execute(
             """
@@ -990,7 +992,9 @@ def get_account_safety_snapshot(
             }
         if self_heal:
             repair_account_safety_state(int(pid), conn=c)
-        process_due_account_deletion(int(pid), conn=c)
+        # The periodic deletion worker (or the HUD self-heal path) performs
+        # destructive cleanup. Reading /options must never delete planets:
+        # a failed FK write would poison this request's PostgreSQL transaction.
         row = _player_safety_row(int(pid), c)
         now = _now_ts()
         hud = _vacation_hud_from_row(row, now)
@@ -1168,7 +1172,7 @@ def update_buildings_ui_settings(
     mark_choice_done: bool = False,
     conn=None,
 ) -> Tuple[bool, str, Dict[str, Any]]:
-    """Persist buildings UI mode. Chooser sets mark_choice_done=True once."""
+    """Persist an explicitly chosen buildings UI mode."""
     pid = int(player_id or 0)
     if pid <= 0:
         return False, "not_logged_in", {}
@@ -1187,20 +1191,16 @@ def update_buildings_ui_settings(
         ):
             return True, "options_saved", dict(current)
         begin_write_transaction(c)
-        if mark_choice_done:
-            c.execute(
-                """
-                UPDATE users
-                SET buildings_ui_mode = ?, buildings_ui_choice_done = 1
-                WHERE id = ?;
-                """,
-                (mode, pid),
-            )
-        else:
-            c.execute(
-                "UPDATE users SET buildings_ui_mode = ? WHERE id = ?;",
-                (mode, pid),
-            )
+        # Reads ignore the stored mode until a choice was made, so every explicit
+        # save counts as one, also when the caller leaves out mark_choice_done.
+        c.execute(
+            """
+            UPDATE users
+            SET buildings_ui_mode = ?, buildings_ui_choice_done = 1
+            WHERE id = ?;
+            """,
+            (mode, pid),
+        )
         if own:
             commit(c)
         return True, "options_saved", get_buildings_ui_settings(pid, conn=c)
@@ -1561,6 +1561,8 @@ def _wipe_player_game_progress(player_id: int, *, conn) -> None:
     planet_ids = [int(r["id"]) for r in cur.fetchall()]
     if planet_ids:
         ph = ",".join("?" for _ in planet_ids)
+        # Legacy endgame tables lack ON DELETE CASCADE. Delete only rows owned
+        # by this player's planets, before removing their parent planets.
         for table, col in (
             ("build_queue", "planet_id"),
             ("shipyard_queue", "planet_id"),
@@ -1571,7 +1573,14 @@ def _wipe_player_game_progress(player_id: int, *, conn) -> None:
         ):
             if table_exists(conn, table):
                 cur.execute(f"DELETE FROM {table} WHERE {col} IN ({ph});", planet_ids)
+        from .pirates.destroy import cleanup_planet_delete_references
 
+        cleanup_planet_delete_references(conn, planet_ids)
+
+    if table_exists(conn, "world_claims"):
+        cur.execute("DELETE FROM world_claims WHERE player_id = ?;", (pid,))
+    if table_exists(conn, "player_forge_cores"):
+        cur.execute("DELETE FROM player_forge_cores WHERE player_id = ?;", (pid,))
     if table_exists(conn, "fleet_movements"):
         cur.execute("DELETE FROM fleet_movements WHERE player_id = ?;", (pid,))
     if table_exists(conn, "research_queue"):
@@ -1582,6 +1591,14 @@ def _wipe_player_game_progress(player_id: int, *, conn) -> None:
         cur.execute("DELETE FROM player_scores WHERE player_id = ?;", (pid,))
     if table_exists(conn, "player_messages"):
         cur.execute("DELETE FROM player_messages WHERE recipient_player_id = ?;", (pid,))
+
+    from .combat_honor import forget_player as forget_honor
+    from .combat_types import forget_player as forget_combat_types
+    from .fleet_evade import forget_player as forget_evade
+
+    forget_combat_types(conn, pid)
+    forget_honor(conn, pid)
+    forget_evade(conn, pid)
 
     if table_exists(conn, "planets"):
         cur.execute("DELETE FROM planets WHERE player_id = ?;", (pid,))
@@ -1659,6 +1676,16 @@ def hard_delete_player_account(player_id: int, *, conn) -> Dict[str, Any]:
             (pid, pid),
         )
 
+    from .discord_games import forget_player
+
+    forget_player(conn, pid)
+    from .combat_honor import forget_player as forget_honor
+    from .combat_types import forget_player as forget_combat_types
+    from .fleet_evade import forget_player as forget_evade
+
+    forget_combat_types(conn, pid)
+    forget_honor(conn, pid)
+    forget_evade(conn, pid)
     cur.execute("DELETE FROM users WHERE id = ?;", (pid,))
 
     return {
@@ -1724,6 +1751,10 @@ def execute_account_deletion(player_id: int, *, conn) -> None:
         """,
         (f"Deleted-{pid}", _now_ts(), pid),
     )
+
+    from .discord_games import forget_player
+
+    forget_player(conn, pid)
 
     if table_exists(conn, "player_avatars"):
         cur.execute("DELETE FROM player_avatars WHERE player_id = ?;", (pid,))
@@ -1943,16 +1974,25 @@ def process_all_due_account_deletions(*, conn=None) -> Dict[str, Any]:
         try:
             for row in rows:
                 pid = int(row["id"])
+                # PostgreSQL aborts a transaction after a foreign-key error.
+                # A per-account savepoint prevents one corrupt legacy account
+                # from blocking unrelated players' scheduled deletions.
+                c.execute("SAVEPOINT account_delete_one;")
                 try:
                     if process_due_account_deletion(pid, conn=c):
                         processed.append(pid)
+                    c.execute("RELEASE SAVEPOINT account_delete_one;")
                 except Exception as exc:
+                    c.execute("ROLLBACK TO SAVEPOINT account_delete_one;")
+                    c.execute("RELEASE SAVEPOINT account_delete_one;")
                     errors.append({"player_id": pid, "error": str(exc)})
                     logger.exception("account deletion failed player_id=%s", pid)
             commit(c)
         except Exception:
             rollback(c)
             raise
+        for pid in processed:
+            mail_hub.forget_contact(pid)
         return {
             "ok": not errors,
             "processed": processed,
@@ -2097,6 +2137,7 @@ def process_due_account_deletion(player_id: int, *, conn=None) -> bool:
         )
         if own_tx:
             commit(c)
+            mail_hub.forget_contact(int(player_id))
         return True
     except Exception:
         if own:

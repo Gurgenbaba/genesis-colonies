@@ -82,8 +82,12 @@ def test_sidebar_has_military_and_trading_hub_nav():
     assert 'data-nav-module="fleet"' in sidebar
     assert 'data-nav-module="logistics"' not in sidebar
     assert "nav_logistics" not in sidebar
-    assert 'data-nav-module="login_rewards"' in sidebar
-    assert 'data-nav-module="premium"' in sidebar
+    # LiveOps entries live in the header icon rail (72e934b9), not in the sidebars.
+    rail = _read("templates/partials/header_icon_rail.html")
+    assert "url_for('login_rewards_view')" in rail
+    assert "url_for('premium_view')" in rail
+    assert 'data-nav-module="login_rewards"' not in sidebar
+    assert 'data-nav-module="premium"' not in sidebar
     assert 'data-nav-module="shop"' in sidebar
     assert 'data-nav-section="economy"' in sidebar_right
     assert 'data-nav-module="trading"' in sidebar_right

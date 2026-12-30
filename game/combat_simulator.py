@@ -24,6 +24,9 @@ from .combat import (
     unit_build_cost_for_debris,
 )
 from .combat_models import make_combat_side
+from .combat_honor import TARGETS, clamp as clamp_honor, plan_titan, settle as settle_honor
+from .combat_types import SHIELD_TYPES, WEAPON_TYPES, BattleTypes, parse_choice
+from .config import combat_honor_mode, combat_types_enabled, is_combat_honor_enabled_for
 from .defense_defs import ACTIVE_DEFENSE_KEYS, get_defense, is_known_defense_key
 from .fleet_calc import calculate_total_cargo
 from .fleet_defs import ACTIVE_SHIP_KEYS, get_ship
@@ -52,6 +55,9 @@ class SimulationInput:
     iterations: int = 1
     ignored_keys: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
+    combat_types: Optional[BattleTypes] = None
+    # (own honour, kind of target) or None: honour is not part of this simulation.
+    honor: Optional[Tuple[int, str]] = None
 
 
 def _safe_nonneg_int(value: Any, *, cap: int = MAX_UNIT_COUNT) -> int:
@@ -190,6 +196,43 @@ def _side_tank(ships: Mapping[str, int], defense: Mapping[str, int], mods: Comba
     return total
 
 
+def _parse_combat_types(payload: Mapping[str, Any]) -> Tuple[Optional[BattleTypes], List[str]]:
+    """``attacker_types`` / ``defender_types`` = ``{"weapon", "shield"}``; ignored with the flag off."""
+    if not combat_types_enabled():
+        return None, []
+    chosen: Dict[str, Optional[str]] = {}
+    invalid: List[str] = []
+    for side in ("attacker", "defender"):
+        raw = payload.get(f"{side}_types")
+        if raw in (None, ""):
+            raw = {}
+        if not isinstance(raw, Mapping):
+            invalid.append(f"{side}_types")
+            continue
+        for part, allowed in (("weapon", WEAPON_TYPES), ("shield", SHIELD_TYPES)):
+            ok, key = parse_choice(raw.get(part), allowed)
+            if not ok:
+                invalid.append(f"{side}_types.{part}")
+            chosen[f"{side}_{part}"] = key
+    if invalid:
+        return None, invalid
+    types = BattleTypes(**chosen)
+    return (types if types.any_set else None), []
+
+
+def _parse_honor(payload: Mapping[str, Any], user_id: int) -> Tuple[Optional[Tuple[int, str]], bool]:
+    """``honor`` = ``{"before": int, "target": "weaker"|"equal_or_stronger"|"other"}`` -> (value, valid)."""
+    raw = payload.get("honor")
+    if raw in (None, "", {}) or combat_honor_mode() == "off" or not is_combat_honor_enabled_for(user_id):
+        return None, True
+    if not isinstance(raw, Mapping) or raw.get("target") not in TARGETS:
+        return None, False
+    try:
+        return (clamp_honor(int(raw.get("before") or 0)), str(raw["target"])), True
+    except (TypeError, ValueError):
+        return None, False
+
+
 def build_simulation_input(payload: Mapping[str, Any], user_id: int) -> Tuple[Optional[SimulationInput], Optional[str], Dict[str, Any]]:
     """
     Validate and normalize simulator payload.
@@ -242,6 +285,15 @@ def build_simulation_input(payload: Mapping[str, Any], user_id: int) -> Tuple[Op
     else:
         calculate_loot = bool(calculate_loot)
 
+    combat_types, invalid_types = _parse_combat_types(payload)
+    if invalid_types:
+        field_errors["combat_types"] = invalid_types
+        return None, "invalid_combat_type", field_errors
+    honor, honor_valid = _parse_honor(payload, user_id)
+    if not honor_valid:
+        field_errors["honor"] = "invalid"
+        return None, "invalid_honor", field_errors
+
     sim_input = SimulationInput(
         attacker_ships=atk_ships,
         defender_ships=def_ships,
@@ -253,6 +305,8 @@ def build_simulation_input(payload: Mapping[str, Any], user_id: int) -> Tuple[Op
         seed=seed,
         iterations=iterations,
         ignored_keys=sorted(set(ignored)),
+        combat_types=combat_types,
+        honor=honor,
     )
 
     if not atk_ships and not def_ships and not def_defense:
@@ -297,12 +351,15 @@ def _preview_loot(
 def _run_single(sim: SimulationInput, rng: random.Random) -> Dict[str, Any]:
     atk_stacks = attacker_stacks_from_fleet(sim.attacker_ships)
     def_stacks = defender_stacks_from_planet(sim.defender_ships, sim.defender_defense)
+    aid = plan_titan(*sim.honor) if sim.honor else None
     combat_result = simulate_battle(
         make_combat_side(WINNER_ATTACKER, atk_stacks),
         make_combat_side(WINNER_DEFENDER, def_stacks),
         rng=rng,
         attacker_modifiers=sim.attacker_modifiers,
         defender_modifiers=sim.defender_modifiers,
+        combat_types=sim.combat_types,
+        titan_aid=aid,
     )
     def_ship_losses, def_defense_losses = split_defender_losses(combat_result.defender_losses)
     debris_metal, debris_crystal = calculate_combat_debris(
@@ -324,7 +381,7 @@ def _run_single(sim: SimulationInput, rng: random.Random) -> Dict[str, Any]:
     loot_value = _resource_total(loot)
     net_value = loot_value - atk_loss_value
 
-    return {
+    run: Dict[str, Any] = {
         "winner": combat_result.winner,
         "attacker_losses": dict(combat_result.attacker_losses),
         "defender_losses": dict(combat_result.defender_losses),
@@ -339,6 +396,11 @@ def _run_single(sim: SimulationInput, rng: random.Random) -> Dict[str, Any]:
         "attacker_loss_value": atk_loss_value,
         "loot_value": loot_value,
     }
+    if combat_result.combat_types:
+        run["combat_types"] = dict(combat_result.combat_types)
+    if sim.honor and aid is not None:
+        run["honor"] = settle_honor(sim.honor[0], sim.honor[1], combat_result, aid=aid)
+    return run
 
 
 def run_combat_simulation(payload: Mapping[str, Any], user_id: int) -> Dict[str, Any]:
@@ -818,6 +880,8 @@ def _sim_with_attacker_ships(sim: SimulationInput, ships: Mapping[str, int]) -> 
         iterations=sim.iterations,
         ignored_keys=list(sim.ignored_keys),
         warnings=list(sim.warnings),
+        combat_types=sim.combat_types,
+        honor=sim.honor,
     )
 
 

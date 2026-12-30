@@ -1,7 +1,8 @@
-{% extends "base.html" %}
+{% extends gc_shell|default("base.html", true) %}
 
 {% block content %}
 {% set r = receipt or {} %}
+{% set world = url_for("v2_world_view") if gc_shell|default("") == "v2_gate.html" else "" %}
 {% set status_key = r.status_key or 'unknown' %}
 <div class="gc-page shop-page shop-return-page" id="shop-return-page">
   <header class="gc-page-header section-header shop-return-header">
@@ -103,14 +104,14 @@
     {% endif %}
 
     <div class="shop-return-actions">
-      <a href="{{ url_for('shop_view') }}" class="gc-btn gc-btn-primary" data-pjax-link>
+      <a href="{{ world ~ '#shop' if world else url_for('shop_view') }}" class="gc-btn gc-btn-primary" data-pjax-link>
         {{ T("shop_back", "Zurück zum Shop") }}
       </a>
-      <a href="{{ url_for('premium_view') }}" class="gc-btn gc-btn-ghost" data-pjax-link>
+      <a href="{{ world ~ '#pass' if world else url_for('premium_view') }}" class="gc-btn gc-btn-ghost" data-pjax-link>
         {{ T("shop_goto_premium", "Season Pass öffnen") }}
       </a>
       {% if not r.is_season_pass %}
-      <a href="{{ url_for('overview') }}" class="gc-btn gc-btn-ghost" data-pjax-link>
+      <a href="{{ world or url_for('overview') }}" class="gc-btn gc-btn-ghost" data-pjax-link>
         {{ T("shop_return_overview", "Zur Übersicht") }}
       </a>
       {% endif %}

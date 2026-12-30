@@ -21,6 +21,9 @@ def refund_db(tmp_path, monkeypatch):
     monkeypatch.setattr(dbmod, "DB_PATH", db_file)
     monkeypatch.setattr(models, "DB_PATH", db_file)
     models.init_db()
+    import migrate
+
+    migrate.main()
     ok, err, info = models.create_user("gc831_user", "secret123")
     assert ok, err
     uid = int(info["id"])

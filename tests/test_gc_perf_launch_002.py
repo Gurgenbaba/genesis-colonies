@@ -33,7 +33,6 @@ def test_fresh_disk_cache_does_not_refetch_on_new_deploy(monkeypatch):
 
 
 def test_force_refresh_still_bypasses_fresh_cache(monkeypatch):
-    monkeypatch.setattr(changelog, "get_deploy_revision", lambda: "new-deploy-sha")
     monkeypatch.setattr(
         changelog,
         "_read_disk_cache",

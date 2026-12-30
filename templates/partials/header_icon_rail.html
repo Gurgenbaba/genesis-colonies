@@ -34,6 +34,19 @@
     </div>
   </div>
 
+  {% set _comeback = comeback_entry() %}
+  {% if _comeback and _comeback['count'] %}
+  {% set _comeback_url = url_for('comeback_view') %}
+  <a class="gc-header-icon-btn" href="{{ _comeback_url }}"
+     data-gc-nav
+     data-pjax
+     title="{{ T('comeback_title') }}"
+     aria-label="{{ T('comeback_title') }}">
+    <span class="gc-header-icon-btn__glyph" aria-hidden="true">🎁</span>
+    <span class="gc-nav-badge gc-nav-badge--alert gc-header-icon-btn__badge" data-comeback-badge>{{ _comeback['count'] }}</span>
+  </a>
+  {% endif %}
+
   <a class="gc-header-icon-btn"
      href="{{ url_for('login_rewards_view') }}"
      data-gc-nav
@@ -84,8 +97,8 @@
 }
 </style>
 
-<script src="{{ url_for('static', filename='js/core/hud_partial_state_guard.js') }}?v={{ GC_ASSET_VERSION }}"></script>
-<script src="{{ url_for('static', filename='js/core/instant_feedback.js') }}?v={{ GC_ASSET_VERSION }}-instant1"></script>
-<script src="{{ url_for('static', filename='js/core/planet_scope_instant_hotfix.js') }}?v={{ GC_ASSET_VERSION }}-scope1"></script>
-<script src="{{ url_for('static', filename='js/core/timekeeper_building_instant_reconcile.js') }}?v={{ GC_ASSET_VERSION }}-tkbuild1"></script>
-<script defer src="{{ url_for('static', filename='js/pages/research_lab_ascension.js') }}?v={{ GC_ASSET_VERSION }}-global1"></script>
+<script src="{{ asset('js/core/hud_partial_state_guard.js') }}"></script>
+<script src="{{ asset('js/core/instant_feedback.js') }}"></script>
+<script src="{{ asset('js/core/planet_scope_instant_hotfix.js') }}"></script>
+<script src="{{ asset('js/core/timekeeper_building_instant_reconcile.js') }}"></script>
+<script defer src="{{ asset('js/pages/research_lab_ascension.js') }}"></script>

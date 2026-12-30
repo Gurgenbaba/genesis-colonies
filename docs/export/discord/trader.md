@@ -1,3 +1,3 @@
-**Trader Hub — Tausch und Schrottplatz**
+**Trader Hub**
 
-`/trader-hub`: Unified Resource Trader + Schrottplatz. Salden der aktiven Welt, Tageslimit pro Spieler. Ausgleich zwischen Ferronit, Crytite und Brennzellen.
+Im **Trader Hub** tauschst du einen Rohstoff gegen einen anderen und verkaufst Schiffe, die du nicht mehr brauchst.

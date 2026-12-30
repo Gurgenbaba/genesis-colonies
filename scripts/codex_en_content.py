@@ -5,1591 +5,1394 @@ from __future__ import annotations
 # codex_id -> section -> str | list
 CODEX_EN_SECTIONS: dict[str, dict[str, object]] = {
     "genesis_ark": {
-        "quick_help": (
-            "The Genesis Ark is your seat of power — the heart of your empire. "
-            "Build, research, and Planet Evolution begin on this world."
-        ),
-        "summary": (
-            "Every Commander owns a **Genesis Ark** as the most important world of the empire. "
-            "It is not “just a planet” — it is the seat of government, account research, shipyard, "
-            "and Planet Evolution. New worlds expand your realm; none of them replaces the Ark."
-        ),
-        "why": (
-            "Genesis Colonies is not about managing interchangeable planet slots. "
-            "It is about **growing a star empire**. The Genesis Ark stays the fixed center: "
-            "expansion, colonies, and specializations grow around it. The Ark's development stage "
-            "helps decide which regions and Expansion Sites you can reach."
-        ),
+        "title": "Genesis Ark",
+        "quick_help": "Your homeworld is your capital. Develop it first.",
+        "summary": "The **Genesis Ark** is your homeworld and the capital of your empire. Everything starts here.",
+        "why": "Its development stage decides how many colonies you can have and which places you discover.",
         "how_it_works": (
-            "- After registration you land on **Overview** — your empire at a glance.\n"
-            "- The Genesis Ark is your **homeworld** — your permanent capital.\n"
-            "- On the Ark you first build **production** (Ferronite, Crytite, energy), start "
-            "**account research**, and later the **orbital shipyard**.\n"
-            "- **Planet Evolution** on the Ark unlocks new regions and Expansion Sites — not "
-            "single building levels as the main progress bar.\n"
-            "- **Imperial Directives**, diplomacy, and Ascension stay with the Ark or empire — "
-            "not on outposts."
+            "- Build mines, energy and storage.\n"
+            "- Build the **Research Lab** and start researching.\n"
+            "- Build the **Orbital Shipyard** for your first ships.\n"
+            "- Raise the development stage by building, researching and flying.\n"
+            "- At stage 5 you can plan your first colony."
         ),
         "commander_tips": [
-            "Think empire, not “mine 17 → 18” — Ark development stage opens new possibilities.",
-            "Account research and imperial decisions belong on the Ark; planet tech belongs to individual worlds.",
-            "The Command Map visualizes your growing realm — the Ark remains the hub.",
+            "A higher development stage opens new places every 5 stages.",
+            "Always keep the building queue and research busy.",
+            "The colony ship is also called Genesis Ark. That one is only for settling.",
         ],
         "faq": [
             {
                 "q": "What is my first goal?",
-                "a": "Stable production on the Genesis Ark, running build and research queues — and understanding that Planet Evolution is the long-term progress path.",
+                "a": "Stable production, ongoing research and development stage 5.",
             },
             {
-                "q": "Can a colony replace the Genesis Ark?",
-                "a": "No. Strategic Worlds are mature expansion worlds, not a second capital.",
+                "q": "Can I lose my homeworld?",
+                "a": "No. It cannot be destroyed or deleted. Resources and ships on it can still be attacked.",
             },
         ],
         "discord_summary": (
-            "**Genesis Ark — capital of your empire**\n\n"
-            "The Genesis Ark is the fixed center of every star empire: government, account research, "
-            "shipyard, and Planet Evolution. Expansion adds worlds — not interchangeable slots. "
-            "Ark development stage unlocks regions. No colony replaces the Ark."
+            "**Genesis Ark**\n"
+            "\n"
+            "The **Genesis Ark** is your homeworld and the capital of your empire. Everything starts here."
         ),
     },
     "planet_scope": {
-        "quick_help": (
-            "Genesis Colonies plays per **active world**. The header switcher sets which colony "
-            "shows buildings, resources, and shipyard — account research stays empire-wide."
-        ),
-        "summary": (
-            "**Planet scope** is the context you play in: one **active world** that defaults "
-            "resource display, build queue, shipyard, Trader Hub, and fleet origin. Your **empire** "
-            "includes all worlds — but planet building actions always happen on the selected world."
-        ),
-        "why": (
-            "Multi-colony play needs a clear context: which mine is producing, which yard is building? "
-            "Scope separates **empire-wide** systems (account research, all fleet movements) from "
-            "**world-bound** ones (buildings, resource tick, shipyard)."
-        ),
+        "title": "Active Planet",
+        "quick_help": "Choose at the top which planet you control. Buildings and storage belong to it.",
+        "summary": "You always control one **active planet**. Buildings, ships, defense and storage belong to this planet.",
+        "why": "If you know which planet is active, you build and pay in the right place.",
         "how_it_works": (
-            "- **Planet switcher** in the header: dropdown when you have multiple worlds.\n"
-            "- Switching updates resources, queues, and labels via the active-planet API.\n"
-            "- **Homeworld** = Genesis Ark; invalid context falls back to homeworld.\n"
-            "- **Planet Evolution** always shows the **active** world.\n"
-            "- Colonization and fleets use explicit targets; logistics moves between **your** worlds."
+            "- Choose the planet in the bar at the top.\n"
+            "- Now you see its resources, buildings and ships.\n"
+            "- Research applies to all planets, but is paid by the active one.\n"
+            "- The other planets keep working in the background."
         ),
         "commander_tips": [
-            "Before upgrading, check which world is active.",
-            "Account research costs are paid from the active world — plan resources there.",
-            "Inactive colonies still build in the background; scope only affects UI context.",
+            "Look at the planet name before every upgrade.",
+            "Collect resources on the planet that is to pay for your next research.",
+            "Fleets start from the active planet.",
         ],
         "faq": [
             {
-                "q": "Why do my resources change after switching?",
-                "a": "Each world has its own storage and production. The switcher changes context, not your whole empire.",
+                "q": "Why do my resources change when I switch?",
+                "a": "Every planet has its own storage.",
             },
             {
-                "q": "Can I delete a non-homeworld?",
-                "a": "Yes — active non-homeworld can be deleted; active jumps to the Genesis Ark.",
+                "q": "Can I delete a colony?",
+                "a": "Yes, but not the homeworld. Everything on the colony is lost.",
             },
         ],
         "discord_summary": (
-            "**Planet scope — active world vs. empire**\n\n"
-            "Building, resources, and shipyard use the **active world** (header switcher). "
-            "Account research and fleet overview are empire-wide. Homeworld = Genesis Ark."
+            "**Active Planet**\n"
+            "\n"
+            "You always control one **active planet**. Buildings, ships, defense and storage belong to this planet."
         ),
     },
     "buildings": {
-        "quick_help": (
-            "Buildings are the engine under Planet Evolution: Ferronite mines, Crytite extractors, "
-            "energy, storage, and later shipyard and defense — all per **active world**."
-        ),
-        "summary": (
-            "The building system manages **infrastructure per world**: levels per building, a "
-            "sequential **build queue**, costs in Ferronite and Crytite from the active planet."
-        ),
-        "why": (
-            "Without buildings there is no production, labs, or shipyard. In Genesis Colonies they "
-            "are not the end goal — they **enable** Planet Evolution, expansion, and fleets. "
-            "Energy and storage prevent production from stalling."
-        ),
+        "title": "Buildings",
+        "quick_help": "Upgrade mines, energy and storage on each planet, then the lab and the shipyard.",
+        "summary": "**Buildings** produce resources, store them and unlock research, ships and defense. Every planet has its own.",
+        "why": "Without mines and power nothing else moves forward.",
         "how_it_works": (
-            "- Open **Buildings** on the active world; upgrades enqueue build jobs.\n"
-            "- **Resources tab:** Ferronite mine, Crytite extractor, solar plant, fuel cells, depots.\n"
-            "- **Research tab:** research lab and academy — required for account research.\n"
-            "- **Military tab:** orbital shipyard, defense factory, radar.\n"
-            "- **Infrastructure:** command center, shield generator, terraformer, nexus buildings.\n"
-            "- Many buildings have **requirements** — follow the chain (e.g. shipyard after command center).\n"
-            "- ROI and level tables: **Technical Data** button — not in the Codex."
+            "- First build the **Ferronite Mine**, the **Crytite Extractor** and the **Solar Collector Field**.\n"
+            "- Keep enough energy in supply. If it runs short, all mines slow down.\n"
+            "- Then add the **Research Lab** and the **Command Center**.\n"
+            "- The **Command Center** at level 2 unlocks the **Orbital Shipyard**. The shipyard at level 2 unlocks the **Defense Factory**.\n"
+            "- Expand your storage before it is full.\n"
+            "- You can line up several jobs. They are built one after the other."
         ),
         "commander_tips": [
-            "Stabilize energy before pushing mine levels.",
-            "Expand storage early — full depots cap production.",
-            "Use short builds as fillers before going offline; long jobs for absence.",
-            "Mind the queue limit — plan the full queue, not only the first slot.",
+            "Sort out energy first, then raise the mines.",
+            "Upgrade storage in time. When it is full, production stops.",
+            "Before you go offline, start a long job.",
+            "Fill the whole queue, not just the first slot.",
         ],
         "faq": [
             {
                 "q": "Why is my production dropping?",
-                "a": "Usually energy shortage or full Ferronite/Crytite storage.",
+                "a": "Usually energy is short or the storage is full.",
             },
             {
                 "q": "Where do I build the shipyard?",
-                "a": "Orbital shipyard on the world you want to launch fleets from — planet-bound.",
+                "a": "On the planet your fleets should start from.",
             },
         ],
         "discord_summary": (
-            "**Buildings — infrastructure per world**\n\n"
-            "Production, labs, shipyard via build queue on the **active world**. "
-            "Engine for evolution and expansion. ROI: Technical Data in UI."
+            "**Buildings**\n"
+            "\n"
+            "**Buildings** produce resources, store them and unlock research, ships and defense. Every planet has its own."
         ),
     },
     "research": {
-        "quick_help": (
-            "Account research improves your **entire empire** — energy, production, fleet speed, "
-            "and combat values. Costs are paid from the **active world**."
-        ),
-        "summary": (
-            "**Account research** is **empire-wide**: one tech tree and queue, lab level across "
-            "colonies as unlock gate, payment in Ferronite/Crytite from the context planet. "
-            "This is **not** Planet Evolution planet tech."
-        ),
-        "why": (
-            "Research solves empire-wide bottlenecks: storage, build time, mine efficiency, fleet "
-            "slots, weapons. It links economy, fleet, and combat without forcing every planet alone."
-        ),
+        "title": "Research",
+        "quick_help": "Start technologies under **Research**. They work on all planets.",
+        "summary": "**Research** improves your whole empire: more production, faster building, stronger ships and more fleets.",
+        "why": "One research helps all your planets at once.",
         "how_it_works": (
-            "- **Research lab** (empire-wide max ≥ 1) unlocks technologies.\n"
-            "- Start research on the Research page; queue runs sequentially.\n"
-            "- Techs have **requirements** — plan chains (energy before propulsion, etc.).\n"
-            "- Key lines: extraction, storage, build time, navigation (fleet slots), combat tech.\n"
-            "- **Interstellar Expansion** (account tech) gates new worlds — see Expansion Protocol.\n"
-            "- Planet tech on `/planet-evolution` is **world research**, not this system."
+            "- Build the **Research Lab**.\n"
+            "- Select the planet that is to pay and open **Research**.\n"
+            "- Start a technology. Some need other research or a higher lab first.\n"
+            "- At first you can line up two. A lab at level 30, 40 and 50 gives you more slots.\n"
+            "- Research runs one after the other."
         ),
         "commander_tips": [
-            "Research should rarely sit idle — keep it parallel to the build queue.",
-            "Keep a lab high on at least one world — empire-wide max counts for unlocks.",
-            "Use the tech tree for dependencies; prioritize bottleneck techs.",
+            "Always keep a research running.",
+            "Upgrade the lab on one planet as high as possible, the highest one counts.",
+            "**Hyperspace Navigation** brings more fleets and is needed for new colonies.",
         ],
         "faq": [
             {
-                "q": "Why can't I start a tech?",
-                "a": "Missing lab level, prerequisite tech, or insufficient Ferronite/Crytite on the active world.",
+                "q": "Why can't I start something?",
+                "a": "The lab level, another research or resources on the active planet are missing.",
             },
             {
-                "q": "Planet tech vs. account research?",
-                "a": "Account = empire. Planet tech = selected world in Planet Evolution.",
+                "q": "What is planet research?",
+                "a": "It works only on one planet and is found under **Planet Evolution**.",
             },
         ],
         "discord_summary": (
-            "**Account research — empire-wide technology**\n\n"
-            "One tech tree for all worlds. Costs from active planet, levels account-wide. "
-            "≠ Planet tech in Planet Evolution."
+            "**Research**\n"
+            "\n"
+            "**Research** improves your whole empire: more production, faster building, stronger ships and more fleets."
         ),
     },
     "resources": {
-        "quick_help": (
-            "Ferronite, Crytite, and fuel cells drive your empire — plus **energy** scaling production. "
-            "All planet-bound with storage caps per world."
-        ),
-        "summary": (
-            "Four visible resources: **Ferronite**, **Crytite**, **fuel cells**, and **energy** "
-            "(ratio of supply to demand). Production ticks server-side; full depots stop growth."
-        ),
-        "why": (
-            "Resources fuel daily play but are not the only goal — they power build, research, "
-            "fleets, and expansion. Energy and storage are the usual bottlenecks."
-        ),
+        "title": "Resources",
+        "quick_help": "Mines produce **Ferronite**, **Crytite** and **Fuel cells**. They need energy and storage space.",
+        "summary": "You need three resources: **Ferronite**, **Crytite** and **Fuel cells**. In addition, **Aetherion** is the energy that runs your mines.",
+        "why": "With them you pay for buildings, research, ships and flights.",
         "how_it_works": (
-            "- **Ferronite / Crytite:** mines on the active world; galaxy slot and climate modify output.\n"
-            "- **Fuel cells:** fuel cell plant; storage only with **fuel depot** after infrastructure.\n"
-            "- **Energy:** solar plant supplies; mines consume — shortage reduces all production.\n"
-            "- **Storage:** base cap without depots; storage buildings and storage tech multiply.\n"
-            "- Trader Hub and scrapyard can credit **above cap** — overflow kept.\n"
-            "- Numbers and ROI: **Technical Data** on buildings — not here."
+            "- The **Ferronite Mine** and the **Crytite Extractor** produce the basic resources.\n"
+            "- The **Fuel Cell Plant** produces fuel for your fleets.\n"
+            "- The **Solar Collector Field** supplies energy. If it is short, every mine produces less.\n"
+            "- Each planet has its own storage. When it is full, production stops.\n"
+            "- Storage buildings and **Storage Technology** make more room."
         ),
         "commander_tips": [
-            "Stabilize energy before pushing output.",
-            "Check storage before long offline periods.",
-            "Fuel cells without depot do not accumulate — plan the depot.",
+            "Build energy before you raise the mines.",
+            "Check your storage before you go offline for long.",
+            "The planet's position and climate change how much it produces.",
         ],
         "faq": [
             {
-                "q": "Why is production zero?",
-                "a": "Full storage or energy below effective 100%.",
+                "q": "Why is my production at zero?",
+                "a": "Either the storage is full or there is no energy.",
             },
             {
-                "q": "Deuterium?",
-                "a": "Genesis uses **fuel cells** — not deuterium.",
+                "q": "Do other planets share my storage?",
+                "a": "No. Every planet has its own. You move resources with fleets.",
             },
         ],
         "discord_summary": (
-            "**Resources — Ferronite, Crytite, fuel cells, energy**\n\n"
-            "Planet-bound with storage caps. Energy scales mine output. Trader can credit above cap."
+            "**Resources**\n"
+            "\n"
+            "You need three resources: **Ferronite**, **Crytite** and **Fuel cells**. In addition, **Aetherion** is the energy that runs your mines."
         ),
     },
     "trader": {
-        "quick_help": (
-            "The **Trader Hub** exchanges resources and recycles surplus — unified trader and scrapyard, "
-            "daily limit per player, balances on the **active world**."
-        ),
-        "summary": (
-            "At `/trader-hub`: **Unified Resource Trader** and **scrapyard**. Context planet for "
-            "balances; **daily limit** is per Commander."
-        ),
-        "why": (
-            "Not every world produces evenly — the hub balances Ferronite, Crytite, and fuel cells "
-            "without new mechanics. Scrapyard handles excess when storage or production is skewed."
-        ),
+        "title": "Trader Hub",
+        "quick_help": "Swap resources in the **Trader Hub** or sell old ships to the **Scrap Dealer**.",
+        "summary": "In the **Trader Hub** you swap one resource for another and sell ships you no longer need.",
+        "why": "When one resource is missing, you can go on without waiting.",
         "how_it_works": (
-            "- Open **Trader Hub** from the economy section (`/trader-hub`).\n"
-            "- Balances use the **active world**; **daily limit** is per Commander account-wide.\n"
-            "- **Unified trader:** swap Ferronite, Crytite, fuel cells — rates and remaining limit in UI.\n"
-            "- **Scrapyard:** recycle surplus when storage is full or production is skewed.\n"
-            "- Daily limit scales with empire production (formula shown in UI).\n"
-            "- Auction house and inventory are separate routes — not mixed into the trader panel.\n"
-            "- Debited and credited on the context planet; overflow rules match production.\n"
-            "- Rates and limits come from the server UI only."
+            "- Select the planet that has the resources.\n"
+            "- Open **Trader Hub** and go to **Trade resources**.\n"
+            "- Choose what you give and what you want, then swap.\n"
+            "- There is a daily limit for your whole empire. It grows with your production.\n"
+            "- At the **Scrap Dealer** you sell ships and get back 50 to 75 percent of their cost."
         ),
         "commander_tips": [
-            "Use the hub when one resource stacks and another is short.",
-            "Remember the daily limit when planning big upgrades.",
+            "Use the swap when one storage overflows and the other is empty.",
+            "Save the daily limit for a big upgrade.",
         ],
         "faq": [
             {
-                "q": "Why is exchange limited?",
-                "a": "Daily limit per Commander — economy rhythm and fairness.",
+                "q": "Why can't I swap any more?",
+                "a": "You have reached today's limit. It is free again the next day.",
             },
         ],
         "discord_summary": (
-            "**Trader Hub — exchange and scrapyard**\n\n"
-            "`/trader-hub`: resource swap + scrapyard. Active world balances, daily player limit."
+            "**Trader Hub**\n"
+            "\n"
+            "In the **Trader Hub** you swap one resource for another and sell ships you no longer need."
         ),
     },
     "planet_evolution": {
-        "quick_help": (
-            "Planet Evolution is the heart of your empire. Develop worlds through DNA, development "
-            "stage, and specialization — and unlock new regions."
-        ),
-        "summary": (
-            "**Planet Evolution** is **per-world progression**: DNA, traits, development stage/XP, "
-            "planet class, planet tech (≠ account research), specialization, policies, events, "
-            "discoveries, and trade routes."
-        ),
-        "why": (
-            "Genesis differs through **identity per world** — not only building levels. Evolution "
-            "decides reachable regions, specializations, and how worlds fit the empire. Buildings "
-            "and account research are the engine **below** this layer."
-        ),
+        "title": "Planet Evolution",
+        "quick_help": "Raise your planet's development stage and unlock bonuses.",
+        "summary": "With **Planet Evolution** every planet develops its own character. Building, researching and flying raise its development stage.",
+        "why": "Higher stages unlock bonuses, a specialization and new places.",
         "how_it_works": (
-            "- Open **Planet Evolution** for the **active world**.\n"
-            "- **DNA & traits** shape research, events, and specialization options.\n"
-            "- **Genesis Ark development stage** unlocks Expansion Sites.\n"
-            "- Higher development: **specialization** (permanent), **policies**, narrative **events**.\n"
-            "- **Planet tech** — research for this world only.\n"
-            "- **Trade routes** link colonies to the empire visually.\n"
-            "- **Ascension** — separate long-term path (see Ascension article).\n"
-            "- Planet tech and Ascension queues show in their cards."
+            "- Select a planet and open **Planet Evolution**.\n"
+            "- From stage 3 you learn more about the planet's DNA.\n"
+            "- From stage 5 you can set a policy.\n"
+            "- From stage 8 you choose a specialization. The choice is permanent.\n"
+            "- Planet research works only on this planet.\n"
+            "- The highest stage is 30."
         ),
         "commander_tips": [
-            "Raise Ark stage before blind mine pushing — it opens the Command Map.",
-            "Specialization is permanent — read the Codex before choosing.",
-            "Do not confuse planet tech with account research.",
+            "Bring your homeworld to stage 5 first, then you can expand.",
+            "Choose the specialization that suits the DNA.",
+            "Every building you finish gives the planet experience.",
         ],
         "faq": [
             {
-                "q": "Why is my world different from the Ark?",
-                "a": "Each world has its own DNA, traits, and optional specialization.",
+                "q": "Why are my planets different?",
+                "a": "Each has its own DNA with strengths and weaknesses.",
             },
             {
-                "q": "What is planet tech?",
-                "a": "World-bound research in Planet Evolution — not the account tech tree.",
+                "q": "What is planet research?",
+                "a": "Research for just one planet. The normal **Research** applies to your whole empire.",
             },
         ],
         "discord_summary": (
-            "**Planet Evolution — identity and progress per world**\n\n"
-            "DNA, development stage, specialization, events, planet tech. Center on Genesis Ark. "
-            "≠ Account research."
+            "**Planet Evolution**\n"
+            "\n"
+            "With **Planet Evolution** every planet develops its own character. Building, researching and flying raise its development stage."
         ),
     },
     "ascension": {
-        "quick_help": (
-            "**Ascension** is long-term progress on the Genesis Ark — a queue in Planet Evolution "
-            "that prepares endgame empire growth."
-        ),
-        "summary": (
-            "**Ascension** is long-term progress on the Genesis Ark — a queue that prepares "
-            "endgame empire growth through Planet Evolution."
-        ),
-        "why": (
-            "Ascension bundles endgame decisions at the **imperial capital** — consistent with the "
-            "Ark never being replaced by colonies. It complements specialization and Strategic Worlds."
-        ),
+        "title": "Ascension",
+        "quick_help": "From development stage 15 a planet can take a permanent ascension.",
+        "summary": "**Ascension** is a big final step for a planet that is far developed. It costs a lot and gives lasting bonuses.",
+        "why": "You make one of your best planets stronger for good.",
         "how_it_works": (
-            "- Reachable via **Planet Evolution** on the Genesis Ark when unlocked (development stage 15).\n"
-            "- Jobs run in the **Ascension queue** — own card beside planet tech, sequential like other queues.\n"
-            "- Steps are **long-term investments**: costs and duration in UI; numbers are server-only.\n"
-            "- Requires prepared evolution (specialization, policies, stable Ark) — not early game.\n"
-            "- Complements Strategic Worlds and Imperial Directives — not a substitute for colony buildout.\n"
-            "- Coordinate queue time with planet tech and build jobs on the Ark.\n"
-            "- Per-step details: Planet Evolution UI and queue cards — not in this Codex article."
+            "- Bring the planet to development stage 15.\n"
+            "- Open **Planet Evolution** and look at the ascensions.\n"
+            "- Meet the listed conditions and save the resources.\n"
+            "- Start the ascension and wait until it is finished."
         ),
         "commander_tips": [
-            "Plan Ascension when core evolution and empire are stable.",
-            "Coordinate queue time with other planet jobs.",
+            "Read all bonuses first, you can only choose one.",
+            "Save up in good time, the costs are high.",
         ],
         "faq": [
             {
-                "q": "Can every colony start Ascension?",
-                "a": "Design focus is the Genesis Ark — check unlock on the active world in UI.",
+                "q": "Can every planet ascend?",
+                "a": "Yes, any planet that meets the conditions. Each planet can do it only once.",
             },
         ],
         "discord_summary": (
-            "**Ascension — long-term on the Genesis Ark**\n\n"
-            "Queue-based endgame path in Planet Evolution at the capital."
+            "**Ascension**\n"
+            "\n"
+            "**Ascension** is a big final step for a planet that is far developed. It costs a lot and gives lasting bonuses."
         ),
     },
     "expansion": {
-        "quick_help": (
-            "Expansion is not unlocking a planet slot. **Worlds are born** — from Expansion Site "
-            "through Seed Ark and Frontier Outpost to a full colony."
-        ),
-        "summary": (
-            "The **Expansion Protocol** turns unknown space into your empire: **Expansion Sites** "
-            "on the Command Map, claims, Seed Ark transport, **Frontier Outpost**, milestone "
-            "establishment, then **colony** and optional **Strategic World**. A **colony** exists "
-            "only after establishment — before that it is an outpost."
-        ),
-        "why": (
-            "Genesis avoids spreadsheet expansion. It is a **process**: places with promise and risk "
-            "become character worlds with their own DNA — not instant full copies of the Ark."
-        ),
+        "title": "Expansion",
+        "quick_help": "Send the colony ship **Genesis Ark** with **Colonize** and build up a new world.",
+        "summary": "**Expansion** means settling new planets. A new world starts as a small outpost and becomes a full colony.",
+        "why": "Every colony brings more resources and more room for fleets and research.",
         "how_it_works": (
-            "**Lifecycle:**\n"
-            "1. Expansion Site — visible on Command Map, not claimed.\n"
-            "2. Claimed Site — reserved for you.\n"
-            "3. Seed Ark en route — fleet carries Seed Ark.\n"
-            "4. Frontier Outpost — limited production; **not a colony**.\n"
-            "5. Colony — all establishment milestones complete.\n"
-            "6. Strategic World — evolution complete, specialization chosen.\n\n"
-            "**Establishment milestones (all four):** habitat, stable energy, communications hub, "
-            "first population.\n\n"
-            "**First expansion gates:** Genesis Ark **development stage 5** and **Interstellar "
-            "Expansion** tech level 1 — read from the Ark.\n\n"
-            "The **Genesis Ark** stays irreplaceable for account research and imperial systems.\n\n"
-            "**Practical flow (first expansion):**\n"
-            "1. Ark at **stage 5** + **Interstellar Expansion** tier 1.\n"
-            "2. **Command Map** (`/galaxy`, world map) — Expansion Site visible.\n"
-            "3. **Claim** site, prepare **Seed Ark** at shipyard.\n"
-            "4. **Fleet** → colonize mission with Seed Ark to the site.\n"
-            "5. **Frontier Outpost** appears — complete establishment checklist.\n"
-            "6. After all milestones: full **colony** with DNA and full gameplay depth."
+            "- Bring your homeworld to development stage 5 and research **Interstellar Expansion**.\n"
+            "- Build the colony ship **Genesis Ark** in the **Orbital Shipyard**.\n"
+            "- Send it with **Colonize** to a free slot or a world on the map.\n"
+            "- On a world from the map, build the **Command Center**, the **Solar Collector Field** and the **Deep-Space Radar Array**. The outpost then becomes a colony.\n"
+            "- Every 5 more development stages of the homeworld allow another colony, up to six. **Imperial Mandates** open up more later.\n"
+            "- Before you settle the next one, all your colonies must have reached development stage 15."
         ),
         "commander_tips": [
-            "New world ≠ instant colony — play outpost establishment.",
-            "Watch checklist on outpost and Command Map.",
-            "Expansion Sites appear with Ark stage — evolution before slot thinking.",
+            "The colony ship has the same name as your homeworld: Genesis Ark. The ship is used up when you settle.",
+            "Build up one colony properly before you plan the next.",
+            "An outpost can only have a few kinds of buildings.",
         ],
         "faq": [
             {
-                "q": "Why isn't my new world a colony yet?",
-                "a": "Seed Ark first creates a **Frontier Outpost**. Colony after habitat, energy, comms, and population milestones.",
+                "q": "Why is my new world not a colony yet?",
+                "a": "It still lacks the Command Center, the Solar Collector Field or the Deep-Space Radar Array.",
             },
             {
-                "q": "Planet slots?",
-                "a": "No OGame slot framing — empire reach and gates define expansion.",
+                "q": "Why can't I found another colony?",
+                "a": "Your homeworld's stage or **Interstellar Expansion** is too low, or a colony is below development stage 15.",
             },
         ],
         "discord_summary": (
-            "**Expansion Protocol — worlds are born**\n\n"
-            "Site → claim → Seed Ark → outpost → colony → Strategic World. "
-            "Outpost ≠ colony. Four milestones. Gates: Ark stage 5 + Interstellar Expansion."
+            "**Expansion**\n"
+            "\n"
+            "**Expansion** means settling new planets. A new world starts as a small outpost and becomes a full colony."
         ),
     },
     "galaxy": {
-        "quick_help": (
-            "The **galaxy** shows your realm in space: **world map** (Command Map) with empire and "
-            "expansion — plus classic **system view** for slots and fleet prefill."
-        ),
-        "summary": (
-            "Coordinates `[G:S:P]` stay internal; players see **places**, **regions**, and "
-            "**influence**. `/galaxy` has **world map** (default) and **classic system view** "
-            "(15 slots + expedition slot)."
-        ),
-        "why": (
-            "The galaxy links discovery, expansion, and fleets. The world map makes growth visible; "
-            "system view remains legacy bridge and fleet helper."
-        ),
+        "title": "Galaxy",
+        "quick_help": "Find neighbours, free planets and targets in the **Galaxy**.",
+        "summary": "The **Galaxy** shows where planets, players and targets are. There is a world map and a view of single star systems.",
+        "why": "Here you find neighbours, free places and loot.",
         "how_it_works": (
-            "- **World map:** Ark hub, colonies with roles, Expansion Sites, Strategic Worlds, "
-            "chokepoints — actions depend on development stage and gates.\n"
-            "- **System view:** 15 positions; empty slots → colonize via fleet; slot 16 = expedition.\n"
-            "- Navigation remembers tab; coordinates often follow **active planet**.\n"
-            "- Fleet prefill from galaxy links.\n"
-            "- **`/empire`** is **not** the Command Map — it is the economy matrix."
+            "- Open **Galaxy**. The **World map** shows your empire and special places.\n"
+            "- Switch to **System** to see the 15 planet slots of a star system.\n"
+            "- Click a target to spy, attack or send transports.\n"
+            "- Free slots can be settled. Slot 16 is for expeditions."
         ),
         "commander_tips": [
-            "Plan expansion on the **world map**, not only the slot list.",
-            "Active planet marks the slot in system view.",
-            "Expedition slot is not a normal colony planet.",
+            "Look around your neighbourhood regularly.",
+            "Note where debris fields and asteroids appear.",
+            "Short distances save time and fuel.",
         ],
         "faq": [
             {
-                "q": "World map vs. system view?",
-                "a": "World map = empire and places. System view = classic slot map — both under `/galaxy`.",
+                "q": "What is the difference between the world map and System?",
+                "a": "The world map shows your empire and special worlds. System shows every slot of a star system.",
             },
             {
-                "q": "Where is the Command Map?",
-                "a": "Default **world map** tab on `/galaxy` — not on `/empire`.",
+                "q": "Where do I send expeditions?",
+                "a": "To slot 16 of a system or to a special world on the world map.",
             },
         ],
         "discord_summary": (
-            "**Galaxy — world map and system view**\n\n"
-            "`/galaxy`: Command Map + classic slots. `/empire` = economy, not the map."
+            "**Galaxy**\n"
+            "\n"
+            "The **Galaxy** shows where planets, players and targets are. There is a world map and a view of single star systems."
         ),
     },
     "fleet": {
-        "quick_help": (
-            "Fleets connect your worlds: transport, Seed Ark colonization, expeditions, attack, "
-            "and logistics — ships from the **origin world**, slots via navigation tech."
-        ),
-        "summary": (
-            "Fleet system: **ships per world**, **movements empire-wide**, missions on arrival. "
-            "Ships built at **orbital shipyard**. Fleet slots expanded by **navigation tech**."
-        ),
-        "why": (
-            "Without fleets: no expansion (Seed Ark), no logistics, no expeditions, no PvP. "
-            "Fleets are the **operational hand** — targets are **places** and coordinates."
-        ),
+        "title": "Fleet",
+        "quick_help": "Choose ships, target and mission under **Fleet** and launch.",
+        "summary": "With your **Fleet** you carry goods, explore, settle and attack. Ships always belong to one planet and start from there.",
+        "why": "Without ships there are no new colonies, no expeditions and no loot.",
         "how_it_works": (
-            "- Build ships at **orbital shipyard** on the departure world.\n"
-            "- **Fleet page:** select ships, mission, target (colony, map world, coordinates).\n"
-            "- Missions: transport, logistics, deploy, spy, attack, hold, expedition, colonize, recycle.\n"
-            "- **Colonization:** colonize mission with Seed Ark → outpost phase.\n"
-            "- **Expedition:** event on arrival — reports in messages.\n"
-            "- **Logistics** (`/logistics`): collect/distribute between your worlds.\n"
-            "- Flight time and fuel: server preview only.\n"
-            "- Ship stats: ship detail / Technical Data — not Codex."
+            "- Build ships in the **Orbital Shipyard**.\n"
+            "- Open **Fleet** and choose ships, target and mission.\n"
+            "- Check flight time and fuel, then launch.\n"
+            "- You start with three fleets at the same time. **Hyperspace Navigation** gives you more.\n"
+            "- When a fleet returns, its ships and cargo are back on the planet it started from."
         ),
         "commander_tips": [
-            "Match fleet origin with active planet — ships are planet-bound.",
-            "Prioritize navigation tech for more parallel fleets.",
-            "Expedition: expo hulls for finds; cargo ships for salvage capacity.",
+            "Select the right starting planet first.",
+            "Research **Hyperspace Navigation** early for more fleets.",
+            "Always keep some fuel cells in reserve.",
         ],
         "faq": [
             {
-                "q": "Why can't I send a fleet?",
-                "a": "No ships, no free slot, invalid target, or missing mission requirement (e.g. Seed Ark for colonization).",
+                "q": "Why can't I launch a fleet?",
+                "a": "Ships, fuel, a free fleet slot or a suitable target are missing.",
             },
             {
-                "q": "Where are all my fleets?",
-                "a": "Overview and Fleet show **all** movements — not only the active world.",
+                "q": "Where do I see my flying fleets?",
+                "a": "Under **Overview** and **Fleet**, for all planets together.",
             },
         ],
         "discord_summary": (
-            "**Fleet — missions and operations**\n\n"
-            "Ships per world, movements empire-wide. Orbital shipyard required. "
-            "Colonize, expedition, attack, logistics. Navigation tech = more slots."
+            "**Fleet**\n"
+            "\n"
+            "With your **Fleet** you carry goods, explore, settle and attack. Ships always belong to one planet and start from there."
         ),
     },
     "combat": {
-        "quick_help": (
-            "Combat happens when an **attack** fleet reaches a defended world: fleet vs. hangar "
-            "and planetary defense — reports for both sides."
-        ),
-        "summary": (
-            "**Round-based combat** (up to six rounds): attacker fleet vs. defender hangar and "
-            "**stationary defense**. Outcome: losses, debris, optional plunder, inbox reports. "
-            "Research modifies combat values."
-        ),
-        "why": (
-            "PvP and colony risk need server-side resolution. Combat links fleet, defense, research, "
-            "and ranking."
-        ),
+        "title": "Combat",
+        "quick_help": "Send a fleet with **Attack**. It fights the ships and defense on the target planet.",
+        "summary": "**Combat** starts when a fleet arrives with the mission **Attack**. It meets the ships and the defense on that planet. A fight lasts at most six rounds.",
+        "why": "If you win, you bring home resources. If you lose, you lose ships.",
         "how_it_works": (
-            "- Send **attack** from the Fleet page (PvP rules apply).\n"
-            "- Pick targets via quick target, coordinates, or galaxy link — server computes flight and fuel.\n"
-            "- On arrival: simulation → losses on fleet, hangar, defense.\n"
-            "- **Attacker wins:** plunder up to return cargo; credited on return (not at target).\n"
-            "- **Debris field** at target — visible in galaxy system view; recycle mission harvests.\n"
-            "- Both players get **combat reports** in messages (rounds, losses, outcome).\n"
-            "- **Stationary defense** and **hangar ships** fight together — hangar alone is not enough.\n"
-            "- Combat techs modify values empire-wide.\n"
-            "- **Effective stats:** displayed combat values may also include bonuses from Commander class, tech tree, and Titans — UI shows server total bonus; no client formula.\n"
-            "- Formulas: ship/defense detail and Technical Data — not Codex."
+            "- Spy on the target first with **Phantom Probes**.\n"
+            "- Send warships with **Attack**. Take transporters along for the loot.\n"
+            "- After a win you take up to half of the stored resources, as much as your ships can carry.\n"
+            "- Destroyed units leave a debris field. **Vulture Reclaimers** collect it with **Recycle**. It stays for 7 days.\n"
+            "- Both players get a report in **Messages**."
         ),
         "commander_tips": [
-            "Combat techs before first attack — they affect fleet and defense.",
-            "Stationary defense counts with hangar ships.",
-            "Plunder is capped by return cargo.",
+            "Research **Weapons Development**, **Armor Technology** and **Shield Technology** before your first attack.",
+            "Try out the fight in the **Combat simulator** first.",
+            "Without cargo space you win no loot.",
         ],
         "faq": [
             {
-                "q": "When do I see the combat guide?",
-                "a": "After your first fleet is sent — or when attack becomes relevant.",
+                "q": "Who can I attack?",
+                "a": "Players with at least a fifth and at most five times your points. Established players who are inactive are an exception.",
             },
             {
-                "q": "Instant win with no rounds?",
-                "a": "When one side has no combat units.",
+                "q": "How often can I attack the same planet?",
+                "a": "Up to five times within 24 hours.",
             },
         ],
         "discord_summary": (
-            "**Combat — attack fleet vs. planet**\n\n"
-            "Up to 6 rounds. Losses, debris, plunder. Reports to both sides. Research modifiers."
+            "**Combat**\n"
+            "\n"
+            "**Combat** starts when a fleet arrives with the mission **Attack**. It meets the ships and the defense on that planet. A fight lasts at most six rounds."
         ),
     },
     "defense": {
-        "quick_help": (
-            "Planetary **defense** protects the active world: stationary guns and barriers from "
-            "the defense factory — not orbiting fleets."
-        ),
-        "summary": (
-            "**Stationary units per colony**: built via defense factory and defense queue. "
-            "Live UI at `/defense`. On **attack**, hangar ships and defense fight together. "
-            "Empire **defense score** for ranking."
-        ),
-        "why": (
-            "Fleets alone are not enough — colonies need local defense. Defense is **stationary** "
-            "(planet) vs. **mobile** (fleet), and feeds combat and spy intel."
-        ),
+        "title": "Defense",
+        "quick_help": "Build guns and shields under **Defense**. They protect the selected planet.",
+        "summary": "**Defense** means guns and shields that stay on one planet. They fight together with the ships parked there.",
+        "why": "It protects your resources, even while your fleet is away.",
         "how_it_works": (
-            "- Build **defense factory** on the world to protect.\n"
-            "- Open **Defense** — queue units (requirements from buildings and account research).\n"
-            "- Turrets and barriers unlock with factory level and techs.\n"
-            "- Stock is **planet-bound** like hangar ships.\n"
-            "- Header switcher changes defense view.\n"
-            "- Combat values in defense detail / Technical Data — not Codex."
+            "- Build the **Defense Factory** on the planet you want to protect.\n"
+            "- Open **Defense** and choose what to build.\n"
+            "- Stronger units need a higher factory level and research.\n"
+            "- Defense stays on its planet. Each planet needs its own."
         ),
         "commander_tips": [
-            "Don't leave outposts undefended in PvP space.",
-            "Shield and weapon tech strengthen defense in combat.",
-            "Plan defense queue alongside shipyard on the same world.",
+            "Do not leave young colonies unprotected.",
+            "**Weapons Development**, **Armor Technology** and **Shield Technology** strengthen your defense too.",
+            "Protect the planet that stores the most resources first.",
         ],
         "faq": [
             {
-                "q": "Defense vs. ships at the planet?",
-                "a": "Defense = stationary. Hangar ships are mobile — both fight on attack.",
+                "q": "How is defense different from ships?",
+                "a": "Ships can fly away, defense always stays. Both fight during an attack.",
             },
             {
-                "q": "Why can't I build?",
-                "a": "Missing factory level, research, or resources on the active world.",
+                "q": "Why can't I build something?",
+                "a": "The factory level, the research or the resources on this planet are missing.",
             },
         ],
         "discord_summary": (
-            "**Defense — stationary per world**\n\n"
-            "Defense factory + queue per colony. Fights with hangar on attack. Defense score in ranking."
+            "**Defense**\n"
+            "\n"
+            "**Defense** means guns and shields that stay on one planet. They fight together with the ships parked there."
         ),
     },
     "command_map": {
-        "quick_help": (
-            "The **Command Map** (world map) shows your empire spatially: Genesis Ark as hub, "
-            "colonies, Expansion Sites, and strategic places — under `/galaxy` as the world-map tab "
-            "(`view=command_map`)."
-        ),
-        "summary": (
-            "The **Command Map** is Genesis Colonies' visual empire map. Instead of a plain colony "
-            "list you see hub-and-spoke: the **Genesis Ark** at the center, linked worlds, trade "
-            "routes, and places with type and promise. It lives under **`/galaxy`** (world map) — "
-            "**`/empire` is not a map**, it is the economy/production matrix."
-        ),
-        "why": (
-            "A star empire should be **seen**, not only scrolled. The Command Map makes expansion, "
-            "roles, and goals spatially readable and ties Planet Evolution, Expansion Sites, and "
-            "fleet targets into one world view."
-        ),
+        "title": "Command Map",
+        "quick_help": "Open the **World map** in the **Galaxy** to see your empire as a map.",
+        "summary": "The **Command Map** shows your empire as a map: your homeworld in the middle, your colonies and special places around it.",
+        "why": "You see at a glance where you can grow and what there is to explore.",
         "how_it_works": (
-            "- Open **`/galaxy`** and the **World Map** tab (`view=command_map` / alias `imperium`).\n"
-            "- **Hub:** Genesis Ark (homeworld) central; colonies as satellites with role icons.\n"
-            "- **Edges:** active trade routes and hub links connect worlds.\n"
-            "- Clicking your own worlds switches the **active planet** (like the header switcher).\n"
-            "- Expansion Sites, Strategic Worlds, landmarks, and chokepoints appear with Ark "
-            "development progress — actions depend on gates and missions.\n"
-            "- Classic **system view** (`view=system`) stays in parallel for slots and fleet prefill.\n"
-            "- Do not confuse **`/empire`** with the Command Map."
+            "- Bring your homeworld to development stage 5.\n"
+            "- Open **Galaxy** and choose **World map**.\n"
+            "- Click a place to see what is there and what you can do.\n"
+            "- With higher development stages of the homeworld, more places open up."
         ),
         "commander_tips": [
-            "Plan expansion and places on the **world map** first, not only in the slot list.",
-            "Genesis Ark stays the hub — read colonies around it.",
-            "`/empire` = production/matrix; world map = `/galaxy` world-map tab.",
+            "Look at the map before you settle.",
+            "New places appear when your homeworld reaches stages 5, 10, 15, 20 and 25.",
+            "Lines show the connections between your worlds.",
         ],
         "faq": [
             {
-                "q": "Where do I find the Command Map?",
-                "a": "Under `/galaxy` → **World Map** tab (`view=command_map`). Not under `/empire`.",
+                "q": "Where do I find the map?",
+                "a": "Under **Galaxy**, in the **World map** view.",
             },
             {
-                "q": "Difference from `/empire`?",
-                "a": "Command Map = spatial empire/world view. `/empire` = economy and production matrix.",
+                "q": "What do I see under Empire?",
+                "a": "A table with the production and level of all your planets, not a map.",
             },
             {
-                "q": "Do I still need system view?",
-                "a": "Yes — classic slots, the expedition slot, and many fleet prefills still use system view.",
+                "q": "Do I still need the System view?",
+                "a": "Yes, for single planet slots and for expeditions to slot 16.",
             },
         ],
         "discord_summary": (
-            "**Command Map — empire on the world map**\n\n"
-            "`/galaxy` world map: Genesis Ark as hub, colonies, Expansion Sites, Strategic Worlds. "
-            "`/empire` is economy, not a map. Unlocks at Ark development stage 5."
+            "**Command Map**\n"
+            "\n"
+            "The **Command Map** shows your empire as a map: your homeworld in the middle, your colonies and special places around it."
         ),
     },
     "expeditions": {
-        "quick_help": (
-            "**Expeditions** are exploration missions: classic galaxy expedition slot or Strategic "
-            "Worlds (expedition zones, anomalies, ruins) — send a fleet, event on arrival, report "
-            "in messages."
-        ),
-        "summary": (
-            "Expeditions use the **canonical Fleet expedition mission** and the event engine. "
-            "Targets: **position 16** (synthetic expedition slot) in system view and **Expedition "
-            "Worlds** on the world map (`expedition_zone`, `anomaly_zone`, `ruins_world`). No "
-            "parallel loot system — outcome and report come from the existing expedition pipeline."
-        ),
-        "why": (
-            "Not every world should become a colony immediately. Expeditions reward exploration "
-            "with finds, risks, and reports — and open places you **expedition** instead of colonize."
-        ),
+        "title": "Expeditions",
+        "quick_help": "Send **Odyssey** ships and transporters with **Expedition** to slot 16.",
+        "summary": "On **Expeditions** your fleet explores the unknown. It can find resources, containers or ships, but also meet pirates.",
+        "why": "You get loot without attacking other players.",
         "how_it_works": (
-            "- **Classic:** Galaxy system view → expedition slot (position 16) → Fleet with mission "
-            "Expedition.\n"
-            "- **World map:** Strategic World of expedition type → Inspector \"Start expedition\" → "
-            "Fleet prefill with `world_key`.\n"
-            "- On arrival the server rolls events (finds, hazards, pirates, rare encounters) — UI "
-            "shows server data only.\n"
-            "- **Expo hulls** carry the loot role; **freighters** raise salvage capacity; combat/"
-            "escort roles protect against pirates and do not count as expo value.\n"
-            "- Reports land in the **inbox** (event card); pirate fights may open a combat report too.\n"
-            "- Mass expedition and daily rhythm: the server limits efficiency after many expeditions "
-            "on the same UTC day — details only in UI/preview, never Codex math.\n"
-            "- Ancient Relay and higher Expansion Sites open more expedition/world options with Ark "
-            "stage — Codex unlock from development stage **10**."
+            "- Build **Odyssey** ships. They and the **Voidrunner** decide how much you find.\n"
+            "- Take transporters along so that you can carry more.\n"
+            "- Send the fleet with **Expedition** to slot 16 of a system or to a special world on the map.\n"
+            "- Choose 1 to 4 hours of stay.\n"
+            "- You find the result in **Messages**."
         ),
         "commander_tips": [
-            "Bring expo ships for finds; freighters for salvage; escorts against pirates.",
-            "Start world expeditions from the Inspector — the target stays bound to the place.",
-            "Always read inbox reports; trust only server preview.",
+            "Warships along for the ride protect against pirates.",
+            "The daily count starts again at 00:00 UTC.",
+            "Never send your whole fleet, losses can happen.",
         ],
         "faq": [
             {
-                "q": "Expedition vs. colonization?",
-                "a": "Colonization founds a world with a Seed Ark. Expedition explores and returns "
-                "report/loot — no new colony.",
+                "q": "How is this different from colonizing?",
+                "a": "Colonizing founds a new planet. An expedition brings loot and comes home.",
             },
             {
-                "q": "Where do I start?",
-                "a": "Fleet mission Expedition: classic slot pos. 16 or an Expedition World on the "
-                "world map.",
+                "q": "Where do I send it?",
+                "a": "To slot 16 of a system or to an expedition world on the world map.",
             },
             {
-                "q": "Why little loot?",
-                "a": "Cargo cap of expo/freight hulls and server-side event/daily logic — no client "
-                "formula.",
+                "q": "Why do I find little?",
+                "a": "You have too few Odyssey ships, too little cargo space or already many expeditions today. After every 30 expeditions a day the loot drops by 5 percent.",
             },
         ],
         "discord_summary": (
-            "**Expeditions — explore instead of colonize**\n\n"
-            "Mission Expedition: galaxy slot 16 or Expedition Worlds (zones, anomalies, ruins). "
-            "Event engine, inbox report. Expo hulls + freighters. Codex from Ark stage 10."
+            "**Expeditions**\n"
+            "\n"
+            "On **Expeditions** your fleet explores the unknown. It can find resources, containers or ships, but also meet pirates."
         ),
     },
     "logistics": {
-        "quick_help": (
-            "**Logistics** moves Ferronite, Crytite, and Fuel Cells between **your** colonies: "
-            "**Collect** (sources → hub) and **Distribute** (hub → targets) under `/logistics`."
-        ),
-        "summary": (
-            "Fleet Logistics is multi-colony resource movement through the existing fleet pipeline — "
-            "not a second movement system. On **`/logistics`** you plan Collect or Distribute around "
-            "a **hub** (usually the active context planet). The server picks freighters "
-            "(`auto_cargo`); preview and launch only with a server plan."
-        ),
-        "why": (
-            "With several worlds, single transport is not enough. Logistics batches pickup and "
-            "delivery so production worlds feed the hub and the hub restocks colonies — with the "
-            "same fleet rules and slots."
-        ),
+        "title": "Logistics",
+        "quick_help": "Collect or distribute resources between your planets in one step.",
+        "summary": "With **Logistics** you move resources between your own planets. You can serve several at once.",
+        "why": "You do not have to plan every transport on its own.",
         "how_it_works": (
-            "- Open **`/logistics`** (link from the Fleet page).\n"
-            "- **Collect:** mark source colonies → freighters start **from sources** and deliver to "
-            "the **hub**; ships return empty to the source.\n"
-            "- **Distribute:** enter amounts at the hub → delivery to chosen own targets; ships "
-            "return empty to the hub.\n"
-            "- Only **your** planets; only **cargo ships**; UI uses **auto_cargo** (no manual "
-            "freighter pick needed).\n"
-            "- Each started leg consumes **one fleet slot**; preview shows whether launch is possible.\n"
-            "- Messages: arrival and return as logistics reports in the inbox.\n"
-            "- Flight time, cargo, and fuel cells: server preview only — do not calculate yourself."
+            "- Open **Logistics** and choose your central planet.\n"
+            "- **Collect** brings resources from your other planets to the centre.\n"
+            "- **Distribute** sends resources from the centre to your other planets.\n"
+            "- Suitable transporters are chosen for you. Check the preview and launch.\n"
+            "- Each trip uses one fleet slot."
         ),
         "commander_tips": [
-            "Before Collect: station freighters on the **sources**; before Distribute: freighters at "
-            "the **hub**.",
-            "Check hub = active planet before you launch.",
-            "Check free fleet slots — many targets need many slots.",
+            "To collect, transporters must be on the planets that hold the resources.",
+            "To distribute, they must be on the central planet.",
+            "Keep fleet slots free if you want to serve many planets.",
         ],
         "faq": [
             {
-                "q": "Difference from transport?",
-                "a": "Single transport = one mission. Logistics = planned Collect/Distribute across "
-                "several of your worlds with batch and preview.",
+                "q": "How is this different from Transport?",
+                "a": "**Transport** flies to one target. Logistics serves several of your planets together.",
             },
             {
-                "q": "Can I supply foreign planets?",
-                "a": "No — only worlds you own.",
+                "q": "Can I supply other players?",
+                "a": "No, only your own planets.",
             },
             {
                 "q": "Why won't it start?",
-                "a": "No freighters in the right place, no resources, no free slots, or preview "
-                "`can_launch` is false — read the UI message.",
+                "a": "Transporters, resources, fuel or free fleet slots are missing.",
             },
         ],
         "discord_summary": (
-            "**Logistics — Collect and Distribute**\n\n"
-            "`/logistics`: resources between your colonies. Collect = sources → hub; Distribute = "
-            "hub → targets. Cargo-only, auto_cargo, one slot per leg. Orbital shipyard unlock like "
-            "Fleet."
+            "**Logistics**\n"
+            "\n"
+            "With **Logistics** you move resources between your own planets. You can serve several at once."
         ),
     },
     "strategic_worlds": {
-        "quick_help": (
-            "**Strategic Worlds** are named places on the world map with type, risk, and promise — "
-            "and also the maturity stage of a colony after finished Planet Evolution and "
-            "specialization."
-        ),
-        "summary": (
-            "On the Command Map free fields become **Strategic Worlds**: Mining, Research, "
-            "Industrial, Fortress, Expedition Zone, Ruins, Anomaly, Wreckage — each with name, "
-            "risk, and flavor. Some types you colonize (Expansion), others you **expedition**. In "
-            "the Expansion Protocol, **Strategic World** is also the phase after a full colony + "
-            "Evolution/specialization."
-        ),
-        "why": (
-            "The map should answer \"**where do I want to go**\", not only \"where is a free slot\". "
-            "Type and promise set expectation: Ferronite potential, research, yard, fortress, or "
-            "expedition — identity before pure slot filling."
-        ),
+        "title": "Strategic Worlds",
+        "quick_help": "Special worlds on the map can be settled, explored or salvaged.",
+        "summary": "**Strategic Worlds** are special places on the world map. Some you can settle, others you explore or salvage.",
+        "why": "Depending on the type you get a colony with its own strengths or loot from an expedition.",
         "how_it_works": (
-            "- On the **world map** click a Strategic World node → Inspector: type, status, risk, "
-            "promise, planned action.\n"
-            "- **Colonizable** types: claim via Expansion/Fleet with Seed Ark (see Expansion).\n"
-            "- **Expedition types** (`expedition_zone`, `anomaly_zone`, `ruins_world`): mission "
-            "Expedition, no claim as colony.\n"
-            "- Your own colony can mature into a **Strategic World** when Planet Evolution and "
-            "specialization are done — character world, not a second Genesis Ark.\n"
-            "- Codex entry opens at Ark development stage **15** (higher expansion/world gates)."
+            "- Open the **World map** and click a world. You see its type, its risk and what it offers.\n"
+            "- Mining, industrial, research, fortress and trade worlds can be settled.\n"
+            "- Expedition zones, anomaly zones and ruins worlds are explored with **Expedition**.\n"
+            "- Wreckage fields are salvaged, also with **Expedition**."
         ),
         "commander_tips": [
-            "Read the Inspector before binding a fleet — type decides colony vs. expedition.",
-            "Specialization on your worlds is permanent; think before choosing.",
-            "Strategic World ≠ replacement capital — the Genesis Ark stays the center.",
+            "Look at the type before you send a fleet.",
+            "Your colonies count as strategic worlds too once they have a specialization.",
+            "Your homeworld always remains your capital.",
         ],
         "faq": [
             {
-                "q": "Is every Strategic World a colony?",
-                "a": "No. Some are unclaimed places; expedition types stay exploration targets. "
-                "Colonies can later reach Strategic World status.",
+                "q": "Can I settle every special world?",
+                "a": "No. Expedition zones, anomalies, ruins and wreckage fields can only be visited.",
             },
         ],
         "discord_summary": (
-            "**Strategic Worlds — places with character**\n\n"
-            "World map: named types (Mining, Research, Expedition, Ruins …). Colonize or expedition "
-            "by type. Mature colonies after Evolution. Codex from Ark stage 15."
+            "**Strategic Worlds**\n"
+            "\n"
+            "**Strategic Worlds** are special places on the world map. Some you can settle, others you explore or salvage."
         ),
     },
     "diplomacy": {
-        "quick_help": (
-            "**Galactic Diplomacy** shapes your galaxy's character: alliance blocs, resolutions, "
-            "crises, and long-term personality — surface under `/galactic-politics`."
-        ),
-        "summary": (
-            "Diplomacy is the **macro politics layer** above Galactic Directives. Directives steer "
-            "*what* the galaxy emphasizes in a cycle; Diplomacy steers *who* shapes it: Scientific, "
-            "Military, Industrial, Frontier, or Neutral blocs, votes, emergency sessions, and lasting "
-            "traits. Player surface: **`/galactic-politics`**."
-        ),
-        "why": (
-            "Galaxies should be politically tellable — not just a buff. Bloc stance and traits "
-            "affect where research, war, expansion, or logistics stay strong long-term. That is "
-            "community scale, not a 1:1 war system between single Commanders."
-        ),
+        "title": "Diplomacy",
+        "quick_help": "Vote on proposals in **Galactic Politics** and shape your galaxy.",
+        "summary": "**Diplomacy** is the big politics of your galaxy. Alliances choose a direction, and everyone with a planet there votes on proposals.",
+        "why": "The results give bonuses or drawbacks to everyone in the galaxy.",
         "how_it_works": (
-            "- Page **`/galactic-politics`**: bloc landscape, open resolutions, active personality, "
-            "emergency banner.\n"
-            "- **Alliance Blocs** per galaxy (officer sets bloc): Scientific, Military, Industrial, "
-            "Frontier, Neutral.\n"
-            "- **Directive vote** and **resolutions** (YES/NO, officer proposals) beside the monthly "
-            "directive cycle.\n"
-            "- **Galaxy Personality** grows from history and bloc dominance — slow, lasting alignment.\n"
-            "- **Emergency Directives** are time-limited crisis overlays.\n"
-            "- Mechanical bonuses run through the **EffectResolver** — UI shows server state, no "
-            "client math.\n"
-            "- Do not confuse with **Imperial Directives** (personal High Command orders) or "
-            "alliance chat."
+            "- Open **Galactic Politics** and choose a galaxy where you own a planet.\n"
+            "- See which direction the alliances have taken: science, military, industry, frontier or neutral.\n"
+            "- Vote yes or no on open proposals. A vote usually runs for 72 hours.\n"
+            "- Alliance officers can make proposals and set their alliance's direction."
         ),
         "commander_tips": [
-            "Check galaxy bloc and trait before large investment decisions.",
-            "Imperial Directives ≠ Galactic Diplomacy — personal vs. galaxy politics.",
-            "Bloc swap has a cooldown; often locked during open resolutions.",
+            "Check the bonuses of your galaxy before you plan something big.",
+            "An alliance can change its direction only every 30 days.",
+            "Agree on your votes within the alliance.",
         ],
         "faq": [
             {
-                "q": "Difference from Imperial Directives?",
-                "a": "Imperial = your personal Daily/Weekly orders. Diplomacy/Directives = "
-                "galaxy-wide politics and community alignment.",
+                "q": "How is this different from Imperial Directives?",
+                "a": "**Imperial Directives** are your personal tasks. Diplomacy concerns the whole galaxy.",
             },
             {
-                "q": "Must I be in an alliance?",
-                "a": "Bloc assignment runs through the alliance. Unassigned counts as Neutral — "
-                "resolutions and directives stay galaxy-visible.",
+                "q": "Do I need an alliance?",
+                "a": "Not to vote. Only alliance officers can make proposals.",
             },
         ],
         "discord_summary": (
-            "**Diplomacy — blocs, resolutions, galaxy character**\n\n"
-            "`/galactic-politics`: alliance blocs, votes, resolutions, personality, emergencies. "
-            "Complements Galactic Directives. ≠ Imperial Directives. Unlocks after first visit."
+            "**Diplomacy**\n"
+            "\n"
+            "**Diplomacy** is the big politics of your galaxy. Alliances choose a direction, and everyone with a planet there votes on proposals."
         ),
     },
     "imperial_directives": {
-        "quick_help": (
-            "**Imperial Directives** are personal High Command orders: **3 Daily** and **1 Weekly**. "
-            "Progress from normal play; claim rewards manually under `/imperial-directives`."
-        ),
-        "summary": (
-            "Imperial Directives reward Economy, Science, Fleet, Military, and Exploration — without "
-            "a separate quest accept. Goals scale server-side with your empire score. Completed "
-            "directives grant containers/boosters into **Inventory** after claim. Incomplete ones "
-            "expire on reset."
-        ),
-        "why": (
-            "High Command should reward operational play, not force a second progress bar. No "
-            "Accept/Track — directives are always active and vanish on period change if unfinished."
-        ),
+        "title": "Imperial Directives",
+        "quick_help": "Complete three daily tasks and one weekly task and collect the reward.",
+        "summary": "**Imperial Directives** are your personal tasks. You get three every day and one every week.",
+        "why": "They reward you for things you do anyway.",
         "how_it_works": (
-            "- Page **`/imperial-directives`**: cards with category, rarity, progress, remaining "
-            "time, reward preview.\n"
-            "- **Daily:** 3 orders, reset every 24 h (UTC). **Weekly:** 1 order, weekly reset.\n"
-            "- Progress comes from gameplay events (building done, research, fleet, expeditions, "
-            "defense, …) — no separate polling.\n"
-            "- Status: active → completed → **Claim** → claimed until reset.\n"
-            "- Rewards: inventory containers and boosters — no parallel loot system.\n"
-            "- **Not** Galactic Directives / Diplomacy: those are galaxy politics; these are "
-            "account-personal.\n"
-            "- Goals and scaling are server-only — Codex has no formulas."
+            "- Open **Imperial Directives** and look at your tasks.\n"
+            "- Play as usual. Building, researching and flying count on their own.\n"
+            "- When a task is done, collect the reward.\n"
+            "- Containers and boosters go to your **Inventory**.\n"
+            "- At midnight UTC there are new daily tasks."
         ),
         "commander_tips": [
-            "Don't forget to claim — completed ≠ auto-collected.",
-            "Daily/Weekly complement normal building and flying; force nothing.",
-            "Nav badge shows claimable directives.",
+            "Collect finished tasks before the day ends.",
+            "Bigger empires get bigger targets.",
+            "Look at your tasks first, then plan your day.",
         ],
         "faq": [
             {
-                "q": "Imperial vs. Galactic Directives?",
-                "a": "Imperial = your personal orders. Galactic = galaxy vote and macro buffs/politics.",
+                "q": "How is this different from Galactic Directives?",
+                "a": "These tasks are only yours. **Galactic Directives** are votes of a whole galaxy.",
             },
             {
-                "q": "Must I accept directives?",
-                "a": "No — they are active immediately. Not finished → replaced on next reset.",
+                "q": "Do I have to accept tasks?",
+                "a": "No, they are active at once. Unfinished ones are replaced at the next change.",
             },
             {
-                "q": "Where do rewards land?",
-                "a": "After claim in **Inventory** (containers/boosters).",
+                "q": "Where are my rewards?",
+                "a": "In your **Inventory**, as soon as you have collected them.",
             },
         ],
         "discord_summary": (
-            "**Imperial Directives — High Command orders**\n\n"
-            "3 Daily + 1 Weekly, progress from gameplay, claim manually. `/imperial-directives`. "
-            "≠ Galactic Diplomacy. Unlocks after first visit."
+            "**Imperial Directives**\n"
+            "\n"
+            "**Imperial Directives** are your personal tasks. You get three every day and one every week."
         ),
     },
-    "world_boss": {'quick_help': '**World Boss** events are server-wide PvE encounters: Commanders share one boss, '
-               'strike it in the Encounter Stage, and earn contribution toward meta rewards.',
- 'summary': 'Under `/world-boss` the **Encounter Stage** shows a shared HP bar, hangar-powered '
-            'instant strikes, and personal/alliance contribution boards. Bosses appear in the '
-            'galaxy for a LiveOps window. After defeat or expiry, claim meta containers/items — '
-            'never ships or resource stacks.',
- 'why': 'World Boss ties LiveOps, community DPS, and meta progression together. Contribution feeds '
-        'ranks, alliance XP, and claim tiers. Catch/Titans are the retention loop afterward.',
- 'how_it_works': '- Open **World Boss** or follow a galaxy deep-link when a boss slot is visible.\n'
-                 '- **Attack:** instant strike — ships stay in hangar (no losses on this path). '
-                 'Cooldown/wave limits are server-side.\n'
-                 '- **Auto-attack:** optional server follow-ups when cooldown allows.\n'
-                 '- **Contribution:** damage and ranks are server-only; alliance members '
-                 'aggregate.\n'
-                 '- **Phases:** critical phase enables **taming** (see Titans).\n'
-                 '- **Rewards:** claim after defeated/expired with contribution — or auto-claim on '
-                 'successful tame for damage participants.\n'
-                 '- Idle state shows next-spawn countdown; help modal explains the stage.',
- 'commander_tips': ['Strike early — contribution and ranks build across the window.',
-                    'Coordinate waves if you want alliance-top tiers.',
-                    'Discoverer bonus needs expedition find **and** your own damage.'],
- 'faq': [{'q': 'Do I lose ships on a World Boss attack?',
-          'a': 'No — the instant path reads hangar power only; no hangar losses.'},
-         {'q': 'Where do I find the boss?',
-          'a': 'Active events show in the galaxy and on `/world-boss`. Deep-links open the '
-               'Encounter Stage.'},
-         {'q': 'When can I claim?',
-          'a': 'After defeat or expiry with contribution — or automatically after a successful '
-               'tame for all damage participants.'}],
- 'discord_summary': '**World Boss — server-wide Encounter Stage**\n'
-                    '\n'
-                    '`/world-boss`: shared boss, instant strikes without hangar loss, boards, '
-                    'claim tiers. Galaxy shows active slots. Catch/Titans = separate codex.'},
-    "titans": {'quick_help': '**Titans** (boss companions) come from taming in the World Boss stage. Owned '
-               'titans live on Overview — missions earn **Ark Tokens** for the Free Shop.',
- 'summary': 'In the critical boss phase you may attempt a **catch** (Timekeeper cost, chance, and '
-            'cooldown are server-authored). Success binds a flavor companion with no combat/fleet '
-            'buffs. On **Overview**, hotspots and click SFX apply only to **your owned** titans; '
-            'locked silhouettes mark untamed bosses. Missions grant Ark Tokens '
-            '(`story_scrap_token`) on success — same currency as Story Free Shop.',
- 'why': 'Titans extend the World Boss loop: fight → catch → Overview presence → mission → meta '
-        'currency. Prestige and side content — not a second combat system.',
- 'how_it_works': '- **Catch:** active event in critical phase, free companion capacity, not '
-                 'already owned for that boss key.\n'
-                 '- **Capacity:** starts low; shop SKU can add slots (server cap).\n'
-                 '- **Overview:** landscape hotspots + mission popover — interaction/SFX only for '
-                 '**owned** titans.\n'
-                 '- **Missions:** start/claim from Overview; one mission per companion; success → '
-                 'Ark Token.\n'
-                 '- No combat/fleet stat buffs from companions.',
- 'commander_tips': ['Plan catch only when Timekeeper and capacity allow — fails start catch '
-                    'cooldown.',
-                    'Mission variants trade duration for risk; claim on time.',
-                    'Overview hotspots are companion missions, not galaxy combat.'],
- 'faq': [{'q': 'Do titans give combat buffs?',
-          'a': 'No. Flavor, Overview presence, and Ark Token missions only.'},
-         {'q': 'Why no click SFX on a hotspot?',
-          'a': 'SFX and mission popovers are for **owned** titans. Untamed silhouettes stay '
-               'locked.'},
-         {'q': 'Where do Ark Tokens go?',
-          'a': 'Free Shop tab on `/shop` (Story owner) — not the EUR payment catalog.'}],
- 'discord_summary': '**Titans — companions, Overview, Ark Tokens**\n'
-                    '\n'
-                    'World Boss catch → owned titan. Overview hotspots/SFX only when owned. '
-                    'Missions → Ark Tokens. No combat buffs.'},
-    "pirates": {'quick_help': '**Pirates** are a living galaxy threat: bases, faction AI, and Heat. Spy, attack, '
-               'and salvage through the same fleet and combat pipeline as players.',
- 'summary': 'The pirate ecosystem fills denser galaxies with temporary **pirate bases**, faction '
-            'commanders in ranking, and raids that escalate with **galaxy Heat**. Pirates use spy '
-            '→ intel → attack with canonical flight times. Destroy bases, watch bounty/threat, and '
-            'face `pirate_war` crises when Heat peaks. Expeditions may add ambush and '
-            'infiltration.',
- 'why': 'Empty systems become contested space: farm targets, colony risk, and fairness (no cheat '
-        'hangars, visible ETAs). Pirates keep the galaxy awake without chat bots.',
- 'how_it_works': '- **Galaxy:** bases and AI worlds with status chips; inspector shows faction and '
-                 'your bounty.\n'
-                 '- **Heat:** combat, expo, asteroids, world boss, colonize heat systems — '
-                 'thresholds unlock patrols, raids, crises.\n'
-                 '- **Player actions:** spy/attack/recycle via `/fleet` and galaxy quick actions.\n'
-                 "- **Destroy:** base gone → slot free; that base's outbound raids recall.\n"
-                 '- **AI commanders:** real accounts in ranking/PlayerCard (AI badge); homeworlds '
-                 'protected.\n'
-                 '- **Threat/Bounty:** hard hitters become preferred revenge targets.',
- 'commander_tips': ['Spy before raiding — intel cuts both ways.',
-                    'Hot Heat systems are rich and dangerous; harden colonies there.',
-                    "Don't mix recycler and raid fleets without a plan."],
- 'faq': [{'q': 'Are pirates real players?',
-          'a': 'Faction bots are AI accounts with hangars and planets — visible fleets, no chat. '
-               'Temporary bases are map instances.'},
-         {'q': 'Can my Genesis Ark be destroyed?',
-          'a': 'No. Homeworlds are protected; only non-home colonies can fall under planet-breaker '
-               'rules.'},
-         {'q': 'Why am I being raided?',
-          'a': 'High threat/bounty or a hot galaxy — AI prefers lucrative targets with visible '
-               'flight time.'}],
- 'discord_summary': '**Pirates — living galaxy threat**\n'
-                    '\n'
-                    'Bases + faction AI, Heat escalation, spy/attack via canonical fleets. Ranking '
-                    'shows AI commanders. Homeworld safe; colonies at risk.'},
-    "commander_classes": {'quick_help': 'On `/skilltree` pick a **Commander class** and unlock a linear skill trunk — '
-               'account-wide via EffectResolver, not a second research tree.',
- 'summary': 'Five classes shape playstyle: **Vanguard** (combat), **Forge Lord** (economy), '
-            '**Archivist** (research), **Void Admiral** (fleet), **Envoy** (intel/support). Skill '
-            'points come from score milestones. The trunk is strictly linear; capstones cost heavy '
-            'Ferronite/Crytite/Fuel Cells from the context planet. Class swap costs Timekeeper, '
-            'clears skills, refunds SP, and lets you re-pick. No in-class respec.',
- 'why': 'Class is long-term Commander identity: soft mods on the existing effect stack — not '
-        'parallel research and not Planet Evolution specialization. Story may use your Living '
-        'Commander as narrator.',
- 'how_it_works': '- Open **Skilltree** — cinematic pick, then trunk + inspector.\n'
-                 '- **Claim SP** from due score milestones, then unlock ranks in order.\n'
-                 '- **Capstones** cost steep resources from the active planet.\n'
-                 '- **Swap:** debit Timekeeper → clear skills → refund SP → re-pick; cost rises '
-                 'per swap.\n'
-                 '- Bonuses merge through the same EffectResolver as alliance and boosters.',
- 'commander_tips': ['Pick for your main loop — eco vs fleet vs PvP — not a bit of everything.',
-                    'Claim SP first; only push capstones with full depots on the context planet.',
-                    'Swap sparingly: Timekeeper is scarce and the trunk restarts.'],
- 'faq': [{'q': 'Does class replace account research?',
-          'a': 'No. Soft mods only — research, buildings, and Planet Evolution remain required.'},
-         {'q': 'Can I respec single skills?', 'a': 'No — only a full class swap for Timekeeper.'},
-         {'q': 'Is class planet-bound?',
-          'a': 'No — account-wide. Capstone costs still pull from the context planet.'}],
- 'discord_summary': '**Commander classes — Skilltree**\n'
-                    '\n'
-                    '`/skilltree`: one class, linear trunk, score SP, expensive capstones, '
-                    'Timekeeper swap. EffectResolver bonuses — not a second research tree.'},
-    "alliance": {'quick_help': 'The **Alliance** at `/alliance` is your social and cooperative hub: found, join, '
-               'donate, run projects, and manage diplomacy.',
- 'summary': 'Alliances have tag, logo, ranks (leader/officer/member), member limits, and '
-            'recruitment modes. The **donation pool** takes Ferronite, Crytite, and Fuel Cells '
-            'from the **active planet**. Officers start **alliance projects** (buildings/techs) '
-            'from the pool — separate timing, not the planet build queue. Bonuses use '
-            'EffectResolver; diplomacy covers NAP, pact, and war with fleet hooks.',
- 'why': 'Together you scale LiveOps (World Boss), expo coordination, and defense. Alliance is '
-        'shared progress and rules between Commanders — not a second empire screen.',
- 'how_it_works': '- **Hub `/alliance`:** own cockpit or onboarding + directory; public '
-                 '`/alliance/<id>`.\n'
-                 '- **Join:** tag join or application by recruitment mode.\n'
-                 '- **Donate:** resources from context planet into the pool — caps are '
-                 'server-side.\n'
-                 '- **Projects:** one active project; finish applies levels server-side.\n'
-                 '- **Roles:** leader transfers/kicks/disbands; officers manage profile, logo, '
-                 'apps, diplomacy.\n'
-                 '- **Diplomacy:** NAP blocks attack; pact enables ally transport/hold; war opens '
-                 'attack with flag.',
- 'commander_tips': ['Donate from the planet with surplus — check context planet.',
-                    'Officers: fill the pool before starting the next project.',
-                    'Clarify NAP with neighbors before fleet misunderstandings.'],
- 'faq': [{'q': 'Is alliance XP the same as ranking points?',
-          'a': "No. Alliance XP/level drives projects; ranking's Alliance tab sums member scores "
-               'separately.'},
-         {'q': 'Can the leader leave?',
-          'a': 'Only after transfer, or as the last member (then disband).'},
-         {'q': 'Do alliance bonuses apply on every planet?',
-          'a': 'Yes via EffectResolver; donations remain planet-scoped.'}],
- 'discord_summary': '**Alliance — hub, pool, projects, diplomacy**\n'
-                    '\n'
-                    '`/alliance`: ranks, donations from the active planet, one project, '
-                    'EffectResolver bonuses, NAP/pact/war with fleet hooks.'},
-    "story_ops": {'quick_help': '**Genesis Story Ops** at `/story` are authorized transmissions and side ops — lore '
-               'that reacts to real gameplay, not a daily quest reset.',
- 'summary': 'You receive transmissions, make choices, and complete objectives in normal play '
-            '(build, fleet, combat). Progress is persistent across chapters and arcs. Rewards are '
-            'meta: containers, boosters, flags, inbox — never ships or resource stacks. **Ark '
-            'Tokens** drip on chapter clears for the Free Shop; Titans can earn the same currency '
-            'via missions.',
- 'why': 'Story makes the empire narratable without a second daily-ops island beside Imperial '
-        'Directives. They share the event bus — different owners and cadence.',
- 'how_it_works': '- Open **Story**: hero orb, arc carousel, audio controls, mission/reward hints.\n'
-                 '- **Advance / Choice:** server-authored; UI patches state without reload.\n'
-                 '- Objectives listen to gameplay events while you keep playing.\n'
-                 '- Optional neural TTS for transmissions.\n'
-                 '- Living Commander (class) may appear as narrator portrait.\n'
-                 '- Sidebar badge when a transmission or choice waits.',
- 'commander_tips': ['Read Story and Imperial Directives as parallel rhythms on shared gameplay.',
-                    'Treat choices seriously — flags unlock later beats and codex fragments.',
-                    'Ark Tokens ≠ EUR shop — use the Free Shop tab.'],
- 'faq': [{'q': 'Do Story Ops reset daily?',
-          'a': 'No. Story is persistent; daily/weekly ops belong to Directives / Battle Pass.'},
-         {'q': 'Do I claim like Directives?',
-          'a': 'Narrative rewards typically auto-grant; the UI shows the notice.'},
-         {'q': 'Do I need a Commander class?',
-          'a': 'Recommended for immersion, but arcs can start without one.'}],
- 'discord_summary': '**Story Ops — transmissions & side ops**\n'
-                    '\n'
-                    '`/story`: persistent arcs, choices, gameplay objectives, meta rewards, Ark '
-                    'Tokens/Free Shop. No daily reset — Directives stay separate.'},
-    "liveops_retention": {'quick_help': '**Login calendar** (`/login-rewards`) and **Battle Pass** (`/premium`) are the F2P '
-               'LiveOps rail: daily attendance and season ops for meta rewards.',
- 'summary': 'The login calendar is a rolling attendance track: one claim per UTC day, strictly '
-            'sequential; gaps reset the streak. Milestone days grant stronger containers and '
-            'Timekeeper-adjacent rewards. The **Battle Pass** has free and premium tracks, season '
-            'ops, and a soft activity drip. Premium uses the same entitlement path as the shop. '
-            'Rewards stay meta — never ships or Ferronite stacks.',
- 'why': 'Retention without pay-to-win: High Command greets you daily; the season rewards active '
-        'play. Paid is convenience and FOMO; free stays valuable.',
- 'how_it_works': '- **`/login-rewards`:** claimed / claimable / locked calendar; server events may '
-                 'overlay (read-only).\n'
-                 '- Claim only the next due day — no makeup for missed days.\n'
-                 '- **`/premium`:** horizontal free/premium trackboard, season ops cards, level/op '
-                 'claims.\n'
-                 '- XP from ops and capped activity drip — server authored.\n'
-                 '- Mid-season premium unlock makes already-reached premium tiers claimable.\n'
-                 '- Nav badges flag claimable ops/rewards.',
- 'commander_tips': ['Protect the login streak — a missed UTC night resets you.',
-                    'Claim daily ops before going offline; keep weekly progress rolling.',
-                    'Buy premium only if you still play the season — mid-season catches up reached '
-                    'tiers.'],
- 'faq': [{'q': 'Is Battle Pass pay-to-win?',
-          'a': 'No. Tracks grant meta/QoL/cosmetics — not ships, defense, or resource stacks as '
-               'paid power.'},
-         {'q': 'Difference from Imperial Directives?',
-          'a': 'Directives = rotating command ops with their own loot. Login/BP = attendance + '
-               'season track.'},
-         {'q': 'Where do I unlock premium?',
-          'a': 'Shop Season Pass SKU (or LiveOps grant) — same entitlement flag.'}],
- 'discord_summary': '**LiveOps — login calendar & Battle Pass**\n'
-                    '\n'
-                    '`/login-rewards` + `/premium`: daily streak, free/premium tracks, season ops. '
-                    'Meta rewards only. Premium = shop entitlement.'},
-    "shop_identity": {'quick_help': 'The **Shop** at `/shop` sells convenience and **identity**: Season Pass, '
-               'Timekeeper packs, booster/container bundles — plus name styles. Theme and aura '
-               'shape your UI shell.',
- 'summary': 'Payment fulfills allowed SKUs only: premium entitlement, Timekeeper, meta containers, '
-            'booster bundles, titan slot, cosmetics. **No** resource, ship, or defense shop. The '
-            '**identity shell** separates signals: equipped PlayerCard **theme** colors chrome; '
-            '**aura** adds prestige glow; **name style** styles only the visible name in galaxy, '
-            'chat, ranking, and more. Free Shop (Ark Tokens) is a separate tab — Story owner, not '
-            'the EUR catalog.',
- 'why': 'Paid accelerates patience and expression, not combat victory. Identity makes Commanders '
-        'recognizable in multiplayer surfaces without a second cosmetics engine.',
- 'how_it_works': '- Browse `/shop` → checkout → provider → webhook/return fulfillment '
-                 '(idempotent).\n'
-                 '- Season Pass writes the same premium flag as LiveOps.\n'
-                 '- Unlock cosmetics and equip them on the PlayerCard.\n'
-                 '- Theme/aura affect your shell; name style affects name links everywhere.\n'
-                 '- Legal ack before purchase; virtual goods credit after fulfillment.',
- 'commander_tips': ['Exhaust free baseline (login, directives, BP free) first — paid is impulse.',
-                    'Name style is socially visible; theme/aura are mostly your chrome.',
-                    "Ark Token tab ≠ EUR tab — don't mix currencies."],
- 'faq': [{'q': 'Can I buy Ferronite?',
-          'a': 'No. Shop and loot stay meta-only for paid/convenience.'},
-         {'q': "Why doesn't name style change UI color?",
-          'a': 'By design: name style ≠ theme. Color comes from the equipped theme.'},
-         {'q': 'What is the Free Shop?',
-          'a': 'Ark Token redemption (Story/Titans) on the shop tab — no real money.'}],
- 'discord_summary': '**Shop & identity**\n'
-                    '\n'
-                    '`/shop`: Season Pass, TK, meta packs, cosmetics. Theme/aura = shell; name '
-                    'style = name only. No resource/ship shop. Free Shop = Ark Tokens.'},
-    "inventory": {'quick_help': '**Inventory** at `/inventory` is your meta vault: open containers, use items, top '
-               'up Timekeeper, and trigger craft/exchange.',
- 'summary': 'Lootboxes, boosters, fragments, and utilities from login, Battle Pass, shop, story, '
-            'expeditions, and events land here. Containers roll **meta only** (items/boosters — no '
-            'Ferronite/ship drops). **Timekeeper** is the empire-wide time balance: credit from '
-            'items/rewards, apply manually with ⚡ on running queues. Tabs cover containers, items, '
-            'and the Relic Arena (Case Battles).',
- 'why': 'Meta progression needs a home that is not an economy printer. Inventory bundles '
-        'consumption and craft so buildings, research, and combat stay server-authoritative.',
- 'how_it_works': '- **`/inventory`:** load state, open containers, use/craft items.\n'
-                 '- Loot pools are meta-only; collectibles may later redeem at Collector '
-                 'Exchange.\n'
-                 '- **Timekeeper:** deposit legacy time items, then ⚡ on '
-                 'build/research/shipyard/defense/PE queues.\n'
-                 '- Boosters activate server-side and appear in state.\n'
-                 '- Nav badge flags Case Battle or other inventory attention.',
- 'commander_tips': ['Save Timekeeper for long offline jobs; let short fillers run without TK.',
-                    'Open containers when you need boosters now — otherwise inventory fills with '
-                    '“later”.',
-                    'Fragments feed lifetime stats and Collector Exchange — collecting matters.'],
- 'faq': [{'q': 'Why no Ferronite from boxes?',
-          'a': 'By design (meta-only). Resources come from mines, trade, debris, and missions.'},
-         {'q': 'Is Timekeeper automatic?',
-          'a': 'Not for human sessions — you apply ⚡ deliberately. (Autoplay/AI is an ops '
-               'exception.)'},
-         {'q': 'Where is the Relic Arena?',
-          'a': 'Inventory tab — Case Battles with sealed containers.'}],
- 'discord_summary': '**Inventory — containers, items, Timekeeper**\n'
-                    '\n'
-                    '`/inventory`: open/use meta loot, deposit TK, apply to queues. No '
-                    'resource/ship boxes. Case Battles as a tab.'},
-    "collector_exchange": {'quick_help': 'The **Collector Exchange** in the Trader Hub trades fragments and collectibles for '
-               'boosters, utility, and curated offers — not Ferronite exchange rates.',
- 'summary': 'Four specialists (Xenobiologist, Scrapmaster, Energy Engineer, Hypertech) take '
-            'inventory collectibles and return fixed offers. Every grant raises your **lifetime '
-            'stats** permanently — redeeming lowers inventory only, never lifetime. Prestige '
-            'badges/titles track lifetime milestones. Wreck reconstruction and DNA paths are '
-            'curated offers, not lootbox inflation.',
- 'why': 'After meta-only loot, fragments must not die as badges: every drop is progress — redeem '
-        'now or save toward milestones.',
- 'how_it_works': '- Open Trader Hub → Collector Exchange / pick a specialist.\n'
-                 '- Choose an offer, check inputs, redeem (idempotent) — rewards to inventory or '
-                 'context planet when planet-bound.\n'
-                 '- Inventory craft and exchange may share sinks (e.g. DNA) — UI shows both '
-                 'paths.\n'
-                 '- Not the Unified Resource Trader rates.',
- 'commander_tips': ['Watch lifetime goals before burning everything for instant boosters.',
-                    'Scrapmaster for shipyard-adjacent boosts; Xenobiologist for research/PE.',
-                    "Redeem only with enough input — partial stacks won't clear an offer."],
- 'faq': [{'q': 'Do redeemed fragments leave my statistics?',
-          'a': 'No. Lifetime only rises — redeem lowers inventory balance only.'},
-         {'q': 'Same trader as Ferronite/Crytite?',
-          'a': 'No. Resource trader and scrapyard stay separate; Collector is collectible ↔ '
-               'progress.'},
-         {'q': 'Can Exchange grant ships?',
-          'a': 'Only via curated reconstruction offers — never as random lootbox rolls.'}],
- 'discord_summary': '**Collector Exchange — fragments with purpose**\n'
-                    '\n'
-                    'Trader Hub specialists: fragments → boosters/utility/curated offers. Lifetime '
-                    'stats never drop. Prestige through collecting.'},
-    "asteroids": {'quick_help': '**Asteroid fields** appear for a limited time in dense galaxy systems. Harvest '
-               'them with the **reclaimer** using the **recycle** mission.',
- 'summary': 'Waves spawn belts of Ferronite rock, Crytite shards, fuel ice, or mixed belts on free '
-            'classic slots. Multiple fleets may launch — **first arrival** claims the pool. '
-            'Expired fields do not fall back to debris. The galaxy board shows en-route status and '
-            'next-wave countdown.',
- 'why': 'Short-lived contested resource prizes without a new miner class: existing recycle '
-        'pipeline, visible competition, LiveOps tempo in full systems.',
- 'how_it_works': '- Open a galaxy system with an active asteroid board; read type and timers.\n'
-                 '- Send reclaimers on recycle targeting the asteroid — prefill/quick action '
-                 'helps.\n'
-                 '- Arrival: claimed, missed, or expired — report explains the outcome.\n'
-                 '- Your own outbound disables harvest until return or field gone.\n'
-                 '- Loot is Ferronite / Crytite / Fuel Cells into cargo only; remainder is lost if '
-                 'cargo is short.',
- 'commander_tips': ['Watch dense systems — belts spawn there first.',
-                    'Check cargo and reclaimer count before send; first arrival wins.',
-                    "Don't confuse with debris recycle: asteroid flights never fall through to "
-                    'debris.'],
- 'faq': [{'q': 'Which ship?',
-          'a': 'Reclaimer with recycle role — mixed fleets OK; mission stays recycle.'},
-         {'q': 'Can the field expire mid-flight?',
-          'a': 'Yes — then an expired report, no automatic debris.'},
-         {'q': 'World Boss on the slot?',
-          'a': 'Boss wins priority; asteroids need a free classic slot.'}],
- 'discord_summary': '**Asteroids — timed harvest**\n'
-                    '\n'
-                    'Galaxy belts, recycle mission, first-arrival claim. Resource loot only. Board '
-                    'shows en-route and wave timer.'},
-    "case_battles": {'quick_help': 'The **Relic Arena** (Case Battles) in inventory lets Commanders stake sealed '
-               'containers — simultaneous opens; the best find claims the pool.',
- 'summary': 'Create or join a battle (public/private), escrow containers, and pick a mode '
-            '(Standard, Crazy, Terminal, Share, Team). All seals break in parallel. Winner logic '
-            'and reward values are server-only; then seed reveal and verify. Meta-only drops — '
-            'same loot engine as normal containers.',
- 'why': 'A social spike for inventory overflow: fair, auditable container wagers without cashout '
-        'and without client-side loot math.',
- 'how_it_works': '- Inventory → **Relic Arena** tab.\n'
-                 '- Create/Join consumes containers atomically; cancel while open refunds.\n'
-                 '- open → running → finished (or cancelled); auto-settle catches stuck runs.\n'
-                 '- Modes change distribution (Share proportional, Team splits foe loot, Terminal '
-                 'per round).\n'
-                 '- After finish: verify seed via API.\n'
-                 '- Nav badge on inventory when you are in open/running battles.',
- 'commander_tips': ['Only stake containers you can afford to lose — escrow is real until '
-                    'cancel/finish.',
-                    'Read the mode before joining (Share ≠ winner-takes-all).',
-                    'Use private lobbies with friends to avoid randoms.'],
- 'faq': [{'q': 'Can I cash out real money?', 'a': 'No. Inventory meta items only — no cashout.'},
-         {'q': 'Are rolls manipulable?',
-          'a': 'Commit-reveal: hash before the battle, seed after finish — verify checks the '
-               'chain.'},
-         {'q': 'Is this pay-to-win?', 'a': 'You stake owned containers; wins stay meta-only.'}],
- 'discord_summary': '**Relic Arena — Case Battles**\n'
-                    '\n'
-                    'Inventory tab: container escrow, simultaneous opens, server winner, seed '
-                    'verify. Modes include Share/Team. Meta-only.'},
-    "galactic_directives": {'quick_help': '**Galactic Directives** at `/galactic-politics` are per-galaxy macro politics: the '
-               'community votes; Primary and Secondary shape bonuses for all worlds in that '
-               'galaxy.',
- 'summary': 'Unlike Planet Policies (you choose locally), Galactic Directives run in monthly '
-            'cycles: vote on candidate directives, then a mandate with **Primary** (full effect) '
-            'and **Secondary** (weaker or dedicated secondary set). Effects flow through '
-            'EffectResolver into production, research, fleet, defense, and more — with tradeoffs. '
-            'Multiple galaxies mean multiple political landscapes.',
- 'why': 'Spatial strategy: a mining colony in G1 and a research hub in G2 should feel different '
-        'mandates. Politics becomes an endgame lever above the empire without replacing Planet '
-        'Policies.',
- 'how_it_works': '- Open **Galactic Politics**; pick a galaxy where you hold colonies.\n'
-                 '- While voting is open: one vote per cycle for a Primary candidate — changeable '
-                 'until the window ends.\n'
-                 '- Resolution sets Primary/Secondary; the following month is the active mandate.\n'
-                 '- Repeated Primary wins may trigger cooldowns (server rule).\n'
-                 '- Results messages announce outcomes; LiveOps may force when needed.\n'
-                 '- Planet Policies still stack — micro + macro via Effects.',
- 'commander_tips': ['Vote in every galaxy you seriously produce in.',
-                    'Read tradeoffs — strong Primary buffs rarely come free.',
-                    'Align local policies with the galactic mandate.'],
- 'faq': [{'q': 'Does this replace Planet Policies?',
-          'a': 'No. Policies = per colony. Directives = per galaxy for everyone there.'},
-         {'q': 'Is alliance diplomacy involved?',
-          'a': 'No — alliance NAP/war is separate. Politics is galaxy community vote.'},
-         {'q': 'Where are the exact bonus magnitudes?',
-          'a': 'Politics UI / Technical Data — the Codex explains the principle only.'}],
- 'discord_summary': '**Galactic Directives — macro politics**\n'
-                    '\n'
-                    '`/galactic-politics`: monthly vote per galaxy, Primary+Secondary mandates, '
-                    'EffectResolver. Complementary to Planet Policies.'},
-    "salvage": {'quick_help': '**Salvage** opens **wreckage fields** on the Command Map: an expedition mission to '
-               'the world, with a salvage report instead of a classic slot-16 expo substitute.',
- 'summary': '`wreckage_field` worlds are playable map targets. Start salvage from the inspector; '
-            'the fleet flies mission **expedition** with `world_key`. Outcomes use salvage-capable '
-            'event keys. Classic **recycle** remains for combat debris and asteroids — different '
-            'target type, same reclaimer ships possible.',
- 'why': 'Wrecks tell loss and opportunity on the empire map without forcing combat on the salvage '
-        'world. Salvage extends the expedition pipeline instead of a second fleet engine.',
- 'how_it_works': '- Find a wreckage field on Command Map / Empire with a salvage badge.\n'
-                 '- Preview checks ships and startability; inspector → prepare/start salvage.\n'
-                 '- Fleet prefill: expedition + world key; activity like other world missions.\n'
-                 '- Return: salvage report with world name.\n'
-                 "- PvP debris: separate recycle mission on galaxy slots — don't confuse with "
-                 'wreckage fields.',
- 'commander_tips': ['Check salvage ships in preview before launch.',
-                    'Wreckage ≠ asteroid ≠ debris: read mission and target type in the UI.',
-                    'Keep reports for follow-up flight context.'],
- 'faq': [{'q': 'Is salvage a fight?',
-          'a': 'Phase-1 wreckage fields use the expedition outcome pipeline without a combat focus '
-               'on the salvage world.'},
-         {'q': 'Difference from asteroids?',
-          'a': 'Asteroids: classic slots, recycle, first arrival. Salvage: Command Map world, '
-               'expedition + world key.'},
-         {'q': 'Do I need a special recycler building?',
-          'a': 'No — canonical fleet missions and existing reclaimer/expedition ships.'}],
- 'discord_summary': '**Salvage — wreckage fields on the map**\n'
-                    '\n'
-                    'Command Map → expedition with world key → salvage report. Debris/asteroids '
-                    'stay recycle. No second fleet engine.'},
-    "ranking": {
-        "quick_help": (
-            "**Ranking** compares Commanders by empire score and related boards under `/ranking` — "
-            "wealth components, combat prestige, World Boss damage, and alliances."
-        ),
-        "summary": (
-            "The ranking page shows how empires compare. Core score is the **normalized total "
-            "resource wealth** of an account (buildings, research, fleet, defense, Planet Evolution, "
-            "stockpiles) — not a separate vanity formula. Tabs break down components; World Boss and "
-            "destruction are separate prestige signals."
-        ),
-        "why": (
-            "Commanders need a fair, readable ladder: who invested where, who fights, who hits the "
-            "World Boss. Ranking makes progress visible without inventing a second economy."
-        ),
+    "world_boss": {
+        "title": "World Boss",
+        "quick_help": "Attack the boss together with everyone. Your ships are not lost.",
+        "summary": "The **World Boss** is a huge enemy that all players fight together. Everyone who does damage gets a reward.",
+        "why": "You win containers without losing ships.",
         "how_it_works": (
-            "- Open **`/ranking`** for boards and your placement.\n"
-            "- **Total score** = conserved wealth (resources invested + stockpiles) via the score "
-            "owner — trading at score-neutral rates does not create points.\n"
-            "- Tabs: buildings, research, evolution, fleet, defense, World Boss damage, alliance "
-            "sums — UI shows server snapshots.\n"
-            "- Combat destruction prestige is separate from wealth total.\n"
-            "- Scores refresh on a server schedule; do not reverse-engineer points in the Codex."
+            "- Open **World Boss** and check whether one is active.\n"
+            "- Choose warships from the active planet and attack. They stay at home and are not lost.\n"
+            "- After an attack you wait 5 minutes. You have up to 40 attacks per boss.\n"
+            "- **Auto-Attack** takes over the repeats.\n"
+            "- When the fight is over, collect your reward."
         ),
         "commander_tips": [
-            "Spend resources into buildings/fleet — wealth moves between score buckets, total stays "
-            "when nothing is burned.",
-            "World Boss tab is lifetime damage, not wealth.",
-            "Inactive accounts may drop from live boards — keep playing.",
+            "Start early. A boss normally stays for 48 hours.",
+            "More warships do more damage.",
+            "Attack together with your alliance, there are extra rewards for it.",
         ],
         "faq": [
             {
-                "q": "Does trading raise my score?",
-                "a": "Score-neutral trader rates only move wealth between metal/crystal/fuel — they "
-                "do not mint points.",
+                "q": "Do I lose ships?",
+                "a": "No.",
             },
             {
-                "q": "Why did my score drop after a fight?",
-                "a": "Destroyed own units remove wealth. Destruction prestige is a separate signal.",
+                "q": "Where do I find the boss?",
+                "a": "Under **World Boss** and in the galaxy.",
+            },
+            {
+                "q": "When do I get my reward?",
+                "a": "When the boss is defeated or its time is up, provided you did damage.",
             },
         ],
         "discord_summary": (
-            "**Ranking — empire score boards**\n\n"
-            "`/ranking`: wealth score + component tabs, World Boss damage, alliances. Server "
-            "snapshots. Unlocks after first visit."
+            "**World Boss**\n"
+            "\n"
+            "The **World Boss** is a huge enemy that all players fight together. Everyone who does damage gets a reward."
+        ),
+    },
+    "titans": {
+        "title": "Titans",
+        "quick_help": "Tame a weakened World Boss and send it on missions.",
+        "summary": "**Titans** are World Bosses you have tamed. They live with you and you send them on missions.",
+        "why": "Missions bring **Ark Tokens** for the Free Shop.",
+        "how_it_works": (
+            "- Wait until a World Boss has at most a quarter of its life left.\n"
+            "- Try to tame it. One attempt costs 10 hours of **Timekeeper** time and works in 10 percent of cases.\n"
+            "- Wait one hour after a failed attempt.\n"
+            "- Send your titan on a mission. Longer missions bring more, but fail more often.\n"
+            "- In the **Titan hangar** you fly missions yourself and use shards to improve your titan."
+        ),
+        "commander_tips": [
+            "Save enough Timekeeper time before you try.",
+            "Keep a place free for a new titan.",
+            "Choose short missions if you want to play it safe.",
+        ],
+        "faq": [
+            {
+                "q": "Do titans help in fleet battles?",
+                "a": "No, they do not make your fleets stronger.",
+            },
+            {
+                "q": "How many titans can I have?",
+                "a": "One at first. The Shop has more places, up to four.",
+            },
+            {
+                "q": "What are Ark Tokens for?",
+                "a": "You redeem them in the **Shop** under **Free Shop**.",
+            },
+        ],
+        "discord_summary": (
+            "**Titans**\n"
+            "\n"
+            "**Titans** are World Bosses you have tamed. They live with you and you send them on missions."
+        ),
+    },
+    "pirates": {
+        "title": "Pirates",
+        "quick_help": "Attack pirate bases for loot and protect your planets from raids.",
+        "summary": "**Pirates** build bases in the galaxy and attack players. They fly with real fleets that you can see coming.",
+        "why": "Pirate bases are targets with loot. Weakly protected planets are in danger.",
+        "how_it_works": (
+            "- Look for pirate bases in **Galaxy**.\n"
+            "- Spy first, then attack with a strong fleet.\n"
+            "- When a base is destroyed, everyone who took part gets a share.\n"
+            "- Many battles, expeditions and asteroid flights in a galaxy attract more pirates.\n"
+            "- Protect your planets with **Defense**."
+        ),
+        "commander_tips": [
+            "Spy before every attack.",
+            "Do not leave large stocks lying around unprotected.",
+            "Take on a big base together with others.",
+        ],
+        "faq": [
+            {
+                "q": "Are pirates real players?",
+                "a": "No, they are controlled by the game. Some of their commanders appear in the ranking.",
+            },
+            {
+                "q": "Can my homeworld be destroyed?",
+                "a": "No. Colonies, however, can be lost if an enemy wipes out ships and defense and brings a **Planet Breaker**.",
+            },
+            {
+                "q": "Why am I being attacked?",
+                "a": "Your galaxy is restless or you have hit the pirates hard.",
+            },
+        ],
+        "discord_summary": (
+            "**Pirates**\n"
+            "\n"
+            "**Pirates** build bases in the galaxy and attack players. They fly with real fleets that you can see coming."
+        ),
+    },
+    "commander_classes": {
+        "title": "Commander Classes",
+        "quick_help": "Choose a class in the **Skill Tree** and strengthen it with skill points.",
+        "summary": "Your **Commander class** sets your focus. It gives bonuses on all your planets that you expand with skill points.",
+        "why": "You get stronger at exactly what you enjoy most.",
+        "how_it_works": (
+            "- Open **Skill Tree** and choose one of five classes.\n"
+            "- **Vanguard** is for combat, **Forge Lord** for industry, **Archivist** for research, **Void Admiral** for fleets, **Envoy** for scouting and support.\n"
+            "- You get skill points when your score reaches certain marks. Collect them in the Skill Tree.\n"
+            "- Unlock skills in order. The big final skills also cost a lot of resources.\n"
+            "- Changing class costs **Timekeeper** time: 24 hours the first time, more each time after."
+        ),
+        "commander_tips": [
+            "Choose by what you do most often.",
+            "Collect your skill points first, then plan.",
+            "Think a class change through, it gets more expensive every time.",
+        ],
+        "faq": [
+            {
+                "q": "Does the class replace research?",
+                "a": "No, it adds to it.",
+            },
+            {
+                "q": "Can I undo a single skill?",
+                "a": "No. Only a class change resets everything, and you get your skill points back.",
+            },
+            {
+                "q": "Does the class apply on all planets?",
+                "a": "Yes. Only the resources for final skills come from the selected planet.",
+            },
+        ],
+        "discord_summary": (
+            "**Commander Classes**\n"
+            "\n"
+            "Your **Commander class** sets your focus. It gives bonuses on all your planets that you expand with skill points."
+        ),
+    },
+    "alliance": {
+        "title": "Alliance",
+        "quick_help": "In an **Alliance** you donate, build projects together and gain bonuses for all members.",
+        "summary": "An **Alliance** is a group of players who grow together. You share a treasury, build joint projects and agree on peace or war with other alliances.",
+        "why": "Projects give every member bonuses, and allies can protect each other.",
+        "how_it_works": (
+            "- Open **Alliance** and found your own, join an open one or send an application.\n"
+            "- Donate Ferronite, Crytite or Fuel cells. They come from the planet you have selected.\n"
+            "- Leaders and officers use the treasury to start projects. Only one runs at a time.\n"
+            "- Officers handle applications and, once the **Diplomacy Center** is built, relations with other alliances.\n"
+            "- A non-aggression pact blocks attacks between both alliances. Allies can station fleets with you using **Hold**."
+        ),
+        "commander_tips": [
+            "Donate from the planet that has more than it needs.",
+            "Officers: fill the treasury before you pick the next project.",
+            "Settle a non-aggression pact with your neighbours early.",
+        ],
+        "faq": [
+            {
+                "q": "Do alliance points count in the ranking?",
+                "a": "No. The alliance has its own experience and level. The alliance ranking adds up the points of its members.",
+            },
+            {
+                "q": "Can the leader leave?",
+                "a": "Only after handing leadership to someone else. If the leader is the last member, the alliance is disbanded.",
+            },
+            {
+                "q": "Do the bonuses apply on all my planets?",
+                "a": "Yes, on all of them.",
+            },
+        ],
+        "discord_summary": (
+            "**Alliance**\n"
+            "\n"
+            "An **Alliance** is a group of players who grow together. You share a treasury, build joint projects and agree on peace or war with other alliances."
+        ),
+    },
+    "story_ops": {
+        "title": "Story Ops",
+        "quick_help": "Follow the story, complete tasks and collect **Ark Tokens**.",
+        "summary": "**Story Ops** tells the story of Genesis Colonies. You receive messages, make decisions and complete tasks.",
+        "why": "You learn more about the world and earn rewards.",
+        "how_it_works": (
+            "- Open **Story Ops** and read or listen to the message.\n"
+            "- Choose an answer when you are asked.\n"
+            "- Complete the task by playing on, for example with building, research or flights.\n"
+            "- You get the reward automatically. Finished chapters give **Ark Tokens**."
+        ),
+        "commander_tips": [
+            "Your choices change what happens later.",
+            "You redeem Ark Tokens in the **Shop** under **Free Shop**.",
+            "A sign in the menu shows when a message is waiting.",
+        ],
+        "faq": [
+            {
+                "q": "Does the story reset every day?",
+                "a": "No, your progress stays.",
+            },
+            {
+                "q": "Do I have to collect rewards?",
+                "a": "No, they come by themselves.",
+            },
+            {
+                "q": "Do I need a Commander class?",
+                "a": "No, but it can make the story more personal.",
+            },
+        ],
+        "discord_summary": (
+            "**Story Ops**\n"
+            "\n"
+            "**Story Ops** tells the story of Genesis Colonies. You receive messages, make decisions and complete tasks."
+        ),
+    },
+    "liveops_retention": {
+        "title": "Season Pass & Login",
+        "quick_help": "Collect your daily login gift and level up the **Season Pass**.",
+        "summary": "Every day you play there is a login reward. With the **Season Pass** you collect experience and unlock further rewards.",
+        "why": "You are rewarded for playing regularly.",
+        "how_it_works": (
+            "- Open **Login Rewards** once a day and collect the gift. The calendar has 30 days.\n"
+            "- If you miss a day, it starts again at day 1.\n"
+            "- Open **Season Pass** and complete the daily and weekly tasks.\n"
+            "- Collect a reward for every level. There is a free row and a premium row.\n"
+            "- When a season ends, a new one starts."
+        ),
+        "commander_tips": [
+            "The day changes at midnight UTC.",
+            "If you buy premium later, you still get the levels you already reached.",
+            "Do the three daily tasks first, they give the most experience.",
+        ],
+        "faq": [
+            {
+                "q": "Do I need premium?",
+                "a": "No. The free row has rewards for everyone.",
+            },
+            {
+                "q": "How is this different from Imperial Directives?",
+                "a": "They are separate tasks with their own rewards. You can do both.",
+            },
+            {
+                "q": "Where do I get premium?",
+                "a": "In the **Shop**. It applies to the current season.",
+            },
+        ],
+        "discord_summary": (
+            "**Season Pass & Login**\n"
+            "\n"
+            "Every day you play there is a login reward. With the **Season Pass** you collect experience and unlock further rewards."
+        ),
+    },
+    "shop_identity": {
+        "title": "Shop",
+        "quick_help": "Get Timekeeper time, boosters and name styles, with money or with **Ark Tokens**.",
+        "summary": "In the **Shop** you find the Season Pass, **Timekeeper** time, boosters, containers and looks for your name.",
+        "why": "You save time or make your profile stand out.",
+        "how_it_works": (
+            "- Open **Shop** and look at the offers.\n"
+            "- Under **Premium** you pay with real money.\n"
+            "- Under **Free Shop** you pay with **Ark Tokens**, which you earn by playing.\n"
+            "- After the purchase the goods are credited to your account."
+        ),
+        "commander_tips": [
+            "Collect your free rewards first.",
+            "Ark Tokens and real money are separate, so watch which section you are in.",
+            "Other players see your name style in the ranking and in chat, for example.",
+        ],
+        "faq": [
+            {
+                "q": "Can I buy resources or ships?",
+                "a": "No, neither is for sale.",
+            },
+            {
+                "q": "What does a name style do?",
+                "a": "It changes how your name looks to others. It does not make you stronger.",
+            },
+            {
+                "q": "What is the Free Shop?",
+                "a": "There you redeem **Ark Tokens** from the story and from titan missions. It costs no real money.",
+            },
+        ],
+        "discord_summary": (
+            "**Shop**\n"
+            "\n"
+            "In the **Shop** you find the Season Pass, **Timekeeper** time, boosters, containers and looks for your name."
+        ),
+    },
+    "inventory": {
+        "title": "Inventory",
+        "quick_help": "Open containers, use boosters and save **Timekeeper** time here.",
+        "summary": "Your **Inventory** holds everything you win: containers, boosters, fragments and other items.",
+        "why": "At the right moment they speed up your empire.",
+        "how_it_works": (
+            "- Open **Inventory** and look at your new items.\n"
+            "- Open containers and use boosters.\n"
+            "- Turn time items into **Timekeeper** time. It counts for your whole empire.\n"
+            "- Use this time on a running building, research or ship job to shorten it.\n"
+            "- Trade fragments at the **Collector market**."
+        ),
+        "commander_tips": [
+            "Save Timekeeper time for very long jobs.",
+            "Only start a booster when you can really use it.",
+            "Keep fragments, the specialists take them.",
+        ],
+        "faq": [
+            {
+                "q": "Why do containers hold no Ferronite?",
+                "a": "Containers give items and boosters. You get resources from mines, flights and trade.",
+            },
+            {
+                "q": "Is Timekeeper time used automatically?",
+                "a": "No, you decide when and for what.",
+            },
+            {
+                "q": "Where is the Relic Arena?",
+                "a": "Here in the **Inventory**, in its own section.",
+            },
+        ],
+        "discord_summary": (
+            "**Inventory**\n"
+            "\n"
+            "Your **Inventory** holds everything you win: containers, boosters, fragments and other items."
+        ),
+    },
+    "collector_exchange": {
+        "title": "Collector market",
+        "quick_help": "Trade fragments for boosters and other rewards at the **Collector market**.",
+        "summary": "At the **Collector market** you trade fragments and collectibles for boosters, tools and other rewards.",
+        "why": "Finds you do not need become something useful.",
+        "how_it_works": (
+            "- Open **Trader Hub** and go to **Collector market**.\n"
+            "- Pick one of four specialists. Each one wants different collectibles.\n"
+            "- Choose an offer and check whether you have enough.\n"
+            "- Trade. The reward usually goes to your **Inventory**.\n"
+            "- Your lifetime collection count stays, even when you trade fragments away."
+        ),
+        "commander_tips": [
+            "Look at all four specialists before you use up your fragments.",
+            "The **Energy Engineer** has many boosters for production.",
+            "An offer only works if you have the full amount.",
+        ],
+        "faq": [
+            {
+                "q": "Do I lose my collection count when I trade?",
+                "a": "No. Only your current stock goes down, the lifetime count stays.",
+            },
+            {
+                "q": "Can I trade Ferronite for Crytite here?",
+                "a": "No, use **Trade resources** in the **Trader Hub** for that.",
+            },
+            {
+                "q": "Can I get ships here?",
+                "a": "Yes, a few offers from the **Scrap Master** give ships.",
+            },
+        ],
+        "discord_summary": (
+            "**Collector market**\n"
+            "\n"
+            "At the **Collector market** you trade fragments and collectibles for boosters, tools and other rewards."
+        ),
+    },
+    "asteroids": {
+        "title": "Asteroids",
+        "quick_help": "Send **Vulture Reclaimers** with **Recycle** to an asteroid and be there first.",
+        "summary": "**Asteroids** are short-lived resource fields in the galaxy. Whoever arrives first with **Vulture Reclaimers** takes the resources home.",
+        "why": "One good flight can bring more than a long wait for your mines.",
+        "how_it_works": (
+            "- Look in **Galaxy** for systems with asteroids. Normal fields disappear after about 2 hours.\n"
+            "- Send **Vulture Reclaimers** with the mission **Recycle**.\n"
+            "- The first fleet to arrive gets the whole field. Whatever does not fit into the cargo hold is lost.\n"
+            "- Rare **Mega belts** stay for 6 hours. Each player can take up to 10 percent of one.\n"
+            "- A report in **Messages** tells you what you got."
+        ),
+        "commander_tips": [
+            "Compare your flight time with the time left on the field.",
+            "Bring enough Reclaimers to carry everything in one go.",
+            "Asteroids and debris fields both use **Recycle**. Check your target before you launch.",
+        ],
+        "faq": [
+            {
+                "q": "Which ship do I need?",
+                "a": "The **Vulture Reclaimer**. Other ships may fly along.",
+            },
+            {
+                "q": "Can the field vanish while I am flying?",
+                "a": "Yes. Your fleet then comes home empty and you get a report.",
+            },
+            {
+                "q": "What if someone else was faster?",
+                "a": "Then you get nothing from a normal field. On a Mega belt every player has their own share.",
+            },
+        ],
+        "discord_summary": (
+            "**Asteroids**\n"
+            "\n"
+            "**Asteroids** are short-lived resource fields in the galaxy. Whoever arrives first with **Vulture Reclaimers** takes the resources home."
+        ),
+    },
+    "case_battles": {
+        "title": "Relic Arena",
+        "quick_help": "Stake containers against other players in the **Relic Arena** and win their contents.",
+        "summary": "In the **Relic Arena** two to four players each stake the same containers. All are opened at the same time, and the mode decides who gets the contents.",
+        "why": "You can win your opponents' finds, but you can also lose your stake.",
+        "how_it_works": (
+            "- Open **Inventory** and go to **Relic Arena**.\n"
+            "- Create a battle or join one. You can stake 1 to 10 containers.\n"
+            "- **Standard**: the highest value wins everything. **Crazy**: the lowest value wins everything.\n"
+            "- **Terminal**: every round is decided separately. **Share**: the loot is split by value. **Team 2v2**: two against two.\n"
+            "- If you cancel a battle before it starts, you get your containers back."
+        ),
+        "commander_tips": [
+            "Only stake containers you can do without.",
+            "Read the mode before you join.",
+            "Create a private battle if you only want to play with friends.",
+        ],
+        "faq": [
+            {
+                "q": "Can I win real money?",
+                "a": "No, only items for the game.",
+            },
+            {
+                "q": "Is the draw fair?",
+                "a": "Yes. The draw is locked in before the battle and can be checked afterwards.",
+            },
+            {
+                "q": "Can I lose my containers?",
+                "a": "Yes. Once the battle starts, your stake is gone.",
+            },
+        ],
+        "discord_summary": (
+            "**Relic Arena**\n"
+            "\n"
+            "In the **Relic Arena** two to four players each stake the same containers. All are opened at the same time, and the mode decides who gets the contents."
+        ),
+    },
+    "galactic_directives": {
+        "title": "Galactic Directives",
+        "quick_help": "Vote every month for the bonus of your galaxy.",
+        "summary": "**Galactic Directives** are monthly votes in each galaxy. The winners give bonuses to all planets there for the next month.",
+        "why": "With your vote you help decide what your planets will be better at.",
+        "how_it_works": (
+            "- Open **Galactic Politics** and choose a galaxy with one of your planets.\n"
+            "- Vote for a directive. You have one vote per galaxy and can change it until the vote ends.\n"
+            "- At the end of the month the votes are counted.\n"
+            "- First place takes full effect the following month, second place at a reduced strength."
+        ),
+        "commander_tips": [
+            "Vote in every galaxy where you own planets.",
+            "Read the drawbacks too.",
+            "Match your planet policies to the active directive.",
+        ],
+        "faq": [
+            {
+                "q": "Does this replace the policies of my planets?",
+                "a": "No. You set planet policies yourself for each planet. Both work together.",
+            },
+            {
+                "q": "Does my alliance matter?",
+                "a": "No, every player votes for themselves.",
+            },
+            {
+                "q": "Where do I see the exact bonuses?",
+                "a": "Under **Galactic Politics**, next to each directive.",
+            },
+        ],
+        "discord_summary": (
+            "**Galactic Directives**\n"
+            "\n"
+            "**Galactic Directives** are monthly votes in each galaxy. The winners give bonuses to all planets there for the next month."
+        ),
+    },
+    "salvage": {
+        "title": "Salvage",
+        "quick_help": "Send an **Expedition** to a wreckage field on the world map.",
+        "summary": "With **Salvage** you fetch loot from wreckage fields on the world map.",
+        "why": "You get resources without fighting another player.",
+        "how_it_works": (
+            "- Open the **World map** and look for a wreckage field.\n"
+            "- Click it and check whether you have suitable ships on the selected planet.\n"
+            "- Send **Odyssey** ships and transporters with **Expedition**.\n"
+            "- The report in **Messages** shows what you salvaged."
+        ),
+        "commander_tips": [
+            "Take enough cargo space.",
+            "A debris field after a battle is something else. **Vulture Reclaimers** collect it.",
+            "Read the report before you send the next fleet.",
+        ],
+        "faq": [
+            {
+                "q": "Do I have to fight?",
+                "a": "You do not attack a player here.",
+            },
+            {
+                "q": "How is this different from asteroids?",
+                "a": "Asteroids are in star systems, and **Vulture Reclaimers** fetch them with **Recycle**. Wreckage fields are on the world map.",
+            },
+            {
+                "q": "Do I need a special building?",
+                "a": "No, only the shipyard for the ships.",
+            },
+        ],
+        "discord_summary": (
+            "**Salvage**\n"
+            "\n"
+            "With **Salvage** you fetch loot from wreckage fields on the world map."
+        ),
+    },
+    "ranking": {
+        "title": "Ranking",
+        "quick_help": "Points come from everything you have built. Stored resources do not count.",
+        "summary": "The **Ranking** compares all players by points. You get points for what you have built.",
+        "why": "You see how strong you are and whom you can measure yourself against.",
+        "how_it_works": (
+            "- Open **Ranking** and look for your place.\n"
+            "- Buildings, research, ships, defense and planet development count.\n"
+            "- Resources in storage do not count. You only get points when you use them.\n"
+            "- Other tables show single areas, for example damage to the **World Boss** or alliances."
+        ),
+        "commander_tips": [
+            "Resources lying around bring you no points.",
+            "You can attack players with at least a fifth and at most five times your points.",
+            "Anyone absent for 3 days counts as inactive.",
+        ],
+        "faq": [
+            {
+                "q": "Do I get points for trading?",
+                "a": "No. Only what you build with the resources counts.",
+            },
+            {
+                "q": "Why did I lose points?",
+                "a": "You lost ships or defense, or sold ships.",
+            },
+        ],
+        "discord_summary": (
+            "**Ranking**\n"
+            "\n"
+            "The **Ranking** compares all players by points. You get points for what you have built."
         ),
     },
     "auction": {
-        "quick_help": (
-            "The **Auction House** under `/auction-house` lists rotating lootbox containers. Bid "
-            "with resources from your **active planet** — winners receive inventory containers."
-        ),
-        "summary": (
-            "Auctions offer a live rotation of meta containers (no event boxes). You bid Ferronite, "
-            "Crytite, or Fuel Cells from the context planet. Listings expire; the highest valid bid "
-            "wins and the box lands in **Inventory**. No ships or raw resource stacks as auction "
-            "loot."
-        ),
-        "why": (
-            "Auctions add a timed market for meta loot without a second economy. Resource bids "
-            "sink wealth into containers you open later — same inventory pipeline as other rewards."
-        ),
+        "title": "Auction House",
+        "quick_help": "Bid resources for containers in the **Auction House**. The highest bid wins.",
+        "summary": "In the **Auction House** you bid resources for containers. The highest bid wins when time runs out.",
+        "why": "You turn spare resources into boosters and collectibles.",
         "how_it_works": (
-            "- Open **`/auction-house`** — active listings, your bids, and rotation countdown.\n"
-            "- Place bids from the **active planet** wallet; minimum raise and bid limits are "
-            "server-side.\n"
-            "- When a listing ends, the winner gets the container in Inventory; losers keep their "
-            "resources (except what was outbid).\n"
-            "- Event boxes never appear in rotation.\n"
-            "- Nav badge can mark new listings after your last visit."
+            "- Select a planet with plenty of resources. Your bid is paid from there.\n"
+            "- Open **Auction House** and pick a container.\n"
+            "- Place a bid. Each new bid must be at least 5 percent higher than the last.\n"
+            "- If someone outbids you, you get your resources back.\n"
+            "- If you win, the container is waiting in your **Inventory**."
         ),
         "commander_tips": [
-            "Switch to a planet with enough resources before bidding.",
-            "Watch remaining time — last-second raises are common.",
-            "Won boxes go to Inventory — open them there, not on the auction page.",
+            "Check the selected planet before you bid.",
+            "Auctions run for 6 to 12 hours. Look in again shortly before the end.",
+            "Open containers you won in your **Inventory**.",
         ],
         "faq": [
             {
-                "q": "Can I buy ships here?",
-                "a": "No — only meta containers into Inventory.",
+                "q": "Can I win ships?",
+                "a": "No, only containers.",
             },
             {
-                "q": "Where do resources come from?",
-                "a": "From the active (context) planet — check the header switcher.",
+                "q": "Which planet pays?",
+                "a": "The one you have selected when you bid.",
             },
         ],
         "discord_summary": (
-            "**Auction House — timed container bids**\n\n"
-            "`/auction-house`: rotate listings, bid with active-planet resources, win → Inventory. "
-            "No event boxes. Unlocks after first visit."
+            "**Auction House**\n"
+            "\n"
+            "In the **Auction House** you bid resources for containers. The highest bid wins when time runs out."
         ),
     },
     "messages": {
-        "quick_help": (
-            "**Messages** (`/messages`) is your inbox: combat reports, expedition results, "
-            "logistics, system notices, and more — keep it open beside Chat."
-        ),
-        "summary": (
-            "The inbox collects server-authored reports and notices for your Commander. Combat "
-            "opens the full report modal; expeditions and logistics land as event cards; system "
-            "mail covers alliance, directives, and ops. Archive and mark-read are client actions "
-            "on server state."
-        ),
-        "why": (
-            "Fleets and events resolve while you are elsewhere. Messages are the durable log so "
-            "you never miss a fight outcome, expo find, or logistics arrival."
-        ),
+        "title": "Messages",
+        "quick_help": "All reports about battles, flights and expeditions land here.",
+        "summary": "In **Messages** you find all reports: battles, espionage, expeditions, transports and mail from other players.",
+        "why": "You see what happened while you were away.",
         "how_it_works": (
-            "- Open **`/messages`** from the nav (always available).\n"
-            "- Filter by category; open a row for full detail or combat theater.\n"
-            "- Mark read / read-all / archive without inventing local report copies.\n"
-            "- Chat is separate live social — Messages is the report archive."
+            "- Open **Messages** and choose a category.\n"
+            "- Click a message to see the details.\n"
+            "- Archive what you no longer need in your inbox.\n"
+            "- Reports disappear after 7 days. Mail from players stays."
         ),
         "commander_tips": [
-            "Check after fleet arrivals — combat and expo reports land here first.",
-            "Unread badge in the nav means something waiting.",
-            "Archive clutter; keep important combat reports until you reviewed losses.",
+            "Look in here first when you come back.",
+            "The number in the menu shows what is unread.",
+            "Read important combat reports before they disappear.",
         ],
         "faq": [
             {
-                "q": "Messages vs. Chat?",
-                "a": "Chat is live conversation. Messages is the inbox for reports and system mail.",
+                "q": "What is the difference from the chat?",
+                "a": "The chat is for live talk. Messages collects reports and mail.",
             },
             {
-                "q": "Where are combat details?",
-                "a": "Open the combat message — full report / theater from the inbox entry.",
+                "q": "Where do I see how a battle went?",
+                "a": "Open the combat report. It shows rounds, losses and loot.",
             },
         ],
         "discord_summary": (
-            "**Messages — inbox for reports**\n\n"
-            "`/messages`: combat, expo, logistics, system. Always unlocked. Chat stays separate."
+            "**Messages**\n"
+            "\n"
+            "In **Messages** you find all reports: battles, espionage, expeditions, transports and mail from other players."
         ),
     },
     "referrals": {
-        "quick_help": (
-            "**Referrals** under `/referrals`: share your code, link new Commanders, and claim "
-            "tier rewards as referred players become active."
-        ),
-        "summary": (
-            "Each Commander has a unique referral code and link. New players can apply a code once "
-            "(at register or in-game). When referred accounts meet activity milestones, the referrer "
-            "unlocks tier rewards — meta containers into **Inventory**. Same-IP referrals are "
-            "recorded but do not count toward tiers."
-        ),
-        "why": (
-            "Grow the community with fair invites: rewards for real activity, not empty alts. "
-            "Rewards stay in the inventory meta loop — no resource dump."
-        ),
+        "title": "Referrals",
+        "quick_help": "Invite friends with your link and collect containers.",
+        "summary": "With **Referrals** you invite friends. If they really play, you both get rewards.",
+        "why": "You get containers, and your friends start with a gift.",
         "how_it_works": (
-            "- Open **`/referrals`** for your code, link, progress, and claimable tiers.\n"
-            "- Share the link/code; the referred player applies it once.\n"
-            "- Activity gates (account age / planet progress) decide when a referral counts.\n"
-            "- Claim tier boxes into Inventory when required counts are met.\n"
-            "- Server rejects abuse patterns (e.g. same IP) for tier credit."
+            "- Open **Referrals** and copy your link or code.\n"
+            "- Send it to friends.\n"
+            "- An invitation counts when the account is at least 24 hours old and has a planet at development stage 3.\n"
+            "- Collect your rewards at 1, 3, 5, 10, 25 and 50 friends."
         ),
         "commander_tips": [
-            "Share the link early — codes apply only once per account.",
-            "Claim tiers when the counter fills; boxes wait in Inventory.",
-            "Don't farm same-IP alts — they won't count.",
+            "Share your link right when friends sign up.",
+            "Help your friends to development stage 3.",
+            "Second accounts on the same connection do not count.",
         ],
         "faq": [
             {
-                "q": "Can I change my referrer later?",
-                "a": "No — a code links once per account.",
+                "q": "Can I change who invited me?",
+                "a": "No, a code can be used only once per account.",
             },
             {
                 "q": "What do I get?",
-                "a": "Tiered meta containers in Inventory after referred players qualify.",
+                "a": "Containers for your **Inventory**. The more friends, the better the container.",
             },
         ],
         "discord_summary": (
-            "**Referrals — invite code and tiers**\n\n"
-            "`/referrals`: unique code, activity-gated tiers, Inventory rewards. Unlocks after "
-            "first visit."
+            "**Referrals**\n"
+            "\n"
+            "With **Referrals** you invite friends. If they really play, you both get rewards."
         ),
     },
     "influence": {
-        "quick_help": (
-            "**Influence** is the visible teal territory around your Genesis Ark and colonies on "
-            "the Command Map — your empire's footprint, not a combat buff."
-        ),
-        "summary": (
-            "Influence paints your own realm on the world map: a soft teal area around the Ark hub "
-            "and linked colonies. Locked Expansion Sites stay outside. It is derived from your "
-            "colony positions — no separate DB economy and no enemy territory in the MVP layer."
-        ),
-        "why": (
-            "You should see \"this is mine\" at a glance. Influence makes hub-and-spoke ownership "
-            "readable before presence of other Commanders arrives."
-        ),
+        "title": "Influence",
+        "quick_help": "The coloured areas on the world map show who is settled where.",
+        "summary": "**Influence** is the coloured area around your planets on the world map. It shows where your empire is. Other empires have their own colours.",
+        "why": "You see at a glance what belongs to you and who your neighbours are.",
         "how_it_works": (
-            "- Open the **Command Map** (`/galaxy` world-map tab).\n"
-            "- Teal influence surrounds the Genesis Ark and your colonies.\n"
-            "- Expansion Sites do not gain influence until unlocked/claimed as appropriate.\n"
-            "- Pan/zoom keeps the layer under fog and above the background.\n"
-            "- No production or combat modifiers from influence in this layer — display first.\n"
-            "- Codex unlock from Ark development stage **10**."
+            "- Open **Galaxy** and choose **World map**.\n"
+            "- Look at the coloured areas around the planets.\n"
+            "- Settle new worlds and your area grows."
         ),
         "commander_tips": [
-            "Read influence as your footprint while planning expansion.",
-            "Empty gaps between colonies are normal until you settle more worlds.",
-            "Don't expect PvP buffs from the teal glow — it is territory visualization.",
+            "Check who is nearby before you settle.",
+            "Gaps between your planets are normal.",
+            "The colours give neither protection nor strength.",
         ],
         "faq": [
             {
                 "q": "Does influence give bonuses?",
-                "a": "Not in the base influence layer — it visualizes your empire territory.",
+                "a": "No, it is only for orientation.",
             },
             {
-                "q": "Do I see other players' influence?",
-                "a": "MVP focuses on your own realm; foreign presence is a later layer.",
+                "q": "Do I see other players?",
+                "a": "Yes, other empires appear in their own colours.",
             },
         ],
         "discord_summary": (
-            "**Influence — your empire glow on the map**\n\n"
-            "Command Map teal footprint around Ark + colonies. Display layer, not combat math. "
-            "Codex from Ark stage 10."
+            "**Influence**\n"
+            "\n"
+            "**Influence** is the coloured area around your planets on the world map. It shows where your empire is. Other empires have their own colours."
         ),
     },
     "faq_general": {
-        "quick_help": (
-            "**General FAQ** — short answers for new Commanders: where to start, how the Codex "
-            "works, and which surfaces matter in the first hour."
-        ),
-        "summary": (
-            "A cross-cutting FAQ for Genesis Colonies: Genesis Ark first, active world vs. empire, "
-            "queues, Codex unlocks, and where to ask for help. It does not replace system articles — "
-            "it points you to them."
-        ),
-        "why": (
-            "New Commanders hit the same questions before specialized Codex entries unlock. A "
-            "always-on FAQ reduces confusion without spoiling later systems."
-        ),
+        "title": "First Steps",
+        "quick_help": "Start with mines and energy, then research, then ships.",
+        "summary": "Short answers for your first hours: where to start and where to find help.",
+        "why": "You lose no time and avoid the usual beginner mistakes.",
         "how_it_works": (
-            "- Always unlocked in the Codex (Band I).\n"
-            "- Use it when you are unsure which page or article to open next.\n"
-            "- Deeper mechanics live in buildings, research, Planet Evolution, fleet, and related "
-            "articles.\n"
-            "- Game rules / options may link related community policies separately."
+            "- Build the **Ferronite Mine**, the **Crytite Extractor** and the **Solar Collector Field**.\n"
+            "- Build the **Research Lab** and start your first research.\n"
+            "- Build the **Command Center** and the **Orbital Shipyard**, then your first ships.\n"
+            "- Look at **Imperial Directives** every day and collect your rewards."
         ),
         "commander_tips": [
-            "Start on Overview and stabilize Ark production before expanding.",
-            "Check the header planet switcher before spending resources.",
-            "Locked Codex entries show a teaser — visit the related page or grow the Ark.",
+            "Do not let your building queue run dry.",
+            "Check which planet is selected before you spend resources.",
+            "Join an alliance early.",
         ],
         "faq": [
             {
                 "q": "What should I do first?",
-                "a": "Build production on the Genesis Ark, keep build/research queues running, and "
-                "learn Planet Evolution as long-term progress.",
+                "a": "Build mines and energy, and always keep one building job and one research running.",
             },
             {
-                "q": "Why is a Codex topic locked?",
-                "a": "Many entries unlock by Ark stage, a building, or visiting the related page — "
-                "read the teaser.",
+                "q": "Why is a topic locked?",
+                "a": "It opens when you reach a certain stage, own a building or visit the matching page.",
             },
             {
-                "q": "Where is help in-game?",
-                "a": "Codex panel, Quick Help on pages, and this FAQ. Combat/expo details also land "
-                "in Messages.",
+                "q": "Where do I find help?",
+                "a": "Here in the Codex. What happened to your fleets is in **Messages**.",
             },
         ],
         "discord_summary": (
-            "**General FAQ — first-hour answers**\n\n"
-            "Always-on Codex entry: start on the Ark, planet scope, unlock teasers, where to dig "
-            "deeper."
+            "**First Steps**\n"
+            "\n"
+            "Short answers for your first hours: where to start and where to find help."
         ),
+    },
+    "threat_net": {
+        "title": "Radar",
+        "quick_help": "The **Deep-Space Radar Array** shows foreign fleets near you.",
+        "summary": "The **Radar** shows foreign fleets near your planets. The higher it is, the further you see.",
+        "why": "You see danger early and can bring your fleet to safety.",
+        "how_it_works": (
+            "- Build the **Deep-Space Radar Array**.\n"
+            "- Every level adds 2 star systems of range.\n"
+            "- You see attacks, espionage and stationing in range, with target and arrival time.\n"
+            "- The closer the fleet is and the higher your radar, the more you learn: first the owner, later the ships.\n"
+            "- From level 5 you also see into the neighbouring galaxies."
+        ),
+        "commander_tips": [
+            "Build radar first where you have many neighbours.",
+            "When an attack is coming, send ships and resources away or strengthen your defense.",
+        ],
+        "faq": [
+            {
+                "q": "Am I warned without radar?",
+                "a": "Yes. You always see fleets flying directly to your planets.",
+            },
+            {
+                "q": "What does a higher radar bring?",
+                "a": "You see further and learn more about the fleets.",
+            },
+        ],
+    },
+    "vault_raid": {
+        "title": "Vault Raid",
+        "quick_help": "Take ground troops along on an **Attack** to raid the enemy vault.",
+        "summary": "A **vault raid** is an attack on another player's **Secret Vault**. After you win the battle in orbit, your ground troops land.",
+        "why": "You can steal **Timekeeper** time and containers. In return you must protect your own vault.",
+        "how_it_works": (
+            "- Build the **Orbital Barracks**.\n"
+            "- Train troops under **Defense** in the **Ground Troops** section.\n"
+            "- Load troops when you launch an **Attack**. Larger ships have more room for them.\n"
+            "- If you win in orbit, the troops fight on the ground on their own.\n"
+            "- If they win, you get up to 6 hours of Timekeeper time and up to 5 containers."
+        ),
+        "commander_tips": [
+            "**Breach Teams** are good for attacking, **Vault Guards** for defending.",
+            "If the raid fails, you lose nearly all the troops you sent.",
+        ],
+        "faq": [
+            {
+                "q": "When does the raid start?",
+                "a": "Right after you win in orbit, if you have troops on board.",
+            },
+            {
+                "q": "What can be stolen?",
+                "a": "At most 6 hours of Timekeeper time and 5 containers. Resources are part of the normal loot.",
+            },
+        ],
     },
 }
 
@@ -1608,5 +1411,6 @@ def en_locale_keys() -> dict[str, str]:
                 normalized["commander_tips"] = v
             else:
                 normalized[k] = v
-        keys.update(locale_keys_for_article(codex_id, normalized))
+        meta = {"title": normalized.pop("title", "")}
+        keys.update(locale_keys_for_article(codex_id, normalized, meta))
     return keys

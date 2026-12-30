@@ -48,6 +48,7 @@ Wrackfeld → Bergung starten → Fleet (mission=expedition + world_key) → Ber
 ```yaml
 ---
 codex_id: salvage
+title: "Bergung"
 band: III
 difficulty: intermediate
 estimated_read: 3 min
@@ -76,23 +77,22 @@ teaser_key: codex_unlock_salvage_teaser
 
 ## Quick Help
 
-**Bergung (Salvage)** erschließt **Wrackfelder** auf der Command Map: Expeditions-Mission zur Welt, Bergungsbericht statt klassischem Slot-16-Expo-Ersatz.
+Schick eine **Expedition** zu einem Wrackfeld auf der Weltkarte.
 
 ## Summary
 
-`wreckage_field`-Welten sind spielbare Map-Ziele. Im Inspector startest du die Bergung; die Flotte fliegt mit Mission **Expedition** und `world_key`. Outcomes nutzen salvage-taugliche Event-Keys (Debris-Funde, Mineral-Caches, Distress). Parallel bleibt die klassische **Recycle**-Mission für Combat-Debris und Asteroiden — anderer Zieltyp, gleiche Ernter-Schiffe möglich.
+Mit einer **Bergung** holst du Beute aus Wrackfeldern auf der Weltkarte.
 
 ## Why
 
-Wracks erzählen Verlust und Opportunity auf der Imperiumskarte, ohne Combat auf der Salvage-Welt zu erzwingen. Bergung erweitert die Expeditions-Pipeline statt einer zweiten Fleet-Engine.
+Du bekommst Rohstoffe, ohne gegen einen anderen Spieler zu kämpfen.
 
 ## How it works
 
-- Command Map / Empire: Wrackfeld mit Badge „Bergung“ finden.
-- Preview prüft Schiffe und Startbarkeit; Inspector → Bergung vorbereiten/starten.
-- Fleet-Prefill: Expedition + World-Key; Activity wie bei anderen World-Missionen.
-- Rückkehr: Bergungsbericht (`world_salvage`) mit Weltname.
-- Debris nach PvP: separate Recycle-Mission auf Galaxy-Slots — nicht mit Wrackfeld verwechseln.
+- Öffne die **Weltkarte** und such ein Wrackfeld.
+- Klick es an und prüfe, ob auf dem ausgewählten Planeten passende Schiffe stehen.
+- Schick **Odyssey**-Schiffe und Frachter mit **Expedition** los.
+- Der Bericht in den **Nachrichten** zeigt, was du geborgen hast.
 
 ## Related Systems
 
@@ -104,23 +104,23 @@ Wracks erzählen Verlust und Opportunity auf der Imperiumskarte, ohne Combat auf
 
 ## Commander Tips
 
-- Salvage-Schiffe vor dem Start prüfen — Preview spart Fehlflüge.
-- Wrackfeld ≠ Asteroid ≠ Debris: Mission und Zieltyp in der UI lesen.
-- Berichte im Posteingang behalten Kontext für Folgeflüge.
+- Nimm genug Frachtraum mit.
+- Ein Trümmerfeld nach einem Kampf ist etwas anderes. Das sammeln **Vulture Reclaimer** ein.
+- Lies den Bericht, bevor du die nächste Flotte schickst.
 
 ## FAQ
 
-**Ist Bergung ein Kampf?**
-Phase-1-Wrackfelder nutzen die Expeditions-Outcome-Pipeline ohne Combat-Focus auf der Salvage-Welt.
+**Muss ich kämpfen?**
+Du greifst hier keinen Spieler an.
 
-**Welcher Unterschied zu Asteroiden?**
-Asteroiden: klassische Slots, Recycle, First-Arrival. Salvage: Command-Map-Welt, Expedition + world_key.
+**Was ist der Unterschied zu Asteroiden?**
+Asteroiden liegen in Sternensystemen, **Vulture Reclaimer** holen sie mit **Recycler**. Wrackfelder liegen auf der Weltkarte.
 
-**Brauche ich einen eigenen Recycler-Bau?**
-Nein — kanonische Fleet-Missionen und vorhandene Ernter/Expeditions-Schiffe.
+**Brauche ich ein besonderes Gebäude?**
+Nein, nur die Werft für die Schiffe.
 
 ## Discord Summary
 
-**Bergung — Wrackfelder auf der Map**
+**Bergung**
 
-Command Map → Expedition mit World-Key → Bergungsbericht. Debris/Asteroiden bleiben Recycle. Keine zweite Fleet-Engine.
+Mit einer **Bergung** holst du Beute aus Wrackfeldern auf der Weltkarte.

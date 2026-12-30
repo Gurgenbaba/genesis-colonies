@@ -84,7 +84,7 @@ class TestGc852ShipyardFormula:
 class TestGc852PlanetTechFormula:
     """Matches PLANET_EVOLUTION.md § Planet-Tech Kosten & Zeit."""
 
-    def test_cost_exponential_per_target_level(self):
+    def test_cost_exponential_per_target_level(self, evo_db):
         factor = 1.5
         base_m, base_c = 800, 400
         for target in (1, 2, 3):

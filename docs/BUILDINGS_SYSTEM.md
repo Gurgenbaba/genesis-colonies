@@ -166,6 +166,7 @@ python -m pytest tests/test_race_conditions.py tests/test_game_state_live.py tes
 ```yaml
 ---
 codex_id: buildings
+title: "Gebäude"
 band: I
 difficulty: beginner
 estimated_read: 4 min
@@ -188,25 +189,24 @@ unlock:
 
 ## Quick Help
 
-Gebäude sind der Motor unterhalb deiner Planet Evolution: Ferronit-Minen, Crytite-Extraktoren, Energie, Lager und später Werft und Verteidigung — alles pro **aktiver Welt**.
+Baue auf jedem Planeten Minen, Energie und Lager aus, danach Labor und Werft.
 
 ## Summary
 
-Das Gebäude-System verwaltet **Infrastruktur pro Welt**: Stufen pro Gebäude, sequenzielle **Bau-Queue**, Kosten in Ferronit und Crytite vom aktiven Planeten. Tabs gliedern Ressourcen, Forschung, Militär und Imperiums-Infrastruktur.
+**Gebäude** fördern Rohstoffe, lagern sie und schalten Forschung, Schiffe und Verteidigung frei. Jeder Planet hat seine eigenen.
 
 ## Why
 
-Ohne Gebäude keine Produktion, keine Forschungslabore, keine Werft. In Genesis Colonies sind Gebäude nicht der End-Fortschritt — sie **befähigen** Planet Evolution, Expansion und Flotten. Energie und Lager verhindern, dass Produktion stillsteht.
+Ohne Minen und Energie geht nichts voran.
 
 ## How it works
 
-- Öffne **Gebäude** auf der aktiven Welt; Upgrades starten Jobs in der Bau-Queue.
-- **Ressourcen-Tab:** Ferronit-Mine, Crytite-Extraktor, Solarkraftwerk, Brennzellen-Produktion, Depots.
-- **Forschung-Tab:** Forschungslabor und Akademie — Voraussetzung für Account-Forschung.
-- **Militär-Tab:** Orbitalwerft (Schiffsbau), Verteidigungsfabrik, Radar.
-- **Infrastruktur:** Kommandozentrale, Schildgenerator, Terraformer, Nexus-Gebäude für Endgame-Caps.
-- Viele Gebäude haben **Requirements** — Reihenfolge beachten (z. B. Werft nach Kommandozentrale).
-- Technische Daten (ROI, Stufen) über den **Technische Daten**-Button — nicht im Codex.
+- Baue zuerst die **Ferronit-Mine**, den **Crytite-Extraktor** und das **Solarkollektor-Feld**.
+- Sorge für genug Energie. Fehlt sie, arbeiten alle Minen langsamer.
+- Danach kommen das **Forschungslabor** und die **Kommandozentrale**.
+- Die **Kommandozentrale** auf Stufe 2 schaltet die **Orbitalwerft** frei, die Orbitalwerft auf Stufe 2 die **Verteidigungsfabrik**.
+- Baue deine Lager aus, bevor sie voll sind.
+- Du kannst mehrere Aufträge einreihen. Sie werden nacheinander gebaut.
 
 ## Related Systems
 
@@ -218,24 +218,24 @@ Ohne Gebäude keine Produktion, keine Forschungslabore, keine Werft. In Genesis 
 
 ## Commander Tips
 
-- Energie im Plus halten, bevor du Minen massiv hochziehst.
-- Speicher früh ausbauen — volles Lager stoppt Produktion.
-- Kurze Bauzeiten als Lückenfüller vor Offline-Phasen; lange Jobs für Abwesenheit.
-- Queue-Limit beachten — plan die gesamte Queue, nicht nur den ersten Slot.
+- Kümmere dich erst um Energie, dann um höhere Minen.
+- Baue Lager rechtzeitig aus. Ist ein Lager voll, steht die Produktion.
+- Starte einen langen Auftrag, bevor du offline gehst.
+- Fülle die ganze Warteschlange, nicht nur den ersten Platz.
 
 ## FAQ
 
 **Warum sinkt meine Produktion?**
-Meist Energiemangel oder volles Ferronit-/Crytite-Lager.
+Meistens fehlt Energie oder das Lager ist voll.
 
 **Wo baue ich die Werft?**
-Orbitalwerft auf der Welt, von der du Flotten senden willst — planetengebunden.
+Auf dem Planeten, von dem deine Flotten starten sollen.
 
-**Discord Summary**
+## Discord Summary
 
-**Gebäude — Infrastruktur pro Welt**
+**Gebäude**
 
-Gebäude produzieren Ressourcen, schalten Forschung und Werft frei und laufen über die Bau-Queue der **aktiven Welt**. Motor für Evolution und Expansion — nicht der Haupt-Fortschrittsbalken allein. ROI und Formeln: Technische Daten im UI.
+**Gebäude** fördern Rohstoffe, lagern sie und schalten Forschung, Schiffe und Verteidigung frei. Jeder Planet hat seine eigenen.
 
 ## Colony Stage (GC-BST)
 

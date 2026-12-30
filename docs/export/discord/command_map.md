@@ -1,3 +1,3 @@
-**Command Map — Imperium auf der Weltkarte**
+**Command Map**
 
-`/galaxy` Weltkarte: Genesis Ark als Hub, Kolonien, Expansion Sites, Strategic Worlds. `/empire` ist Wirtschaft, keine Karte. Freischaltung mit Ark-Entwicklungsstufe 5.
+Die **Command Map** zeigt dein Imperium als Karte: deine Heimatwelt in der Mitte, drumherum Kolonien und besondere Orte.

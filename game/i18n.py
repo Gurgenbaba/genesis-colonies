@@ -60,12 +60,14 @@ def _load_locale(locale: str) -> dict[str, str]:
 
 
 _locale_mtimes: dict[str, float] = {}
+_merged_locales: dict[str, tuple] = {}  # locale over the English fallback, read only
 
 
 def clear_locale_cache() -> None:
     """Drop cached locale JSON (hot-reload after locales/*.json edits)."""
     _load_locale.cache_clear()
     _locale_mtimes.clear()
+    _merged_locales.clear()
 
 
 def _locale_mtime(locale: str) -> float:
@@ -84,19 +86,19 @@ def normalize_locale(locale: str | None) -> str:
 def get_locale_dict(locale: str | None = None) -> dict[str, str]:
     loc = normalize_locale(locale)
     mtime = _locale_mtime(loc)
-    if _locale_mtimes.get(loc) != mtime:
-        # File changed on disk — invalidate this locale (+ en fallback for merges).
-        _load_locale.cache_clear()
-        _locale_mtimes.clear()
-        _locale_mtimes[loc] = mtime
+    if _locale_mtimes.get(loc, mtime) != mtime:
+        # File changed on disk. Another language that is only new here must not throw the loaded ones away.
+        clear_locale_cache()
         _locale_mtimes[FALLBACK_LOCALE] = _locale_mtime(FALLBACK_LOCALE)
+    _locale_mtimes[loc] = mtime
     primary = _load_locale(loc)
     if loc in (DEFAULT_LOCALE, FALLBACK_LOCALE):
         return primary
     fallback = _load_locale(FALLBACK_LOCALE)
-    merged = dict(fallback)
-    merged.update(primary)
-    return merged
+    known = _merged_locales.get(loc)
+    if known is None or known[0] is not primary or known[1] is not fallback:
+        known = _merged_locales[loc] = (primary, fallback, {**fallback, **primary})
+    return known[2]
 
 
 def current_locale() -> str:

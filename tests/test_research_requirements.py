@@ -120,7 +120,9 @@ def test_research_page_renders_empire_lab_level_chip(research_db, monkeypatch):
     client = app_module.app.test_client()
     client.post('/login', data={'username': uname, 'password': 'test-pass-123'})
     html = client.get('/research').get_data(as_text=True)
-    assert re.search('class="lab-level-highlight">\\s*2\\s*<', html)
+    # Highest lab of the empire (home world: 2), although the active colony has none.
+    block = html.split('data-research-network', 1)[1].split('gc-bld-evo-bonus', 1)[1].split('</div>', 1)[0]
+    assert re.findall(r'\d+', block)[0] == '2'
     assert 'research_start/energy_tech' in html
 
 def test_requirement_tooltip_uses_research_lab_building_key(research_db):

@@ -64,6 +64,12 @@ class CombatResult:
     rounds: tuple[CombatRound, ...]
     attacker_losses: Dict[str, int]
     defender_losses: Dict[str, int]
+    # GC-COMBAT-TYPES-001: chosen types and their effect; None = no side chose anything.
+    combat_types: Optional[Dict[str, Any]] = None
+    # Attacker / defender strength; only measured when types or honour are in play.
+    strength_ratio: Optional[float] = None
+    # GC-COMBAT-HONOR-001: a titan fought on the defender's side.
+    titan_joined: bool = False
 
 
 def make_combat_side(role: str, stacks: List[CombatStack] | tuple[CombatStack, ...]) -> CombatSide:

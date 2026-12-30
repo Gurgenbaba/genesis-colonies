@@ -15,6 +15,8 @@ from .definitions import get_chains, get_research_defs, get_event, get_policy, g
 from .policies import evaluate_policy_gate
 from .specialization import list_specialization_options
 from .dna import all_trait_keys
+from .trait_atlas import build_trait_atlas
+from .dna_analysis import scan_status
 from .history import get_history
 from .impact import impact_scopes, mechanics_impact_rows, policy_tradeoff_rows
 from .planet_level import xp_threshold_for_level
@@ -1239,6 +1241,9 @@ def build_dashboard_extras(
     )
     open_events = int(cur.fetchone()["c"])
 
+    from ..config import dna_lab_enabled
+
+    dna_lab = dna_lab_enabled()
     dna_hidden = int(reveal or 0) <= 0 and not is_homeworld and bool(
         str(planet.get("world_key") or planet.get("origin_world_key") or "").strip()
     )
@@ -1271,6 +1276,16 @@ def build_dashboard_extras(
         "location": _planet_location_display(planet),
         "planet_score": compute_single_planet_score(planet_id, conn=conn),
         "traits": _trait_cards(dna, reveal),
+        "dna_lab": dna_lab,
+        "dna_analysis": scan_status(int(planet_id), conn=conn) if player_id and dna_lab else {"visible": False},
+        "trait_atlas": build_trait_atlas(
+            planet_id=int(planet_id),
+            player_id=player_id,
+            dna=dna,
+            reveal_tier=reveal,
+            conn=conn,
+            planet_level=level,
+        ) if player_id and dna_lab else {"entries": [], "catalogue_count": 0},
         "progression": {
             "level": level,
             "max_level": MAX_PLANET_LEVEL,

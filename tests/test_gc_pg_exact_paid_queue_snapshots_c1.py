@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 import time
 from pathlib import Path
 
@@ -106,7 +107,7 @@ def test_live_postgres_exact_paid_queue_snapshots_above_i64(pg_parity_db):
     from game.queue_refund import refund_from_stored_costs, stored_cost_int
     from game.shipyard_queue import enqueue_ship_build
 
-    username = f"PgNumericC1{int(time.time() * 1000) % 10_000_000}"
+    username = f"PgNumericC1{uuid.uuid4().hex[:7]}"
     ok, reason, user = create_user(username, "Pass!NumericC1xx99")
     assert ok and user, reason
     player_id = int(user["id"])

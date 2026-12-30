@@ -691,18 +691,20 @@ def _resolve_cart_discount(
     player_id: Optional[int],
     promo_code: Optional[str],
     conn,
+    events: bool = True,
 ) -> Tuple[int, int, int, Optional[Dict[str, Any]], Optional[int], Optional[str]]:
     """
-    Apply LiveOps shop_discount_bps and optional promo code.
+    Apply LiveOps shop_discount_bps (or the comeback event, whichever is higher) and optional promo code.
 
     Stacking: effective_discount_bps = max(event_bps, promo_bps) — no double-dip.
     When promo provides the winning bps, commission + promo_code_id apply; else event only.
     Returns paid_cents, discount_cents, commission_cents, promo_meta, promo_code_id, error.
     """
     from . import shop_promos as promos
+    from .comeback_event import shop_discount_bps
     from .server_events import active_shop_discount_bps
 
-    event_bps = int(active_shop_discount_bps(conn=conn) or 0)
+    event_bps = max(int(active_shop_discount_bps(conn=conn) or 0), shop_discount_bps(player_id)) if events else 0
     promo = None
     promo_meta: Dict[str, Any] = {}
     code_raw = str(promo_code or "").strip()
@@ -804,10 +806,22 @@ def serialize_cart_for_client(
 
 
 def ensure_catalog_seeded(conn, *, now: Optional[float] = None) -> int:
-    """Upsert default SKUs from code (server truth). Returns rows touched."""
+    """Upsert default SKUs from code (server truth). Returns the number of SKUs in the code.
+
+    Every look into the shop comes here: a product that is already right is not written again.
+    """
     if not schema_ready(conn):
         return 0
     ensure_shop_products_kind_schema(conn)
+    stored = {
+        str(row["sku"]): row
+        for row in conn.execute(
+            """
+            SELECT sku, kind, title_key, hint_key, price_cents, currency, active, payload_json, sort_order
+            FROM shop_products;
+            """
+        ).fetchall()
+    }
     ts = float(now if now is not None else time.time())
     touched = 0
     for entry in DEFAULT_CATALOG:
@@ -819,11 +833,13 @@ def ensure_catalog_seeded(conn, *, now: Optional[float] = None) -> int:
         currency = str(entry.get("currency") or "eur")
         payload_json = _json_dumps(entry.get("payload") or {})
         sort_order = int(entry.get("sort_order") or 0)
-        existing = conn.execute(
-            "SELECT sku FROM shop_products WHERE sku = ? LIMIT 1;",
-            (sku,),
-        ).fetchone()
-        if existing:
+        existing = stored.get(sku)
+        wanted = (kind, title_key, hint_key, price_cents, currency, 1, payload_json, sort_order)
+        columns = ("kind", "title_key", "hint_key", "price_cents", "currency", "active", "payload_json", "sort_order")
+        if existing is not None and tuple(existing[column] for column in columns) == wanted:
+            touched += 1
+            continue
+        if existing is not None:
             conn.execute(
                 """
                 UPDATE shop_products
@@ -1094,6 +1110,7 @@ def recover_paypal_return_for_player(
             now=now,
             metadata={"recovered_from": "paypal_return", "paypal_order_id": token},
             allow_owned=True,
+            events=False,  # the full price was paid, so a discount running now must not change the record
         )
         if not ok_c or not created:
             return False, reason_c, None
@@ -1191,6 +1208,7 @@ def create_pending_order(
     allow_owned: bool = False,
     promo_code: Optional[str] = None,
     lines: Optional[Sequence[Mapping[str, Any]]] = None,
+    events: bool = True,
 ) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
     if not schema_ready(conn):
         return False, "shop_unavailable", None
@@ -1231,6 +1249,7 @@ def create_pending_order(
             player_id=pid,
             promo_code=code_raw or None,
             conn=conn,
+            events=events,
         )
     )
     if code_raw and promo_err:
@@ -1909,13 +1928,32 @@ def serialize_catalog_for_client(*, conn, player_id: Optional[int] = None) -> Di
         titan_cap_max = get_companion_capacity(int(player_id), conn=conn) >= int(
             MAX_COMPANION_CAPACITY
         )
+    from .battle_pass import get_active_season
+    from .comeback_event import last_day_label, reference_bps, sale_fields, saving_percent, shop_discount_bps
+
+    sale_bps = shop_discount_bps(player_id)
+    saving = 0
+    if sale_bps:
+        from .server_events import active_shop_discount_bps
+
+        sale_bps = max(sale_bps, int(active_shop_discount_bps(conn=conn) or 0))
+        used_bps = reference_bps(conn)
+        saving = saving_percent(sale_bps, used_bps)
     out = []
     for p in products:
         entry = dict(p)
+        if sale_bps:
+            entry.update(sale_fields(int(p["price_cents"]), sale_bps, used_bps))
+            for part in ("sale", "reference"):
+                if part + "_cents" in entry:
+                    entry[part + "_label"] = _format_price(entry[part + "_cents"], str(p.get("currency") or "eur"))
         payload = p.get("payload") or {}
         owned = False
         if p["sku"] == SKU_SEASON_PASS:
             owned = bool(season_owned)
+            season = get_active_season(conn)
+            if season:
+                entry["season"] = {key: season[key] for key in ("number", "ends_at", "ended")}
         elif p["sku"] == SKU_TITAN_SLOT_PLUS:
             owned = bool(titan_cap_max)
         elif str(p.get("kind")) == KIND_COSMETIC_UNLOCK and player_id:
@@ -1958,6 +1996,7 @@ def serialize_catalog_for_client(*, conn, player_id: Optional[int] = None) -> Di
         "enabled": is_shop_enabled(),
         "products": out,
         "providers": _available_providers(),
+        **({"sale": {"percent": saving, "until": last_day_label()}} if saving else {}),
     }
 
 
@@ -2011,7 +2050,7 @@ def start_checkout(
     ts = float(now if now is not None else time.time())
     legal_meta = {
         "legal_ack": True,
-        "legal_text_version": str(legal_text_version or LEGAL_TEXT_VERSION),
+        "legal_text_version": LEGAL_TEXT_VERSION,  # what this server shows, never what a client claims
         "legal_acked_at": ts,
     }
 

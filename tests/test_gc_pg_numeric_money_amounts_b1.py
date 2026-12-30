@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 import time
 from decimal import Decimal, ROUND_HALF_EVEN, localcontext
 from pathlib import Path
@@ -140,7 +141,7 @@ def test_live_postgres_money_roundtrip_above_i64(pg_parity_db, monkeypatch):
         save_planet,
     )
 
-    username = f"PgNumericB1{int(time.time() * 1000) % 10_000_000}"
+    username = f"PgNumericB1{uuid.uuid4().hex[:7]}"
     ok, reason, user = create_user(username, "Pass!NumericB1xx99")
     assert ok and user, reason
     player_id = int(user["id"])

@@ -116,6 +116,7 @@ def recycle_ships(
     ship_key: str,
     amount: int,
     conn=None,
+    once=None,
 ) -> Tuple[bool, str, Dict[str, Any] | None]:
     sk = canonical_ship_key(ship_key)
     if not is_known_ship_key(sk):
@@ -133,6 +134,9 @@ def recycle_ships(
     try:
         begin_write_transaction(conn)
         lock_planet_for_update(conn, int(planet_id))
+        if once is not None and once.sent_before(conn) is not None:
+            rollback(conn)
+            return False, "already_done", None
         cur = conn.cursor()
         cur.execute(
             "SELECT id FROM planets WHERE id = ? AND player_id = ? LIMIT 1;",
@@ -172,13 +176,19 @@ def recycle_ships(
                 ),
             )
 
-        commit(conn)
-
-        return True, "", {
+        result = {
             "ship_key": sk,
             "amount": qty,
             "refund_ratio": round(ratio, 4),
             "refund": refund,
+        }
+        if once is not None and not once.keep(conn, result):
+            rollback(conn)
+            return False, "already_done", None
+        commit(conn)
+
+        return True, "", {
+            **result,
             "ships": get_planet_ships(int(planet_id), conn=conn),
         }
     except Exception:

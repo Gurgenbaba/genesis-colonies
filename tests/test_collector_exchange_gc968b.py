@@ -293,7 +293,10 @@ def test_hud_builder_groups_production_factors(gc968b_db):
     commit(conn)
 
     effects = build_active_effects_for_hud(uid, conn=conn, locale="en")
-    prod_rows = [e for e in effects if e.get("affected_domain") == "production"]
+    # One combined chip; the single sources are extra rows for the detail list only.
+    prod_rows = [
+        e for e in effects if e.get("affected_domain") == "production" and not e.get("hud_list_only")
+    ]
     assert len(prod_rows) == 1
     assert prod_rows[0].get("key") == "production"
     impacts = prod_rows[0].get("resource_impacts") or {}

@@ -10,16 +10,21 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..db import (
     begin_write_transaction,
+    in_transaction,
     commit,
     get_db_backend,
     is_db_lock_error,
     lock_planet_for_update,
     rollback,
 )
+from ..pg_request_reads import prime
 
 logger = logging.getLogger(__name__)
 from ..models import (
+    PLANET_BUILDINGS_SQL,
+    PLANET_DEFENSE_SQL,
     db,
+    defense_schema_ready,
     get_game_settings,
     get_planets_by_player,
     try_spend_resources_conn,
@@ -56,6 +61,7 @@ from .repository import (
     get_policies,
     get_production_chains,
     get_special_resources,
+    remember_planet_rows,
     set_active_planet_id,
 )
 
@@ -169,6 +175,11 @@ def list_player_planets(player_id: int, conn: Optional[sqlite3.Connection] = Non
     try:
         active = get_active_planet_id(int(player_id), conn=conn)
         planets = get_planets_by_player(int(player_id), conn=conn)
+        remember_planet_rows(planets)
+        colony_ids = [int(p["id"]) for p in planets if not p.get("is_homeworld")]
+        prime(conn, PLANET_BUILDINGS_SQL, colony_ids)
+        if defense_schema_ready(conn):
+            prime(conn, PLANET_DEFENSE_SQL, colony_ids)
         rows = [
             _planet_switcher_row(p, active_id=active, conn=conn)
             for p in planets
@@ -221,10 +232,14 @@ def get_planet_state_payload(
     if own:
         conn = db()
     try:
+        # Check ownership before bootstrap: legacy reconciliation can now write.
+        # Foreign planet-state probes must never trigger another owner's repair.
+        if player_id is not None:
+            owned_planet = get_planet_row(planet_id, conn=conn) or {}
+            if int(owned_planet.get("player_id") or 0) != int(player_id):
+                return {"ok": False, "error": "not_owner"}
         ensure_planet_evolution(planet_id, conn)
         planet = get_planet_row(planet_id, conn=conn) or {}
-        if player_id is not None and int(planet.get("player_id") or 0) != int(player_id):
-            return {"ok": False, "error": "not_owner"}
 
         level, xp, xp_remaining = level_progress(planet_id, conn)
         dna = get_planet_dna(planet_id, conn=conn) or {}
@@ -300,9 +315,10 @@ def get_planet_state_payload(
             },
             "culture": culture,
             "dna_summary": {
-                "rarity": dna.get("rarity_tier"),
-                "revealed_traits": all_trait_keys(dna, reveal_tier=max(reveal, 1)),
-                "affinities": dna.get("affinity_scores") or {},
+                # Do not expose outpost DNA via the JSON endpoint before establishment.
+                "rarity": dna.get("rarity_tier") if reveal > 0 else None,
+                "revealed_traits": all_trait_keys(dna, reveal_tier=reveal) if reveal > 0 else [],
+                "affinities": (dna.get("affinity_scores") or {}) if reveal > 0 else {},
                 "reveal_tier": reveal,
             },
             "mechanics": mechanics_payload,
@@ -760,6 +776,24 @@ def colonize_planet(
     own = conn is None
     if own:
         conn = db()
+    # A fleet arrival calls this inside its own transaction. Ending that here would drop the
+    # movement status, the world claim and the other fleets of the tick, so only undo our part.
+    nested = not own and in_transaction(conn)
+
+    def _commit() -> None:
+        if nested:
+            conn.execute("RELEASE SAVEPOINT gc_colonize_planet")
+        else:
+            commit(conn)
+
+    def _rollback() -> None:
+        if nested:
+            conn.execute("ROLLBACK TO SAVEPOINT gc_colonize_planet")
+            conn.execute("RELEASE SAVEPOINT gc_colonize_planet")
+        else:
+            rollback(conn)
+
+    began = False
     try:
         if not evolution_schema_ready(conn):
             return False, "schema_missing", None
@@ -776,7 +810,11 @@ def colonize_planet(
             and str(binding.get("world_key") or "").strip()
         )
 
-        begin_write_transaction(conn)
+        if nested:
+            conn.execute("SAVEPOINT gc_colonize_planet")
+        else:
+            begin_write_transaction(conn)
+        began = True
         from game.logic import check_planet_cap_available
 
         # Test fixtures often found multiple colonies in a loop without raising PE
@@ -795,7 +833,7 @@ def colonize_planet(
 
         ok_cap, cap_reason = check_planet_cap_available(int(player_id), conn=conn)
         if not ok_cap:
-            rollback(conn)
+            _rollback()
             return False, cap_reason, None
 
         cur = conn.cursor()
@@ -810,7 +848,7 @@ def colonize_planet(
             from .world_colonization import world_colonization_schema_ready
 
             if not world_colonization_schema_ready(conn=conn):
-                rollback(conn)
+                _rollback()
                 return False, "schema_missing", None
 
         if system is None or position is None:
@@ -819,7 +857,7 @@ def colonize_planet(
             try:
                 assert_coordinate_available(conn, int(galaxy), int(system), int(position))
             except GalaxyCoordinateError:
-                rollback(conn)
+                _rollback()
                 return False, "coordinate_occupied", None
 
         dna = generate_planet_dna(galaxy=int(galaxy), system=system, position=position)
@@ -882,11 +920,12 @@ def colonize_planet(
         planet_id = int(cur.lastrowid)
         cur.execute("INSERT INTO planet_buildings (planet_id) VALUES (?);", (planet_id,))
         ensure_planet_evolution(planet_id, conn)
-        commit(conn)
+        _commit()
         invalidate_player_score_cache(int(player_id))
         return True, "ok", {"planet_id": planet_id, "name": name}
     except Exception:
-        rollback(conn)
+        if began or not nested:
+            _rollback()
         raise
     finally:
         if own and conn is not None:

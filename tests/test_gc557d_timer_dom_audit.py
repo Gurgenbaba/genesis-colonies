@@ -55,12 +55,17 @@ def test_gc557d_fleet_active_timers_use_server_fields():
     assert "data-server-remaining" in combined
 
 
-def test_gc557d_overview_activities_use_timer_contract():
-    overview = _read("templates/overview.html")
-    assert "data-timer-target" in overview
-    assert "data-refresh-on-zero" in overview
-    assert "data-countdown-scope=\"overview\"" in overview
-    assert "countdown_at or act.finish_at" in overview
+def test_gc557d_overview_live_rows_use_timer_contract():
+    """The activity list left overview.html (800c3e46); its rows are built live in main.js."""
+    src = _read("static/main.js")
+    assert "overview-activities" not in _read("templates/overview.html")
+    scopes = src.split('etaEl.dataset.countdownScope = "overview";')
+    assert len(scopes) >= 2
+    for before, after in zip(scopes, scopes[1:]):
+        block = before[-600:] + after[:600]
+        assert "timerTarget" in block
+        assert "refreshOnZero" in block
+        assert "countdownAt" in block
 
 
 def test_gc557d_planet_evolution_card_queue_timer_attrs():

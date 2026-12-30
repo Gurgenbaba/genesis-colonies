@@ -18,6 +18,8 @@ Bann-Logik:
 from __future__ import annotations
 
 import logging
+import os
+import tempfile
 import threading
 import time
 from functools import wraps
@@ -273,6 +275,40 @@ _player_guard_cache: dict[int, tuple[float, Dict[str, Any]]] = {}
 _player_guard_lock = threading.Lock()
 
 
+# Every gunicorn worker keeps its own caches. A ban or unban touches this file; each worker notices the
+# new timestamp on its next request and drops what it remembered. No database access needed.
+_BAN_SIGNAL_PATH = os.path.join(tempfile.gettempdir(), "gc_ban_signal")
+_ban_signal_seen = 0
+
+
+def signal_ban_change() -> None:
+    """Call after committing a ban or unban: it then applies to the player's very next request."""
+    try:
+        with open(_BAN_SIGNAL_PATH, "w", encoding="ascii") as handle:
+            handle.write(str(time.time_ns()))
+    except OSError:
+        logger.warning("ban signal could not be written; other workers follow within seconds")
+    _forget_guard_caches()
+
+
+def _forget_guard_caches() -> None:
+    with _player_guard_lock:
+        _player_guard_cache.clear()
+    with _ban_neg_lock:
+        _ban_neg_until.clear()
+
+
+def _follow_ban_signal() -> None:
+    global _ban_signal_seen
+    try:
+        stamp = os.stat(_BAN_SIGNAL_PATH).st_mtime_ns
+    except OSError:
+        return
+    if stamp != _ban_signal_seen:
+        _ban_signal_seen = stamp
+        _forget_guard_caches()
+
+
 def _cache_guard_player(player_id: int, player: Dict[str, Any]) -> None:
     with _player_guard_lock:
         _player_guard_cache[int(player_id)] = (time.monotonic(), dict(player))
@@ -284,6 +320,7 @@ def _cached_guard_player(
     allow_stale: bool = False,
     safe_navigation: bool = False,
 ) -> Optional[Dict[str, Any]]:
+    _follow_ban_signal()
     now_m = time.monotonic()
     if allow_stale:
         max_age = _PLAYER_GUARD_STALE_SEC
@@ -320,6 +357,7 @@ def _mark_not_banned(player_id: int) -> None:
 
 
 def _cached_not_banned(player_id: int) -> bool:
+    _follow_ban_signal()
     now_m = time.monotonic()
     with _ban_neg_lock:
         exp = _ban_neg_until.get(int(player_id))
@@ -421,11 +459,12 @@ def _get_active_ban(
     """
     pid = int(player_id)
     now = int(time.time())
-    if _cached_not_banned(pid):
+    banned_until = _banned_until_from_player(player, now) if player is not None else None
+    # A player row that already says "banned" always wins over the remembered "not banned".
+    if banned_until is None and _cached_not_banned(pid):
         return None
 
     if player is not None:
-        banned_until = _banned_until_from_player(player, now)
         if banned_until is None:
             # A cached guard snapshot may prove "not banned" only for this request.
             # It must never renew the 15s negative-ban cache; otherwise a safe

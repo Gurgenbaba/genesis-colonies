@@ -160,6 +160,7 @@ python -m pytest tests/test_planet_instancing.py tests/test_planet_registry.py t
 ```yaml
 ---
 codex_id: planet_scope
+title: "Aktiver Planet"
 band: II
 difficulty: beginner
 estimated_read: 2 min
@@ -181,23 +182,22 @@ unlock:
 
 ## Quick Help
 
-Genesis Colonies spielt sich pro **aktiver Welt**. Der Planet-Switcher im Header legt fest, welche Kolonie Gebäude, Ressourcen und Werft zeigt — Account-Forschung bleibt imperiumsweit.
+Wähle oben, welchen Planeten du steuerst. Gebäude und Lager gehören zu ihm.
 
 ## Summary
 
-**Planet Scope** ist der Kontext, in dem du spielst: eine **aktive Welt**, von der Ressourcen-Anzeige, Bau-Queue, Werft, Trader Hub und Flotten-Abgang defaulten. Dein **Imperium** umfasst alle Welten — aber Aktionen auf Planeten-Gebäude passieren immer auf der gewählten Welt.
+Du steuerst immer einen **aktiven Planeten**. Gebäude, Schiffe, Verteidigung und Lager gehören zu diesem Planeten.
 
 ## Why
 
-Multi-Kolonie ohne Scope würde verwirren: Welche Mine produziert gerade? Wo baut die Werft? Scope trennt **imperiumsweite** Systeme (Account-Forschung, alle Flottenbewegungen) von **weltgebundenen** (Gebäude, Ressourcen-Tick, Shipyard).
+Wenn du weißt, welcher Planet aktiv ist, baust und bezahlst du am richtigen Ort.
 
 ## How it works
 
-- **Planet Switcher** im Header: bei mehreren Welten Dropdown; bei einer Welt deaktiviert.
-- Wechsel → API setzt active planet → Seite aktualisiert Ressourcen, Queues und Labels.
-- **Homeworld** = Genesis Ark; bei ungültigem Kontext Fallback auf Homeworld.
-- **Planet Evolution** zeigt immer die **aktive** Welt — kein zweiter Switcher auf der Seite.
-- Kolonisierung und Flotten nutzen explizite Ziele; Logistics sammelt zwischen **eigenen** Welten.
+- Wähle den Planeten oben in der Leiste.
+- Jetzt siehst du seine Rohstoffe, Gebäude und Schiffe.
+- Forschung gilt für alle Planeten, bezahlt wird sie vom aktiven.
+- Die anderen Planeten arbeiten im Hintergrund weiter.
 
 ## Related Systems
 
@@ -208,23 +208,20 @@ Multi-Kolonie ohne Scope würde verwirren: Welche Mine produziert gerade? Wo bau
 
 ## Commander Tips
 
-- Vor dem Upgrade prüfen: auf welcher Welt bist du aktiv?
-- Account-Forschung zahlst du von der aktiven Welt — plane Ressourcen dort.
-- Inaktive Kolonien bauen im Hintergrund weiter; Scope betrifft nur die UI-Kontext-Anzeige.
+- Schau vor jedem Ausbau auf den Namen des Planeten.
+- Sammle Rohstoffe auf dem Planeten, der deine nächste Forschung bezahlen soll.
+- Flotten starten vom aktiven Planeten.
 
 ## FAQ
 
-**Warum ändern sich meine Ressourcen nach dem Wechsel?**
-Jede Welt hat eigene Lager und Produktion. Der Switcher wechselt den Kontext, nicht dein gesamtes Imperium.
+**Warum ändern sich meine Rohstoffe beim Wechseln?**
+Jeder Planet hat sein eigenes Lager.
 
-**Zeigt die Resource Bar die Lagerkapazität?**
-Ja (GC-HUD-STORAGE-001): Ferronit/Crytite/Brennzellen als `current / capacity` aus serverseitigem `storage` im Live-State (`EffectResolver`). Planet-Limit bleibt im Registry-Header, nicht in der Resource Bar.
-
-**Kann ich eine Nicht-Homeworld löschen?**
-Ja — aktive Nicht-Homeworld kann gelöscht werden; active springt auf die Genesis Ark.
+**Kann ich eine Kolonie löschen?**
+Ja, aber nicht die Heimatwelt. Alles auf der Kolonie geht verloren.
 
 ## Discord Summary
 
-**Planet Scope — aktive Welt vs. Imperium**
+**Aktiver Planet**
 
-Spielaktionen auf Gebäude, Ressourcen und Werft laufen über die **aktive Welt** (Header-Switcher). Account-Forschung und Flottenübersicht sind imperiumsweit. Homeworld = Genesis Ark. Planet Evolution zeigt die aktive Welt.
+Du steuerst immer einen **aktiven Planeten**. Gebäude, Schiffe, Verteidigung und Lager gehören zu diesem Planeten.

@@ -104,3 +104,72 @@ Defense → **Bodentruppen** shows `partials/secret_vault_panel.html` (owner: `b
 - No parallel combat/fleet/inventory/timekeeper engines.
 - Barracks keeps `shipyard_time_speed` +2%/level; troop training is additional.
 - Planet scope: troops per planet; steal hits defender **account** meta (by design).
+
+## Player Article
+
+```yaml
+---
+codex_id: vault_raid
+title: "Vault-Überfall"
+band: III
+difficulty: intermediate
+estimated_read: 3 min
+surfaces:
+  - quick_help
+  - codex
+  - faq
+routes:
+  - defense_view
+  - fleet_view
+related_codex:
+  - defense
+  - combat
+  - fleet
+  - buildings
+terminology: GENESIS_TERMINOLOGY
+unlock:
+  type: building
+  building: barracks
+teaser_key: codex_unlock_vault_raid_teaser
+---
+```
+
+## Quick Help
+
+Nimm bei einem **Angriff** Bodentruppen mit, um den gegnerischen Vault zu plündern.
+
+## Summary
+
+Ein **Vault-Überfall** ist ein Angriff auf den **Secret Vault** eines anderen Spielers. Nach deinem Sieg im Orbit landen deine Bodentruppen.
+
+## Why
+
+Du kannst **Timekeeper**-Zeit und Container erbeuten. Dafür musst du auch deinen eigenen Vault schützen.
+
+## How it works
+
+- Baue die **Orbital-Kaserne**.
+- Bilde unter **Verteidigung** im Bereich **Bodentruppen** Truppen aus.
+- Lade Truppen ein, wenn du einen **Angriff** startest. Größere Schiffe haben mehr Platz für sie.
+- Gewinnst du im Orbit, kämpfen die Truppen von selbst am Boden.
+- Siegen sie, bekommst du bis zu 6 Stunden Timekeeper-Zeit und bis zu 5 Container.
+
+## Related Systems
+
+- defense
+- combat
+- fleet
+- buildings
+
+## Commander Tips
+
+- **Breach-Teams** sind gut für den Angriff, **Vault-Wachen** für die Verteidigung.
+- Geht der Überfall schief, verlierst du fast alle mitgeschickten Truppen.
+
+## FAQ
+
+**Wann beginnt der Überfall?**
+Direkt nach deinem Sieg im Orbit, wenn Truppen an Bord sind.
+
+**Was kann gestohlen werden?**
+Höchstens 6 Stunden Timekeeper-Zeit und 5 Container. Rohstoffe gehören zur normalen Beute.

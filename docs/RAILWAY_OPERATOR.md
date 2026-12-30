@@ -1,7 +1,7 @@
 # Railway Operator Guide — Genesis Colonies Production
 
 Operator-only runbook for `www.genesis-colonies.de` (Railway service `genesis-colonies`).  
-Not a public self-hosting guide. Code deploy path: [`railway.toml`](../railway.toml) + [`Dockerfile`](../Dockerfile) + [`scripts/docker-entrypoint.sh`](../scripts/docker-entrypoint.sh).
+Not a public self-hosting guide. Code deploy path: [`.railway/railway.ts`](../.railway/railway.ts) + [`Dockerfile`](../Dockerfile) + [`scripts/docker-entrypoint.sh`](../scripts/docker-entrypoint.sh).
 
 ---
 
@@ -12,7 +12,7 @@ Not a public self-hosting guide. Code deploy path: [`railway.toml`](../railway.t
 | Migrations | Entrypoint `python migrate.py` on every deploy start |
 | Ranking / fleet / vote / account deletions | **Embedded cron** inside the web process (`GC_EMBEDDED_CRON`, default on in production) |
 | SQLite backups | Daily online copy to `/data/backups/game-YYYYMMDD.db` (keep 7) |
-| Health gate on deploy | `/health` via `railway.toml` |
+| Health gate on deploy | `/healthz` via `.railway/railway.ts` |
 | Noise deploys | `watchPatterns` skip docs/tests/.cursor |
 | CI gate | GitHub Actions workflow `.github/workflows/ci.yml` — enable **Wait for CI** once in Railway UI |
 
@@ -27,8 +27,8 @@ HTTP endpoints `POST /api/internal/cron/*` remain for manual/force runs (`GC_INT
 
 | Setting | Required value | Why |
 |---------|----------------|-----|
-| Builder | Dockerfile (`railway.toml`) | Reproducible prod image |
-| Healthcheck | `/health`, timeout 60s | Deploy gate |
+| Builder | Dockerfile (`.railway/railway.ts`) | Reproducible prod image |
+| Healthcheck | `/healthz`, timeout 180s | Deploy gate |
 | Start | Dockerfile `CMD` → entrypoint | Migrate-on-start needs volume |
 | `preDeployCommand` | **Unset** | Pre-deploy container has **no** volume mount |
 | `cronSchedule` | **Unset** on web | Would break the always-on gunicorn process |
@@ -74,7 +74,7 @@ The generic Network handoff resolves `uniN` from `GC_NETWORK_DOMAIN`; an explici
 
 Repo ships [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (smoke on `push` to `main`).
 
-- [ ] Railway → **Wait for CI → Enable** (not available in `railway.toml`)
+- [ ] Railway → **Wait for CI → Enable** (a UI switch, `checkSuites` in `.railway/railway.ts`)
 - [ ] GitHub Required Checks = app CI (`CI / smoke`), **not** GitHub Pages
 - [ ] Prefer Pages Source: None — see [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -123,11 +123,17 @@ Disable embedded cron only if you intentionally use an external HTTP scheduler: 
 
 | File | Role |
 |------|------|
-| [`railway.toml`](../railway.toml) | Dockerfile, healthcheck, restart, watchPatterns |
+| [`.railway/railway.ts`](../.railway/railway.ts) | Beta: Dockerfile, healthcheck, watchPatterns, volumes, domains |
+| [`.railway/uni1/railway.ts`](../.railway/uni1/railway.ts) | The same for UNI1 (own Railway project) |
 | [`.dockerignore`](../.dockerignore) | Smaller build context |
 | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | Smoke CI for Wait for CI |
 | Entrypoint | Migrate + seed + gunicorn |
 | `game/internal_cron.py` | Embedded maintenance + backup + HTTP cron |
+
+`railway.toml` is gone: Railway stops reading it on 2027-01-01. The settings live in Railway itself; the two files
+describe them. A push does **not** apply them. To change one: link the right project, run
+`railway config plan --file <file>`, read every line, then `railway config apply --file <file>`.
+Never pass `--confirm-destructive`, and never plan one universe's file against the other project.
 
 ---
 

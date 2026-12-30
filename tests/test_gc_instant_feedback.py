@@ -1,5 +1,6 @@
 """Response-first UI feedback: never leave stale action/context state visible."""
 
+import re
 from pathlib import Path
 
 
@@ -12,8 +13,8 @@ def _read(rel: str) -> str:
 
 def test_instant_feedback_loads_after_partial_state_guard():
     rail = _read("templates/partials/header_icon_rail.html")
-    guard = "filename='js/core/hud_partial_state_guard.js'"
-    instant = "filename='js/core/instant_feedback.js'"
+    guard = "asset('js/core/hud_partial_state_guard.js'"
+    instant = "asset('js/core/instant_feedback.js'"
     assert guard in rail
     assert instant in rail
     assert rail.index(guard) < rail.index(instant)
@@ -50,9 +51,10 @@ def test_world_boss_compact_live_poll_mirrors_current_player_without_blocking_po
     src = _read("static/js/core/instant_feedback.js")
     assert 'parsed.pathname === "/api/world-boss"' in src
     assert 'parsed.searchParams.get("live") === "1"' in src
-    assert "response.clone()" in src
-    assert ".then(patchWorldBossLivePayload)" in src
-    assert "return response;" in src
+    live = src.split("if (!isWorldBossLive) return promise;", 1)[1].split("wrappedFetch.__gcInstantFeedbackWrapped", 1)[0]
+    # Reads a clone in the background and hands the untouched response on.
+    assert re.search(r"response\s*\.clone\(\)\s*\.json\(\)\s*\.then\(patchWorldBossLivePayload\)", live)
+    assert live.rstrip().endswith("return response;\n        });\n      };")
 
 
 def test_messages_sync_uses_tiny_notification_summary_before_game_state_fallback():

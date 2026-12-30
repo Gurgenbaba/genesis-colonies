@@ -386,7 +386,23 @@ def _ensure_context(
     return buildings_db, research_db, int(user_id), planet_id
 
 
-def _build_building_items(buildings: Dict[str, int], research: Dict[str, int]) -> List[Dict[str, Any]]:
+def _building_level_cap(key: str, base_max: int, level: int, planet_id: Optional[int]) -> Optional[int]:
+    """The level that really stops this building, or None when it can be built on without end."""
+    from .buildings import _effective_building_queue_cap
+    from .mine_evolution import is_evolvable_mine
+    from .mine_evolution.nodebuster import QUEUE_SAFETY_SENTINEL
+
+    if is_evolvable_mine(key):
+        return None
+    cap = int(_effective_building_queue_cap(key, base_max, planet_id=planet_id))
+    return None if cap >= int(QUEUE_SAFETY_SENTINEL) or level > cap else cap
+
+
+def _build_building_items(
+    buildings: Dict[str, int],
+    research: Dict[str, int],
+    planet_id: Optional[int] = None,
+) -> List[Dict[str, Any]]:
     from .buildings import get_max_level_for_building
 
     items: List[Dict[str, Any]] = []
@@ -410,6 +426,7 @@ def _build_building_items(buildings: Dict[str, int], research: Dict[str, int]) -
                 "category_label_key": BUILDING_TAB_LABEL_KEYS.get(tab, "techtree_cat_infrastructure"),
                 "level": level,
                 "max_level": max_level,
+                "level_cap": _building_level_cap(key, max_level, level, planet_id),
                 "icon": cfg.get("icon"),
                 "requirements": req_list,
                 "requirements_met": reqs_met,
@@ -456,6 +473,12 @@ def _research_max_level(tech_key: str) -> int:
     return 50
 
 
+def _research_level_cap(tech_key: str, level: int) -> Optional[int]:
+    """Only Interstellar Expansion has a hard cap; a level beyond it (set by an admin) is shown alone."""
+    cap = _research_max_level(tech_key) if tech_key == "interstellar_expansion" else None
+    return None if cap is None or level > cap else cap
+
+
 def _build_research_items(buildings: Dict[str, int], research: Dict[str, int]) -> List[Dict[str, Any]]:
     items: List[Dict[str, Any]] = []
     for key in sorted(RESEARCH_TECHS.keys()):
@@ -483,6 +506,8 @@ def _build_research_items(buildings: Dict[str, int], research: Dict[str, int]) -
                 "category": cfg.get("category"),
                 "level": lvl,
                 "max_level": _research_max_level(key),
+                # 50 is only a reference value; research goes on, except where a hard cap exists.
+                "level_cap": _research_level_cap(key, lvl),
                 "icon": f"img/research/{icon_file}" if icon_file else None,
                 "requirements": req_list,
                 "requirements_met": reqs_met,
@@ -830,7 +855,7 @@ def get_techtree_page_context(
         except Exception:
             defense_ready = True
 
-    building_items = _build_building_items(buildings, research)
+    building_items = _build_building_items(buildings, research, planet_id)
     research_items = _build_research_items(buildings, research)
     ship_items = _build_ship_items(buildings, research, ship_stock)
     defense_items = _build_defense_items(

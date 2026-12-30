@@ -1,3 +1,3 @@
-**Ascension — Langzeit auf der Genesis Ark**
+**Ascension**
 
-Queue-basierter Endgame-Pfad in Planet Evolution. Imperiums-Horizont am Hauptsitz, nicht auf Outposts.
+Die **Ascension** ist ein großer letzter Schritt für einen weit entwickelten Planeten. Sie kostet viel und bringt dauerhafte Boni.

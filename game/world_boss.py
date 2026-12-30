@@ -254,8 +254,13 @@ def build_player_reward_outlook(
     player_id: Optional[int],
     *,
     conn,
+    contribs: Optional[List[Dict[str, Any]]] = None,
+    alliance_board: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """What this player gets / has unlocked — concrete grants, not just the catalog."""
+    """What this player gets / has unlocked — concrete grants, not just the catalog.
+
+    ``contribs`` (everybody, ranked) and ``alliance_board`` spare the reads a caller already did.
+    """
     empty: Dict[str, Any] = {
         "mode": "none",
         "earned_tiers": [],
@@ -269,7 +274,8 @@ def build_player_reward_outlook(
 
     claim = _player_claim_row(int(event["id"]), int(player_id), conn=conn)
     ally_xp = 0
-    contribs = list_contributions(int(event["id"]), conn=conn, limit=10000)
+    if contribs is None:
+        contribs = list_contributions(int(event["id"]), conn=conn, limit=10000)
     mine = next((c for c in contribs if int(c["player_id"]) == int(player_id)), None)
     if mine:
         ally_xp = int(mine.get("alliance_xp") or 0)
@@ -291,7 +297,9 @@ def build_player_reward_outlook(
     if not mine or int(mine.get("damage") or 0) <= 0:
         return empty
 
-    tiers, meta = compute_claim_tiers(int(event["id"]), int(player_id), conn=conn)
+    tiers, meta = compute_claim_tiers(
+        int(event["id"]), int(player_id), conn=conn, contribs=contribs, alliance_board=alliance_board, event=event
+    )
     if not tiers:
         return empty
 
@@ -467,29 +475,61 @@ def get_active_event(*, conn, now: Optional[float] = None) -> Optional[Dict[str,
     return events[0] if events else None
 
 
-def get_event_by_id(event_id: int, *, conn) -> Optional[Dict[str, Any]]:
-    if not world_boss_schema_ready(conn):
-        return None
+def lock_event_row(event_id: int, *, conn, snapshot: Optional[Mapping[str, Any]] = None) -> bool:
+    """GC-COMBAT-ONCE-002: hit points are read, reduced and written back, so read them locked.
+
+    A second strike waits here for the first one. Returns True when ``snapshot``, read before the
+    lock, is still what the row says. SQLite serializes writers and needs nothing.
+    """
+    from .db import get_db_backend
+
+    if get_db_backend() != "postgres":
+        return True
     row = conn.execute(
-        """
-        SELECT e.*, d.name_key, d.description_key, d.loot_pool_key
-        FROM world_boss_events e
-        LEFT JOIN world_boss_definitions d ON d.boss_key = e.boss_key
-        WHERE e.id = ?
-        LIMIT 1;
-        """,
+        "SELECT status, current_hp, updated_at FROM world_boss_events WHERE id = ? FOR NO KEY UPDATE;",
         (int(event_id),),
     ).fetchone()
-    if not row:
-        return None
-    return _event_from_row(
-        row,
-        definition={
-            "name_key": row["name_key"],
-            "description_key": row["description_key"],
-            "loot_pool_key": row["loot_pool_key"],
-        },
+    return bool(
+        row
+        and snapshot is not None
+        and str(row["status"]) == str(snapshot.get("status"))
+        and int(row["current_hp"]) == int(snapshot.get("current_hp") or 0)
+        and snapshot.get("updated_at") is not None
+        and float(row["updated_at"] or 0) == float(snapshot["updated_at"])
     )
+
+
+def get_event_by_id(event_id: int, *, conn) -> Optional[Dict[str, Any]]:
+    return get_events_by_ids([int(event_id)], conn=conn).get(int(event_id))
+
+
+def get_events_by_ids(event_ids: Iterable[int], *, conn) -> Dict[int, Dict[str, Any]]:
+    """Many events with as few reads as possible (id -> event)."""
+    if not world_boss_schema_ready(conn):
+        return {}
+    ids = sorted({int(event_id) for event_id in event_ids})
+    out: Dict[int, Dict[str, Any]] = {}
+    for start in range(0, len(ids), 400):
+        part = ids[start : start + 400]
+        rows = conn.execute(
+            f"""
+            SELECT e.*, d.name_key, d.description_key, d.loot_pool_key
+            FROM world_boss_events e
+            LEFT JOIN world_boss_definitions d ON d.boss_key = e.boss_key
+            WHERE e.id IN ({",".join("?" for _ in part)});
+            """,
+            tuple(part),
+        ).fetchall()
+        for row in rows:
+            out[int(row["id"])] = _event_from_row(
+                row,
+                definition={
+                    "name_key": row["name_key"],
+                    "description_key": row["description_key"],
+                    "loot_pool_key": row["loot_pool_key"],
+                },
+            )
+    return out
 
 
 def get_active_event_at(
@@ -1507,15 +1547,30 @@ def _advance_world_boss_raid_after_hit(
     return get_world_boss_raid_state(event, pid, conn=conn, now=now)
 
 
-def build_world_boss_recognition(event_id: int, *, conn) -> Dict[str, Any]:
-    """Small MVP recognition board; prestige only, no extra economy payout."""
-    contribs = list_contributions(int(event_id), conn=conn, limit=10000)
+def build_world_boss_recognition(
+    event_id: int,
+    *,
+    conn,
+    contribs: Optional[List[Dict[str, Any]]] = None,
+    event: Optional[Mapping[str, Any]] = None,
+    raid: Optional[Mapping[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Small MVP recognition board; prestige only, no extra economy payout.
+
+    A caller that already holds everybody's contributions, the event and its raid state passes them in.
+    """
+    if contribs is None:
+        contribs = list_contributions(int(event_id), conn=conn, limit=10000)
     top_damage = next((row for row in contribs if int(row.get("damage") or 0) > 0), None)
     most_waves = max(contribs, key=lambda row: int(row.get("waves") or 0), default=None)
-    event = get_event_by_id(int(event_id), conn=conn) or {}
+    if event is None:
+        event = get_event_by_id(int(event_id), conn=conn) or {}
     initiator_id = None
     finisher_id = None
-    if _raid_event_columns_ready(conn):
+    if raid is not None:
+        initiator_id = raid["resonance"]["initiator_player_id"]
+        finisher_id = raid["finisher_player_id"]
+    elif _raid_event_columns_ready(conn):
         row = conn.execute(
             """
             SELECT resonance_initiator_player_id, finisher_player_id
@@ -1598,6 +1653,8 @@ def execute_instant_attack(
     if mult not in ALLOWED_HIT_MULT:
         return {"ok": False, "error": "invalid_hit_mult", "attack": None, "boss": None, "player": None}
 
+    if not lock_event_row(eid, conn=conn, snapshot=_event_snapshot):
+        _event_snapshot = _contribution_snapshot = None  # somebody else hit first, read again
     ok_atk, reason, meta = can_player_attack_boss(
         pid,
         eid,
@@ -2255,25 +2312,28 @@ def format_world_boss_news(
     }
 
 
+def world_boss_news_ref(ref: str) -> Tuple[str, int]:
+    """``world_boss:defeat:12`` -> ("defeat", 12); 0 for everything that names no event."""
+    parts = str(ref or "").strip().split(":")
+    if parts[0] != "world_boss":
+        return "", 0
+    try:
+        return parts[1] if len(parts) > 1 else "spawn", max(0, int(parts[2])) if len(parts) > 2 else 0
+    except (TypeError, ValueError):
+        return parts[1], 0
+
+
 def localize_world_boss_news_entry(
     entry: Mapping[str, Any],
     *,
     locale: Optional[str] = None,
     conn=None,
+    events: Optional[Mapping[int, Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Rewrite title/body for world_boss source_ref using the viewer's locale."""
     from .i18n import current_locale, normalize_locale
 
-    ref = str(entry.get("source_ref") or "").strip()
-    if not ref.startswith("world_boss:"):
-        return dict(entry)
-
-    parts = ref.split(":")
-    kind = parts[1] if len(parts) > 1 else "spawn"
-    try:
-        event_id = int(parts[2]) if len(parts) > 2 else 0
-    except (TypeError, ValueError):
-        event_id = 0
+    kind, event_id = world_boss_news_ref(str(entry.get("source_ref") or ""))
     if event_id <= 0:
         return dict(entry)
 
@@ -2283,7 +2343,7 @@ def localize_world_boss_news_entry(
 
         conn = _db()
     try:
-        event = get_event_by_id(event_id, conn=conn)
+        event = get_event_by_id(event_id, conn=conn) if events is None else events.get(event_id)
         if not event:
             return dict(entry)
         loc = normalize_locale(locale) if locale is not None else current_locale()
@@ -2426,11 +2486,17 @@ def auto_distribute_world_boss_rewards(
     contribs = list_contributions(eid, conn=conn, limit=10000)
     paid: List[Dict[str, Any]] = []
     skipped: List[Dict[str, Any]] = []
-    for row in contribs:
-        pid = int(row.get("player_id") or 0)
-        if pid <= 0 or int(row.get("damage") or 0) <= 0:
-            continue
-        result = claim_world_boss_rewards(pid, eid, conn=conn, now=ts)
+    players = [
+        int(row["player_id"])
+        for row in contribs
+        if int(row.get("player_id") or 0) > 0 and int(row.get("damage") or 0) > 0
+    ]
+    # GC-COMBAT-ONCE-001: pay by ascending player id, report in damage order as before.
+    results = {
+        pid: claim_world_boss_rewards(pid, eid, conn=conn, now=ts) for pid in sorted(players)
+    }
+    for pid in players:
+        result = results[pid]
         entry = {
             "player_id": pid,
             "ok": bool(result.get("ok")),
@@ -2638,6 +2704,8 @@ def resolve_attack_arrival(
     ts_sys = int(movement["target_system"])
     tp = int(movement["target_position"])
     event = get_active_event_at(tg, ts_sys, tp, conn=conn, now=ts)
+    if event and not lock_event_row(int(event["id"]), conn=conn, snapshot=event):
+        event = get_active_event_at(tg, ts_sys, tp, conn=conn, now=ts)
     if not event:
         return {
             "ok": False,
@@ -3083,8 +3151,12 @@ def compute_claim_tiers(
     player_id: int,
     *,
     conn,
+    contribs: Optional[List[Dict[str, Any]]] = None,
+    alliance_board: Optional[List[Dict[str, Any]]] = None,
+    event: Optional[Mapping[str, Any]] = None,
 ) -> Tuple[List[str], Dict[str, Any]]:
-    contribs = list_contributions(event_id, conn=conn, limit=10000)
+    if contribs is None:
+        contribs = list_contributions(event_id, conn=conn, limit=10000)
     player_row = next((c for c in contribs if int(c["player_id"]) == int(player_id)), None)
     if not player_row or int(player_row["damage"]) <= 0:
         return [], {"error": "no_contribution"}
@@ -3098,13 +3170,15 @@ def compute_claim_tiers(
     if rank <= top10_cut:
         tiers.append("top10")
 
-    alliance_board = list_alliance_contributions(event_id, conn=conn, limit=1)
+    if alliance_board is None:
+        alliance_board = list_alliance_contributions(event_id, conn=conn, limit=1)
     if alliance_board:
         top_aid = int(alliance_board[0]["alliance_id"])
         if player_row.get("alliance_id") is not None and int(player_row["alliance_id"]) == top_aid:
             tiers.append("alliance_top")
 
-    event = get_event_by_id(int(event_id), conn=conn)
+    if event is None:
+        event = get_event_by_id(int(event_id), conn=conn)
     disc = event.get("discovered_by_player_id") if event else None
     if disc is not None and int(disc) == int(player_id):
         tiers.append("discoverer")
@@ -3335,10 +3409,14 @@ def _event_card_for_player(
     conn,
     now: float,
 ) -> Dict[str, Any]:
-    contribs = list_contributions(int(event["id"]), conn=conn, limit=100)
+    # Read once, hand on: the board shows 100, ranks and rewards need everybody.
+    everybody = list_contributions(int(event["id"]), conn=conn, limit=10000)
+    contribs = everybody[:100]
     alliance_board = list_alliance_contributions(int(event["id"]), conn=conn, limit=50)
     raid_state = get_world_boss_raid_state(event, player_id, conn=conn, now=now)
-    recognition = build_world_boss_recognition(int(event["id"]), conn=conn)
+    recognition = build_world_boss_recognition(
+        int(event["id"]), conn=conn, contribs=everybody, event=event, raid=raid_state
+    )
     discoverer_name = None
     disc_id = event.get("discovered_by_player_id")
     if disc_id:
@@ -3353,7 +3431,7 @@ def _event_card_for_player(
         "total_players": 0,
     }
     if player_id is not None:
-        mine = next((c for c in contribs if int(c["player_id"]) == int(player_id)), None)
+        mine = next((c for c in everybody if int(c["player_id"]) == int(player_id)), None)
         claim = _player_claim_row(int(event["id"]), int(player_id), conn=conn)
         can_claim = (
             event["status"] in CLAIMABLE_STATUSES
@@ -3366,7 +3444,9 @@ def _event_card_for_player(
             ok_atk, atk_reason, atk_meta = can_player_attack_boss(
                 int(player_id), int(event["id"]), conn=conn, now=now
             )
-        outlook = build_player_reward_outlook(event, int(player_id), conn=conn)
+        outlook = build_player_reward_outlook(
+            event, int(player_id), conn=conn, contribs=everybody, alliance_board=alliance_board
+        )
         formation: List[Dict[str, Any]] = []
         has_hangar_snapshot = False
         auto_enabled = False
@@ -3593,6 +3673,21 @@ def build_world_boss_live_payload(
     }
 
 
+def _events_with_open_reward(event_ids: List[int], player_id: int, *, conn) -> set:
+    """Events of this list the player hit without having claimed yet (one read)."""
+    marks = ",".join("?" for _ in event_ids)
+    rows = conn.execute(
+        f"""
+        SELECT c.event_id
+        FROM world_boss_contributions c
+        LEFT JOIN world_boss_claims k ON k.event_id = c.event_id AND k.player_id = c.player_id
+        WHERE c.player_id = ? AND c.event_id IN ({marks}) AND c.damage > 0 AND k.id IS NULL;
+        """,
+        (int(player_id), *event_ids),
+    ).fetchall()
+    return {int(row["event_id"]) for row in rows}
+
+
 def build_world_boss_payload(
     player_id: Optional[int] = None,
     *,
@@ -3649,11 +3744,14 @@ def build_world_boss_payload(
         (STATUS_DEFEATED, STATUS_EXPIRED, STATUS_TAMED),
     ).fetchall()
     active_ids = {int(c["event"]["id"]) for c in cards}
-    for row in ended_rows:
-        eid = int(row["id"])
-        if eid in active_ids:
-            continue
-        ev = get_event_by_id(eid, conn=conn)
+    ended_ids = [int(row["id"]) for row in ended_rows if int(row["id"]) not in active_ids]
+    if player_id is not None and ended_ids:
+        # A card costs a dozen reads: only build the ones that can stay in the answer.
+        open_ids = _events_with_open_reward(ended_ids, int(player_id), conn=conn)
+        ended_ids = [eid for eid in ended_ids if eid in open_ids or (event_id is not None and int(event_id) == eid)]
+    ended = get_events_by_ids(ended_ids, conn=conn)
+    for eid in ended_ids:
+        ev = ended.get(eid)
         if not ev:
             continue
         card = _event_card_for_player(ev, player_id, conn=conn, now=ts)

@@ -360,6 +360,11 @@ def init_db() -> None:
         ("discord_username", "TEXT"),
         ("discord_avatar", "TEXT"),
         ("discord_email", "TEXT"),
+        # create_user() writes these (migration 131), so a fresh DB needs them.
+        ("notify_attack_sound", "TEXT NOT NULL DEFAULT '0.1'"),
+        ("notify_message_sound", "TEXT NOT NULL DEFAULT '0.1'"),
+        ("sfx_ui_sound", "TEXT NOT NULL DEFAULT '0.1'"),
+        ("sfx_combat_sound", "TEXT NOT NULL DEFAULT '0.1'"),
     ):
         try:
             cur.execute(f"ALTER TABLE users ADD COLUMN {col} {typedef};")
@@ -379,6 +384,15 @@ def init_db() -> None:
             FOREIGN KEY(id) REFERENCES users(id) ON DELETE CASCADE
         );
     """)
+    # Older players tables: migration 159 reads last_seen.
+    for col, typedef in (
+        ("banned_until", "INTEGER DEFAULT NULL"),
+        ("last_seen", "INTEGER NOT NULL DEFAULT 0"),
+    ):
+        try:
+            cur.execute(f"ALTER TABLE players ADD COLUMN {col} {typedef};")
+        except sqlite3.OperationalError:
+            pass
 
     # ------------------------------------------------------------
     # PLANETS
@@ -825,8 +839,10 @@ def create_user(username: str, password: str, is_admin: int = 0, email: str | No
         )
 
         from .ranking import ensure_player_score_row
+        from .referrals import set_user_registration_meta
 
         ensure_player_score_row(int(user_id), conn=conn)
+        set_user_registration_meta(int(user_id), registration_ip=None, conn=conn)
 
         commit(conn)
         return True, None, {"id": user_id, "username": uname, "is_admin": bool(is_admin)}
@@ -973,6 +989,12 @@ def touch_player_online(player_id: int) -> None:
                 conn.execute("SET LOCAL lock_timeout = '250ms'")
         except Exception:
             pass
+        try:
+            from .comeback_event import note_return
+
+            note_return(conn, pid, last_seen, on_roster=need_roster, now=now)
+        except Exception:
+            logger.warning("comeback note_return failed player=%s", pid, exc_info=True)
         cur = conn.cursor()
         cur.execute(
             "UPDATE players SET last_seen = ? WHERE id = ? AND (last_seen IS NULL OR last_seen < ?)",
@@ -1132,31 +1154,22 @@ def get_player_stats(*, conn: sqlite3.Connection | None = None) -> dict:
     try:
         cur = c.cursor()
 
-        total_players = get_registered_player_count(conn=c)
-
         from .presence_store import effective_last_seen_scalar_sql
 
         last_seen_expr = effective_last_seen_scalar_sql(player_alias="p")
+        # One pass over the players for all four numbers.
         cur.execute(
-            f"SELECT COUNT(*) AS c FROM players p WHERE {last_seen_expr} >= ?",
-            (day_ago,),
+            f"""
+            SELECT COUNT(*) AS total_players,
+                   COALESCE(SUM(CASE WHEN s.seen >= ? THEN 1 ELSE 0 END), 0) AS active_24h,
+                   COALESCE(SUM(CASE WHEN s.seen >= ? THEN 1 ELSE 0 END), 0) AS active_7d,
+                   COALESCE(SUM(CASE WHEN s.seen >= ? THEN 1 ELSE 0 END), 0) AS online_now
+            FROM (SELECT {last_seen_expr} AS seen FROM players p) s
+            """,
+            (day_ago, week_ago, now - ONLINE_WINDOW_SEC),
         )
-        active_24h = int(cur.fetchone()["c"])
-
-        cur.execute(
-            f"SELECT COUNT(*) AS c FROM players p WHERE {last_seen_expr} >= ?",
-            (week_ago,),
-        )
-        active_7d = int(cur.fetchone()["c"])
-
-        online_now = get_online_player_count(conn=c, now=now)
-
-        return {
-            "total_players": total_players,
-            "active_24h": active_24h,
-            "active_7d": active_7d,
-            "online_now": online_now,
-        }
+        row = cur.fetchone()
+        return {key: int(row[key]) for key in ("total_players", "active_24h", "active_7d", "online_now")}
     finally:
         if own_conn:
             c.close()
@@ -1737,6 +1750,104 @@ def save_idempotent_action(user_id: int, request_id: str, response: Dict[str, An
         conn.close()
 
 
+# A request may hang in a dead spot for minutes; a launched fleet therefore keeps its number for an hour.
+FLEET_SEND_REMEMBER_SEC = 3600.0
+
+
+def _action_key(scope: str, request_id: str) -> str:
+    """Stored number of one kind of action, so that it never meets the number of another kind."""
+    import hashlib
+
+    rid = str(request_id or "").strip()
+    if len(rid) > 100:
+        rid = hashlib.sha256(rid.encode("utf-8")).hexdigest()
+    return f"{scope}:{rid}"
+
+
+def find_action_in_tx(conn: sqlite3.Connection, user_id: int, scope: str, request_id: str) -> Optional[Dict[str, Any]]:
+    """Answer already stored for this number, read inside the caller's transaction."""
+    import json
+
+    row = conn.execute(
+        """
+        SELECT response_json FROM action_idempotency
+        WHERE user_id = ? AND request_id = ? AND created_at >= ? LIMIT 1;
+        """,
+        (int(user_id), _action_key(scope, request_id), time.time() - _IDEMPOTENCY_TTL_SEC),
+    ).fetchone()
+    return json.loads(str(row["response_json"])) if row else None
+
+
+def claim_action_in_tx(
+    conn: sqlite3.Connection,
+    user_id: int,
+    scope: str,
+    request_id: str,
+    response: Dict[str, Any],
+    *,
+    remember_sec: float = _IDEMPOTENCY_TTL_SEC,
+) -> bool:
+    """Store the answer in the caller's transaction, as its last statement.
+
+    ``False``: a parallel transaction was first, the caller has to roll back. A rollback also frees the
+    number. The cleanup deletes rows ``_IDEMPOTENCY_TTL_SEC`` after ``created_at``, so a longer memory is
+    written as a later ``created_at``. Only this one row is touched: a cleanup here could lock the rows of
+    other actions while planets are locked.
+    """
+    import json
+
+    now = time.time()
+    cur = conn.execute(
+        """
+        INSERT INTO action_idempotency (user_id, request_id, response_json, created_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(user_id, request_id) DO UPDATE SET
+            response_json = excluded.response_json,
+            created_at = excluded.created_at
+        WHERE action_idempotency.created_at < ?;
+        """,
+        (
+            int(user_id),
+            _action_key(scope, request_id),
+            json.dumps(response, default=str),
+            now + max(0.0, float(remember_sec) - _IDEMPOTENCY_TTL_SEC),
+            now - _IDEMPOTENCY_TTL_SEC,
+        ),
+    )
+    return int(cur.rowcount or 0) == 1
+
+
+class ActionOnce:
+    """One order with a number (``request_id``) is carried out once; without a number nothing changes.
+
+    Inside the transaction of the action: ``sent_before`` after the first lock, ``keep`` as last statement
+    before the commit. Whoever is refused looks up ``answer`` after the rollback: a parallel request with the
+    same number may have been first. A refusal stores nothing.
+    """
+
+    def __init__(self, user_id: int, scope: str, request_id: Any) -> None:
+        self.user_id = int(user_id)
+        self.scope = scope
+        self.number = str(request_id or "").strip()
+
+    def sent_before(self, conn: sqlite3.Connection) -> Optional[Dict[str, Any]]:
+        return find_action_in_tx(conn, self.user_id, self.scope, self.number) if self.number else None
+
+    def keep(self, conn: sqlite3.Connection, answer: Dict[str, Any]) -> bool:
+        return not self.number or claim_action_in_tx(
+            conn, self.user_id, self.scope, self.number, answer, remember_sec=FLEET_SEND_REMEMBER_SEC
+        )
+
+    def answer(self) -> Optional[Dict[str, Any]]:
+        if not self.number:
+            return None
+        conn = db()
+        try:
+            return self.sent_before(conn)
+        finally:
+            conn.close()
+
+
 def adjust_homeworld_resources(
     player_id: Optional[int],
     metal_delta: int = 0,
@@ -1825,6 +1936,10 @@ def _request_pg_planet_buildings_cache() -> Optional[Dict[int, Dict[str, int]]]:
         return None
 
 
+PLANET_BUILDINGS_SQL = "SELECT * FROM planet_buildings WHERE planet_id = ?;"
+PLANET_DEFENSE_SQL = "SELECT defense_key, amount FROM planet_defense WHERE planet_id = ? AND amount > 0;"
+
+
 def get_planet_buildings(planet_id: int, conn: sqlite3.Connection | None = None) -> Dict[str, int]:
     pid = int(planet_id)
     cache = _request_pg_planet_buildings_cache()
@@ -1837,14 +1952,14 @@ def get_planet_buildings(planet_id: int, conn: sqlite3.Connection | None = None)
         own_conn = True
 
     cur = conn.cursor()
-    cur.execute("SELECT * FROM planet_buildings WHERE planet_id = ?;", (pid,))
+    cur.execute(PLANET_BUILDINGS_SQL, (pid,))
     row = cur.fetchone()
 
     if not row:
         try:
             if own_conn:
                 begin_write_transaction(conn)
-            cur.execute("INSERT INTO planet_buildings (planet_id) VALUES (?);", (pid,))
+            cur.execute("INSERT INTO planet_buildings (planet_id) VALUES (?) ON CONFLICT(planet_id) DO NOTHING;", (pid,))
             if own_conn:
                 commit(conn)
         except Exception:
@@ -2538,10 +2653,7 @@ def get_planet_defense(
         if not defense_schema_ready(conn):
             return {}
         cur = conn.cursor()
-        cur.execute(
-            "SELECT defense_key, amount FROM planet_defense WHERE planet_id = ? AND amount > 0;",
-            (int(planet_id),),
-        )
+        cur.execute(PLANET_DEFENSE_SQL, (int(planet_id),))
         return {str(r["defense_key"]): int(r["amount"]) for r in cur.fetchall()}
     finally:
         if own_conn:

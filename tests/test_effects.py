@@ -270,7 +270,9 @@ class TestBuildingEffects:
         _set_buildings(pid, {})
         t_base = get_build_time("nanofactory", 1, user_id=pid)
         expected_pct = int(round((t_base / max(t_mod, 1) - 1.0) * 100))
-        assert abs(pct - expected_pct) <= 2
+        # times are whole seconds: one second of rounding weighs more on a faster universe (UNI1 builds at x3)
+        one_second = 100 * t_base / max(t_mod, 1) ** 2
+        assert abs(pct - expected_pct) <= max(2, one_second + 1), (t_base, t_mod)
 
     def test_nanofactory_stacked_speed_bonus_not_additive(self):
         pid = _create_player("stack")
@@ -616,10 +618,14 @@ class TestLiveRefreshPipeline:
 
         app = Flask("single_finish_pass")
         with app.test_request_context("/"):
-            with patch("game.queue_engine.finish_due_work_once") as mock_finish:
+            with patch(
+                "game.queue_engine.finish_due_work", wraps=finish_due_work
+            ) as mock_finish, patch("game.queue_engine.finish_due_work_once") as mock_once:
                 refresh_player_live_state(pid, finish_source="game_state")
                 get_research_status(pid, skip_finish=True)
+                # The refresh owns the pass (GC-FLEET-PG-ABORT-002); reading adds none.
                 assert mock_finish.call_count == 1
+                assert mock_once.call_count == 0
 
     def test_update_resources_then_status_no_second_finish(self):
         pid = _create_player("order_guard")

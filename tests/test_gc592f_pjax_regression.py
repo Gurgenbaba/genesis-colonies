@@ -122,50 +122,36 @@ def test_gc804_leftmenu_state_restored_after_pjax_init():
     assert 'path.endsWith("/fleet")' in src.split("function applyLeftmenuPathRouteHints", 1)[1].split("function resolveLeftmenuRouteContext", 1)[0]
 
 
-ALLOWLIST_HREF_ASSIGN = {
-    # window.location.assign("/login") is the primary path; this is only a
-    # fallback if assign() throws — a genuine full-page exit from the SPA on
-    # auth loss, not an in-game PJAX navigation.
-    (1048, 'window.location.href = "/login";'),
-    # Radar / deep-link nav: only if GC.navigateTo is missing.
-    (13944, "window.location.href = url;"),
-    # Galaxy/system quick-nav input: only reached if GC.navigateTo is somehow
-    # undefined (defensive fallback), mirroring the reloadCurrentPage /
-    # locale-switch reload() fallbacks below.
-    (37257, "else window.location.href = href;"),
-}
+def test_location_href_assignments_are_navigate_to_fallbacks():
+    """main.js may leave the SPA only on auth loss or when GC.navigateTo is missing.
 
-
-def test_no_new_location_href_assignments_in_main_js():
-    violations: list[str] = []
-    for i, line in enumerate(_read("static/main.js").splitlines(), start=1):
-        if re.search(r"\b(?:window\.)?location\.href\s*=", line):
-            if "history.replaceState" in line:
-                continue
-            stripped = line.strip()
-            if (i, stripped) in ALLOWLIST_HREF_ASSIGN:
-                continue
-            violations.append(f"static/main.js:{i}: {stripped}")
-    assert not violations, "location.href = in main.js:\n" + "\n".join(violations)
+    Checked by surrounding code, not by line number.
+    """
+    lines = _read("static/main.js").splitlines()
+    seen = 0
+    for i, line in enumerate(lines):
+        if not re.search(r"\b(?:window\.)?location\.href\s*=(?!=)", line) or "history.replaceState" in line:
+            continue
+        seen += 1
+        before = "\n".join(lines[max(0, i - 6) : i])
+        auth_exit = '"/login"' in line and 'window.location.assign("/login");' in before
+        fallback = 'typeof GC.navigateTo === "function"' in before
+        assert auth_exit or fallback, f"static/main.js:{i + 1}: {line.strip()}"
+    assert seen, "expected the documented fallbacks"
 
 
 def test_reload_fallback_is_allowlisted_only():
     src = _read("static/main.js")
-    reload_lines = [
-        (i, line.strip())
-        for i, line in enumerate(src.splitlines(), start=1)
-        if re.search(r"\b(?:window\.)?location\.reload\s*\(", line)
-    ]
-    allowed = {
-        (2581, "window.location.reload();"),  # reloadCurrentPage fullDocument
-        (2616, "window.location.reload();"),  # reloadCurrentPage navigateTo fallback
-        (31893, "window.location.reload();"),  # locale switch fallback
-    }
-    assert reload_lines, "expected allowlisted location.reload() sites"
-    assert set(reload_lines) == allowed, (
-        "unexpected location.reload() in main.js:\n"
-        + "\n".join(f"  {ln}:{txt}" for ln, txt in reload_lines if (ln, txt) not in allowed)
-    )
+    pattern = r"\b(?:window\.)?location\.reload\s*\("
+    reload_page = src.split("GC.reloadCurrentPage = function reloadCurrentPage", 1)[1].split("\n  };\n", 1)[0]
+    # fullDocument branch + navigateTo-missing fallback
+    assert len(re.findall(pattern, reload_page)) == 2
+    assert reload_page.index("opts.fullDocument") < reload_page.index("window.location.reload();")
+    # Only other site: locale switch, if GC.reloadCurrentPage itself is missing.
+    rest = src.replace(reload_page, "")
+    sites = list(re.finditer(pattern, rest))
+    assert len(sites) == 1
+    assert 'typeof GC.reloadCurrentPage === "function"' in rest[sites[0].start() - 260 : sites[0].start()]
 
 
 def test_gc_stabilize_002_same_url_pjax_timeout_recovers_instead_of_freezing():

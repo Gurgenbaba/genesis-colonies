@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% macro loot_list(gift) %}
+<ul class="comeback-loot">
+  {% for part in gift.loot %}
+  <li>
+    <img src="{{ url_for('static', filename=part.image) }}" alt="" width="26" height="26" loading="lazy">
+    <span>{{ part.name_text }}</span>
+    <b class="gc-mono">{% if part.amount is number %}×{{ '{:,}'.format(part.amount).replace(',', '.') if GC_LOCALE != 'en' else '{:,}'.format(part.amount) }}{% else %}{{ part.amount }}{% endif %}</b>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro gift_button(gift) %}
+{% if gift.status in ('open', 'late') %}
+<button type="button" class="gc-btn gc-btn-primary" data-comeback-claim="{{ gift.id }}">{{ T('comeback_catch') if gift.status == 'late' else T('comeback_claim') }}</button>
+{% elif gift.status == 'wait' %}
+<p class="comeback-state">{{ T('comeback_st_wait').replace('{date}', gift.label) }}</p>
+{% else %}
+<p class="comeback-state">{{ T('comeback_st_' ~ gift.status) }}</p>
+{% endif %}
+{% endmacro %}
+
+{% block content %}
+<div class="gc-page comeback-page" id="comeback-page" data-failed="{{ T('comeback_failed') }}" data-got="{{ T('comeback_got') }}"
+     data-next="{{ comeback.next_at }}" data-now="{{ comeback.now }}">
+  <header class="gc-page-header section-header">
+    <h1 class="section-title">{{ T('comeback_title') }}</h1>
+  </header>
+
+  <section class="gc-panel comeback-top">
+    <p>{{ T('comeback_hint').replace('{date}', comeback.farewell.label).replace('{n}', comeback.catch_max|string) }}</p>
+    <div><span>{{ T('comeback_waiting') }}</span><strong class="gc-mono">{{ comeback['count'] }}</strong></div>
+    <div><span>{{ T('comeback_ends') }}</span><strong class="gc-mono" data-comeback-until="{{ comeback.end }}">{{ comeback.farewell.label }}</strong></div>
+    <div><span>{{ T('comeback_catch_left') }}</span><strong class="gc-mono">{{ comeback.catch_left }} / {{ comeback.catch_max }}</strong></div>
+    {% if comeback.discount %}
+    <a class="gc-btn gc-btn-ghost" href="{{ url_for('shop_view') }}" data-pjax-link>{{ T('comeback_discount').replace('{n}', comeback.discount|string) }}</a>
+    {% endif %}
+  </section>
+
+  {% if not comeback.eligible %}
+  <p class="gc-panel comeback-rule">{{ T('comeback_rule').replace('{n}', comeback.need_level|string) }}</p>
+  {% endif %}
+
+  <div class="comeback-specials">
+    {% if comeback.welcome %}
+    <section class="gc-panel comeback-card comeback-card--big comeback-card--{{ comeback.welcome.status }}">
+      <h2>{{ T('comeback_welcome') }}</h2>
+      <p>{{ T('comeback_welcome_text') }}</p>
+      {{ loot_list(comeback.welcome) }}
+      {{ gift_button(comeback.welcome) }}
+    </section>
+    {% endif %}
+    <section class="gc-panel comeback-card comeback-card--big comeback-card--{{ comeback.farewell.status }}">
+      <h2>{{ T('comeback_farewell') }}</h2>
+      <p>{{ T('comeback_farewell_text').replace('{date}', comeback.farewell.label) }}</p>
+      {{ loot_list(comeback.farewell) }}
+      {{ gift_button(comeback.farewell) }}
+    </section>
+  </div>
+
+  <div class="comeback-days">
+    {% for day in comeback.days %}
+    <section class="gc-panel comeback-card comeback-card--{{ day.status }}{% if day.big %} comeback-card--big{% endif %}{% if day.today %} comeback-card--today{% endif %}">
+      <h2>{{ T('comeback_day_n').replace('{n}', day.day|string) }} <small class="gc-mono">{{ T('comeback_today') if day.today else day.label }}</small></h2>
+      {{ loot_list(day) }}
+      {{ gift_button(day) }}
+    </section>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
