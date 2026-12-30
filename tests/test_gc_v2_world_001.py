@@ -199,7 +199,7 @@ def test_trees_draw_real_requirements(client, monkeypatch):
 def test_high_quality_stays_light_on_graphics_memory():
     core, world = ((V2 / f"{name}.js").read_text(encoding="utf-8") for name in ("core", "world"))
     assert "mapSize.setScalar(Q.by(1536, 1536, 2048))" in world and "!fit(c.sun, true)" in world
-    assert "R11F_G11F_B10F" in core and "{ format: T.RGBAFormat }" in core, "the old colour format stays as fallback"
+    assert "R11F_G11F_B10F" in core and "wide = { type: T.HalfFloatType, format: T.RGBAFormat }" in core, "the old colour format stays as fallback"
     assert "if(h>=sea&&g>-.45)" in core
 
 

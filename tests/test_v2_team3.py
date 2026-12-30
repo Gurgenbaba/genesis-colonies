@@ -586,3 +586,90 @@ def test_a_flight_hands_its_titans_back():
     assert got == [3, 1, 2, True]
     ride, world = _js("ride"), _js("world")
     assert "R = null; freeTitans(r.g);" in ride and "R.g.remove(g); freeTitans(g);" in ride and "freeTitans(col.lev)" in world and "freeTitans(old); Halls.gone(old)" in world
+
+
+# ---------- Round 4: long play and weak phones ----------
+LOSS = """
+const clock={t:0},perf={now:()=>clock.t},mem={},L=[];let shown='visible',reloads=0,given=0,drops=0,halts=0,hash=null,timers=[];
+const page=(view,deck)=>{const on={},cvs={},cls=new Set(['off']);const document={get visibilityState(){return shown},addEventListener:(k,f)=>(on[k]??=[]).push(f),removeEventListener:(k,f)=>{on[k]=on[k].filter(e=>e!==f)},getElementById:()=>({classList:{remove:k=>cls.delete(k)}}),querySelector:q=>({click:()=>L.push(q)})},
+ performance=perf,sessionStorage={getItem:k=>mem[k]??null,setItem:(k,v)=>{mem[k]=String(v)},removeItem:k=>{delete mem[k]}},Q={drop:()=>drops++},Ride={halt:()=>halts++},Decks={key:deck},cb={lost:()=>given++},history={state:7,replaceState:(s,_,u)=>{hash=[s,u]}},location={pathname:'/v2',hash:'',reload:()=>reloads++},setTimeout=f=>timers.push(f);let paused=false;
+%s
+guard({addEventListener:(k,f)=>{cvs[k]=f}});return {lose:()=>{cvs.webglcontextlost({preventDefault(){}});const n=timers.length;timers.splice(0).forEach(f=>f());return n},see:v=>{shown=v;(on.visibilitychange||[]).slice().forEach(f=>f());timers.splice(0).forEach(f=>f())},back,cls,paused:()=>paused}};
+"""
+
+
+def _loss(code):
+    return _run(LOSS % _between(_js("world"), "  function guard(cv) {", "\n  function place(dt)") + code)
+
+
+def test_losing_the_graphics_often_never_ends_the_game_for_good():
+    """Phones take the graphics away on every app switch. The old counter gave up at the third time of a whole evening."""
+    got = _loss("""for(let i=0;i<9;i++){const p=page('colony');clock.t+=200000;p.lose()}const long=[reloads,given,drops];
+for(let i=0;i<9;i++){const p=page('colony');clock.t+=3000;p.see('hidden');p.lose();p.see('visible')}const away=[reloads,given,drops];
+for(let i=0;i<9;i++){const p=page('colony');clock.t+=20000;p.see('visible');clock.t+=1000;p.lose()}const back=[reloads,given,drops];
+const L3=[];for(let i=0;i<3;i++){const p=page('colony');clock.t+=8000;p.lose();L3.push([reloads-27,given])}console.log(JSON.stringify([long,away,back,L3]))""")
+    assert got[0] == [9, 0, 9], "far apart: always a fresh start, one quality step each"
+    assert got[1] == [18, 0, 9] and got[2] == [27, 0, 9], "an app switch says nothing about the device"
+    assert got[3] == [[1, 0], [2, 0], [2, 1]], "three in a row right after the start: the device cannot do it"
+
+
+def test_a_lost_picture_waits_behind_the_curtain_and_comes_back_in_place():
+    got = _loss("""const a=page('hall','hangar');clock.t=2e5;const n=a.lose();a.lose();const hall=[n,reloads,a.cls.size,a.paused(),halts,hash,mem.gc_v2_back??null];
+const b=page('system');shown='hidden';clock.t=4e5;b.lose();const hid=reloads;b.see('visible');b.see('visible');const c=page('colony');c.back();c.back();console.log(JSON.stringify([hall,hid,reloads,L,mem.gc_v2_back??null]))""")
+    assert got[0] == [1, 1, 0, True, 1, [7, "/v2#hangar"], None]
+    assert got[1:3] == [1, 2], "nothing is loaded while nobody looks, and only once after that"
+    assert got[3] == ['#nav [data-v="system"]'] and got[4] is None
+
+
+def test_a_flight_counts_from_its_countdown_on():
+    ride = _js("ride")
+    got = _run("const kept=[],BOX='b',keep=(k,b,v)=>kept.push(v&&v.t);let R={a:1,log:[],born:1,sim:{t:0,over:false}};%s\nsave();R.sim.t=40;save();R.sim.over=true;save();console.log(JSON.stringify(kept))" % _between(ride, "  function save() {", "\n"))
+    assert got == [0, 40]
+    assert "World.arena({ build, tick, view }); frame(); save();" in ride and "halt() { if (R) pause(true); }" in ride
+
+
+def test_fleet_signs_at_one_planet_stand_above_each_other():
+    got = _run("""const taken=[];%s
+const L=Array.from({length:5},()=>({el:{offsetWidth:90,offsetHeight:24}}));let Y;for(let f=0;f<60;f++){taken.length=0;Y=L.map((l,i)=>queue(l,200+i,300,f%%30===0,.2))}taken.length=0;const alone=L.map((l,i)=>queue(l,200+i*200,300,false,1));console.log(JSON.stringify([Y,alone]))""" % _between(_js("world"), "  function queue(l, x, y, all, soft) {", "\n  // Gebaeudeschilder"))
+    ys = sorted(got[0])
+    assert all(b - a >= 24 for a, b in zip(ys, ys[1:])) and max(ys) == 300 and got[1] == [300] * 5
+    assert "l.t === 'air' && !town) y = queue(" in _js("world")
+
+
+@pytest.mark.parametrize("key", ["void_titan", "rogue_ai_nexus"])
+def test_shots_start_at_the_gun_even_when_the_body_swings(key):
+    """The guns hang on shoulder and core bones; a fixed point on the body stayed behind."""
+    fit = _js("fit")
+    got = _living("""const g=u.fit=new T.Group();u.body.add(g);const gun=new T.Group();gun.position.set(@AT@);gun.rotation.y=Math.PI;gun.scale.setScalar(.5);g.add(gun);g.userData.guns=[gun];%s
+u.tick(1);let far=0,was=0;const O=new T.Vector3(@AT@).add(new T.Vector3(0,.8,-1.5));for(let i=0;i<90;i++){u.pose.vx=Math.sin(i/6)*20;u.pose.dash=i%%30<8?1:0;u.pose.cut=i%%40<10?1:0;o.rotation.z=Math.sin(i/9);u.tick(1+i/60);o.updateMatrixWorld(true);const p=muzzle(o,i,new T.Vector3()),q=gun.localToWorld(new T.Vector3(0,1.6,3));far=Math.max(far,p.distanceTo(q));was=Math.max(was,g.localToWorld(O.clone()).distanceTo(q))}console.log(JSON.stringify([far<1e-6,was>.3,gun.parent!==g]))""".replace("@AT@", "4.5,6.1,.3" if key == "void_titan" else "0,4.4,.4") % _between(fit, "  const muzzle = ", "\n"), key=key)
+    assert got == [True, True, True]
+    assert "(g.userData.guns ??= []).push(o);" in fit
+
+
+def test_a_device_without_wide_colours_still_gets_a_picture():
+    """No half float to paint into (very old phones): 8 bit instead of a black screen. No textures in the vertex shader: a titan without bones."""
+    body = _between(_js("core"), "  packs() {", "\n  size(w, h, samples)")
+    got = _run("""T.WebGLRenderTarget=class{constructor(w,h,o){this.o=o}dispose(){}};const Q={by:(a,b)=>b},kinds={slim:T.HalfFloatType+'R11F_G11F_B10F',wide:T.HalfFloatType+'',byte:T.UnsignedByteType+''};
+const dev=(two,can)=>{let now=null;const gl={FRAMEBUFFER:1,FRAMEBUFFER_COMPLETE:2,getError:()=>0,getExtension:()=>true,checkFramebufferStatus:()=>can.some(k=>kinds[k]===now)?2:0};const o={r:{capabilities:{isWebGL2:two},getContext:()=>gl,setRenderTarget:t=>{now=t&&t.o.type+(t.o.internalFormat||'')},clear(){}},%s};const k=o.packs();return Object.keys(kinds).find(q=>kinds[q]===k.type+(k.internalFormat||''))};
+console.log(JSON.stringify([dev(true,['slim','wide','byte']),dev(true,['wide','byte']),dev(false,['slim','wide','byte']),dev(false,['byte']),dev(true,[])]))""" % body.rstrip().rstrip(","))
+    assert got == ["slim", "wide", "wide", "byte", "byte"]
+    assert "Q.skin = r.capabilities.floatVertexTextures;" in _js("world") and "if (Q.skin !== false && Mesh.has(key)) try {" in _js("titans")
+
+
+def test_a_raised_arm_does_not_pull_the_flank_along():
+    """The side of the chest hung on the arm bone in one step: a spike with a glowing wedge stood out of the armpit with every blow."""
+    got = _living("""const A=B.indexOf(P.armR1),C=B.indexOf(P.armL1),H=[];u.body.traverse(e=>{if(!e.isSkinnedMesh)return;const a=e.geometry.attributes,x=e.geometry.index,arm=i=>[0,1].reduce((s,k)=>s+([A,C].includes(a.skinIndex.array[i*4+k])?a.skinWeight.array[i*4+k]/255:0),0);
+let n=0,top=0;for(let i=0;i<x.count;i+=3){const q=[0,1,2].map(k=>arm(x.getX(i+k))),d=Math.max(...q)-Math.min(...q);if(d>.6)n++;top=Math.max(top,d)}H.push([n,top])});console.log(JSON.stringify([H.length,H[3],H[9]]))""", key="void_titan")  # pieces are sorted by material: 3 = hide, 9 = vein
+    assert got[0] == 10 and got[1][0] < 40, "skin triangles torn between chest and arm (80 before)"
+    assert got[2][1] < 0.3, "a glowing line must not stretch at all (1.0 before)"
+
+
+def test_an_opened_titan_fills_the_free_space_on_a_phone():
+    """On the shelf it is a few pixels tall; the opened window showed it just as small between the bars."""
+    got = _run("""const V=new T.Vector3(),cam={aspect:2.16};%s
+const item=(x,y,z,pop,mood)=>{const g=new T.Group(),o=new T.Group();o.userData.mood=mood;o.position.y=.6;o.add(new T.Mesh(new T.BoxGeometry(x,y,z)));g.add(o);g.position.set(-16,8,-9);g.scale.setScalar(pop);return {g}},see=(...a)=>{const to=[-16,8,-9,16];near(item(...a),to);return to.map(v=>+v.toFixed(2))};
+const wide=see(3,1,2,1,{}),popping=see(3,1,2,.3,{}),tall=see(1,3,2,1,{}),other=see(3,1,2,1),huge=see(40,40,40,1,{});cam.aspect=.59;console.log(JSON.stringify({wide,popping,tall,other,huge,high:see(3,1,2,1,{})}))""" % _between(_js("world"), "  function near(e, to) {", "\n  const lim = "))
+    assert 3 < got["wide"][3] < 6 and got["wide"][1] > 8.6 and got["wide"] == got["popping"], "same picture while the shelf still pops up"
+    assert got["tall"][3] > got["wide"][3] and got["wide"][3] < got["high"][3] < 8
+    assert got["other"] == got["huge"] == [-16, 8, -9, 16]
+    assert "if (Halls.now.grid) near(e, c.to);" in _js("world")

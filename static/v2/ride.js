@@ -163,7 +163,7 @@ const Ride = (() => {
   }
   // ---------- Nichts geht verloren ----------
   const BORN = 40 * 60000; // danach nimmt der Server den Lauf nicht mehr an
-  function save() { const r = R; if (r.sim.t && !r.sim.over) keep('sessionStorage', BOX, { a: r.a, foeKey: r.foeKey, log: r.log, t: r.sim.t, at: r.born }); }
+  function save() { const r = R; if (!r.sim.over) keep('sessionStorage', BOX, { a: r.a, foeKey: r.foeKey, log: r.log, t: r.sim.t, at: r.born }); }
   let settling = null; const settle = first => settling ??= (async () => { // ein fertiger Flug, dessen Ergebnis noch nicht beim Server ankam
     const b = had('localStorage', BOX); if (!b?.id || b.id === unknown) return; if (Date.now() - b.at > BORN) return keep('localStorage', BOX, null); const a = await post(b.id, b.log); if (a.ok) { await first?.(); C.toast([t('titan_points'), a.points, a.grade].join(' · ')); C.took({ ok: true }); }
   })().finally(() => { settling = null; });
@@ -175,12 +175,12 @@ const Ride = (() => {
   const supply = (a, foeKey) => Promise.all([needTitan(a.boss_key), a.mission === 'rift' && needTitan(foeKey), Fit.need(a.mods), Gear.need(['fragment_alien', 'relic_container'])]);
   function begin(a, foeKey) {
     R = { a, born: Date.now(), past: [], told: {}, hint: null, tapped: null, hurts: 0, kick: 0, soft: false, id: a.run_id, key: a.boss_key, mission: a.mission, tier: a.tier, mods: a.mods || {}, foeKey, sim: new TitanSim.Sim(a.config), log: [], want: { x: 0, y: 0 }, btn: { dash: 0, power: 0 }, px: null, py: null, pb: null, by: '', state: 'count', wait: 3, acc: 0, t: 0, ox: 0, oy: 0, bx: 0, by2: 0, roll: 0, turn: 1, shake: 0, red: 0, guard: 0, slow: 0, beat: 0, shots: 0, ui: {}, L: new Map() };
-    if (Decks.on) Decks.close(true); keys.clear(); World.arena({ build, tick, view }); frame();
+    if (Decks.on) Decks.close(true); keys.clear(); World.arena({ build, tick, view }); frame(); save(); // schon der Countdown gehoert zum Flug
   }
   function clean() { const r = R; if (!r) return; R = null; freeTitans(r.g); for (const g of r.L.values()) { r.g.remove(g); } War.back(); r.g.traverse(e => { if (e.isSprite || e.isInstancedMesh || e.isLineSegments) e.material.dispose(); if (e.isLineSegments) e.geometry.dispose(); if (e.isInstancedMesh) { e.geometry.dispose(); e.dispose(); } }); for (const m of r.deco.M) { m.geometry.dispose(); m.dispose(); } r.glow?.forEach(h => h.material.dispose()); r.dust.geometry.dispose(); r.dust.material.dispose(); r.pl.geometry.dispose(); r.pl.material.dispose(); r.dome.geometry.dispose(); r.dome.material.dispose(); World.arena(null); $('#ride')?.remove(); document.body.classList.remove('ride'); }
   function leave() { const m = R?.mission, done = R?.done; keep('sessionStorage', BOX, null); clean(); if (done) C.took({ ok: true }); Decks.open('hangar', { tab: 'fly', focus: m }); }
   function again() { const { key, mission, tier } = R; clean(); start(key, mission, tier).then(ok => { if (!ok) Decks.open('hangar', { tab: 'fly' }); }); }
   addEventListener('keydown', down, true); addEventListener('keyup', upKey, true); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); }); addEventListener('blur', () => { keys.clear(); pause(true); });
   matchMedia('(orientation:portrait)').addEventListener?.('change', () => { if (R && finger()) pause(true); }); /* beim Drehen haelt der Flug an */ addEventListener('online', () => { if (R?.state === 'end') send(); else if (!R && had('localStorage', BOX)) settle(); });
-  return { init, start, get on() { return !!R; }, _r: () => R };
+  return { init, start, halt() { if (R) pause(true); }, get on() { return !!R; }, _r: () => R };
 })();

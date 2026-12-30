@@ -264,8 +264,8 @@ def blade(m, mat, base, tip, w, th, side, bend=0.0, seg=3, edge=None, ew=0.12, b
         m.tube(edge, [c0 + s * w * k * 1.01 for c0, k in rs] + [end], lambda t: ew * (1 - t * 0.8), 4)
 
 
-def vein(m, skin, p, d, n, step, r, mat="vein", wild=0.6, fork=0.18, deep=0, sink=0.35):
-    """Leuchtende Ader, die ueber die Haut laeuft und sich verzweigt."""
+def vein(m, skin, p, d, n, step, r, mat="vein", wild=0.6, fork=0.18, deep=0, sink=0.35, calm=None):
+    """Leuchtende Ader, die ueber die Haut laeuft und sich verzweigt. calm(p): nur dort bleibt sie stehen."""
     p, nn = skin.near(p)
     if p is None:
         return
@@ -281,9 +281,17 @@ def vein(m, skin, p, d, n, step, r, mat="vein", wild=0.6, fork=0.18, deep=0, sin
         if q is None or (q - p).length < step * 0.2:
             break
         if deep < 2 and m.r.random() < fork:
-            vein(m, skin, q, d + nn.cross(d) * m.r.choice((-1.3, 1.3)), max(2, (n - i) // 2), step * 0.8, r * 0.65, mat, wild, fork, deep + 1, sink)
+            vein(m, skin, q, d + nn.cross(d) * m.r.choice((-1.3, 1.3)), max(2, (n - i) // 2), step * 0.8, r * 0.65, mat, wild, fork, deep + 1, sink, calm)
         p, nn = q, nq
         pts.append(skin.top(p, nn) + nn * r * (1 - sink))
+    if calm:  # laengstes ruhiges Stueck; der Weg selbst bleibt gleich, damit sich sonst nichts verschiebt
+        runs = [[]]
+        for q in pts:
+            if calm(q):
+                runs[-1].append(q)
+            elif runs[-1]:
+                runs.append([])
+        pts = max(runs, key=len)
     if len(pts) > 1:
         m.tube(mat, pts, lambda t: r * (1 - t * 0.75), 4)
 
