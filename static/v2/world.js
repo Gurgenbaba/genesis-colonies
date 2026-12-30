@@ -417,8 +417,10 @@ const World = (() => {
   // Schilder in den Hallen weichen einander aus und bleiben im Bild
   let tick = 0, ease = 1, eased = 0, nth = 0; const taken = [];
   let busy = 0; function dodge(l, x, y) {
-    if (l.w) x = l.w > W - 12 ? W / 2 : clamp(x, l.w / 2 + 6, W - l.w / 2 - 6); else return [x, y];
-    let to = y; const free = x, side = () => { x = W <= 820 && busy && !Halls.now?.grid && to > 190 && to < 262 ? Math.min(free, W - 142 - l.w / 2) : free; }; /* auf dem Handy sitzt rechts oben die Auftragsliste */ side(); const way = Halls.now?.spec.scene === 'table' ? 1 : -1; for (let i = 0; i < 14; i++) { const hit = taken.find(q => Math.abs(q[0] - x) < (q[2] + l.w) / 2 + 3 && Math.abs(q[1] - to) < (q[3] + l.h) / 2 + 2); if (!hit) break; to = hit[1] + way * ((hit[3] + l.h) / 2 + 2.5); side(); }
+    if (l.w) x = l.w > W - 12 ? W / 2 : clamp(x, l.w / 2 + 6, W - l.w / 2 - 6); else return [x, y]; const lid = Halls.now?.lid || 0, low = (H <= 520 && W > H || lid) && !Halls.now?.tree, post = low && Halls.now?.spec.scene === 'table'; if (post) x = Math.max(x, l.w / 2 + 136);
+    let to = y; const free = x, side = () => { x = W <= 820 && busy && !Halls.now?.grid && to > 190 && to < 262 ? Math.min(free, W - 142 - l.w / 2) : free; }; /* auf dem Handy sitzt rechts oben die Auftragsliste */ side(); let way = Halls.now?.spec.scene === 'table' ? 1 : -1; const seek = () => { to = y; side(); for (let i = 0; i < 14; i++) { const hit = taken.find(q => Math.abs(q[0] - x) < (q[2] + l.w) / 2 + 3 && Math.abs(q[1] - to) < (q[3] + l.h) / 2 + 2); if (!hit) break; to = hit[1] + way * ((hit[3] + l.h) / 2 + 2.5); side(); } }; seek();
+    if (low) { const out = () => Math.max(0, (lid ? lid + 2 : Halls.now?.spec.tabs && !post ? 156 : 110) - to + l.h / 2, to + l.h / 2 - H + 64), was = out(); if (was) { way = -way; seek(); if (out() >= was) { way = -way; seek(); } } } // Handy: nicht unter Reiter oder Fusszeile ausweichen, wenn die andere Richtung frei ist
+   
     taken.push([x, to, l.w, l.h]); l.up = l.up === undefined ? to - y : l.up + (to - y - l.up) * ease; return [x, y + l.up];
   }
   // Flottenschilder in System und Umlaufbahn: starten mehrere am selben Planeten, stehen sie uebereinander statt aufeinander

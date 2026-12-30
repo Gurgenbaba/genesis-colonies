@@ -3210,7 +3210,7 @@
   "desc_academy": "Speeds up all research times by 5% per Academy level. Requires Research Lab level 2.",
   "desc_armor_tech": "Planned: +5% armor bonus per level. Requires Weapons Development level 1.",
   "desc_barracks": "Orbital Barracks trains ground troops for vault raids. Capacity and train time scale with level. Requires Command Center level 1.",
-  "desc_buildtime_tech": "Reduces build and research times multiplicatively by ~1.5% per level (× 0.985^level). Stacks with Nanofactory, Command Center, Lab, and Academy — does not replace Nanofactory.",
+  "desc_buildtime_tech": "Reduces build and research times multiplicatively by ~1.5% per level. Stacks with Nanofactory, Command Center, Lab, and Academy — does not replace Nanofactory.",
   "desc_command_center": "Unlocks military and late-game buildings. Reduces Nano-Assembly build time by 25% per level.",
   "desc_crystal_mine": "Harvests valuable Crytite from deep veins. Essential for high-tech modules and research.",
   "desc_crystal_storage": "Increases storage capacity progressively. Storage tech and terraformer raise the final capacity.",
