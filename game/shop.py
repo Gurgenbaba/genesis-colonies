@@ -9,6 +9,7 @@ playercard.unlock_* only.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 from typing import Any, Dict, List, Mapping, MutableMapping, Optional, Sequence, Tuple
@@ -25,6 +26,8 @@ ALLOWED_KINDS = frozenset(
 )
 
 SKU_SEASON_PASS = "season_pass_current"
+
+logger = logging.getLogger(__name__)
 
 STATUS_PENDING = "pending"
 STATUS_PAID = "paid"
@@ -1674,6 +1677,18 @@ def fulfill_order(
         except Exception:
             conn.execute(f"ROLLBACK TO SAVEPOINT {promo_savepoint};")
             conn.execute(f"RELEASE SAVEPOINT {promo_savepoint};")
+        # The confirmation mail is secondary to the delivery too: same isolation.
+        mail_savepoint = f"{savepoint}_mail"
+        conn.execute(f"SAVEPOINT {mail_savepoint};")
+        try:
+            from .shop_mail import queue_order
+
+            queue_order(int(order_id), conn=conn, now=ts)
+            conn.execute(f"RELEASE SAVEPOINT {mail_savepoint};")
+        except Exception:
+            conn.execute(f"ROLLBACK TO SAVEPOINT {mail_savepoint};")
+            conn.execute(f"RELEASE SAVEPOINT {mail_savepoint};")
+            logger.exception("shop mail for order %s could not be noted", int(order_id))
     _release_fulfillment_savepoint()
     return True, grant_reason, out
 

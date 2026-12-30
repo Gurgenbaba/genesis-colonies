@@ -402,6 +402,14 @@ def run_maintenance_bag(*, force: bool = False, source: str = "embedded_cron") -
         payload["discord_logs"] = {"ok": False, "error": type(exc).__name__}
 
     try:
+        from game.shop_mail import run_shop_mail_tick
+
+        payload["shop_mails"] = run_shop_mail_tick()
+    except Exception as exc:
+        logger.exception("maintenance bag shop mails failed")
+        payload["shop_mails"] = {"ok": False, "error": type(exc).__name__}
+
+    try:
         from game.battle_pass import run_season_tick
 
         payload["season"] = run_season_tick()
