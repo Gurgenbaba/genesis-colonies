@@ -15,10 +15,12 @@ import struct
 import numpy as np
 from mathutils import Euler, Matrix, Vector as V
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 TAU = math.pi * 2
 X90 = math.pi / 2
 SEE_THROUGH = {"glass"}
+STIFF = {"plate", "plate2", "horn", "blk", "met", "core"}  # Panzer, Zaehne und Fassungen biegen sich nicht
 
 
 class Model:
@@ -29,6 +31,15 @@ class Model:
         self.m = Matrix.Identity(4)
         self.r = random.Random(seed)
         self.ground = ground
+        self.bones, self.bind, self.wt = [], {}, None  # Skelett: Knochen, Gewichte je Gruppe, gerade gueltige Regel
+
+    @contextlib.contextmanager
+    def bound(self, fn, stiff=False):
+        """Was hier entsteht, haengt an Knochen: fn(Punkt) -> [(Knochen, Gewicht)]. stiff: jedes Stueck folgt als Ganzes seiner Mitte."""
+        old = self.wt
+        self.wt = (fn, stiff)
+        yield self
+        self.wt = old
 
     # ---- Lage ----
     @contextlib.contextmanager
@@ -77,6 +88,10 @@ class Model:
         self.g += 1
         flip = self.m.determinant() < 0
         w = [self.m @ V(p) for p in verts]
+        if self.wt:
+            fn, stiff = self.wt
+            one = fn(sum(w, V()) / len(w)) if stiff or mat in STIFF else None
+            self.bind[self.g] = (lambda p, one=one: one) if one else fn
         for i, q in enumerate(faces):
             pts = [w[j] for j in (reversed(q) if flip else q)]
             self.f.append((self.part, self.stage, mat, pts, bool(edge and edge[i]), self.g, thr))
@@ -452,6 +467,11 @@ def bake(model, rays=28):
         for p in f[4]:
             near.setdefault((f[6], round(p.x * 300), round(p.y * 300), round(p.z * 300)), []).append(i)
     chunks, cache, gone = {}, {}, 0
+    hot = [p for f in F if f[2] in ("vein", "core") for p in f[4]] if model.bind else []
+    lamps = KDTree(len(hot))
+    for i, p in enumerate(hot):
+        lamps.insert(p, i)
+    lamps.balance()
     for i, f in enumerate(F):
         n0, area = nor[i]
         if area < 1e-9:
@@ -468,22 +488,30 @@ def bake(model, rays=28):
             if k not in cache:
                 cache[k] = look(p + (sum(f[4], V()) / len(f[4]) - p) * 0.04, n0, reach)
             cor.append((p, n, *cache[k]))
-        if f[2] not in SEE_THROUGH and all(c[3] < 0.5 for c in cor) and look(sum(f[4], V()) / len(f[4]), n0, reach)[1] < 0.5:
+        if f[2] not in SEE_THROUGH and not (model.bind and f[2] == "hide") and all(c[3] < 0.5 for c in cor) and look(sum(f[4], V()) / len(f[4]), n0, reach)[1] < 0.5:
             gone += 1
             continue
         ax = max(range(3), key=lambda a: abs(n0[a]))
         ch = chunks.setdefault((f[0], f[1], f[2]), ({}, [], []))
         ids = []
         for (p, n, occ, _), loc in zip(cor, f[3]):
-            key = (round(loc.x, 3), round(loc.y, 3), round(loc.z, 3), round(n.x, 2), round(n.y, 2), round(n.z, 2), ax, f[5])
+            wt = (*two(model.bind[f[6]](loc), f[6]), round(248 * math.exp(-lamps.find(p)[2] / 0.3) * (1 - occ * 0.5) / 8) * 8 if hot else 0) if model.bind else ()  # zuletzt: Schein der Adern auf der Haut
+            key = (round(loc.x, 3), round(loc.y, 3), round(loc.z, 3), round(n.x, 2), round(n.y, 2), round(n.z, 2), ax, f[5], wt[:4])
             if key not in ch[0]:
                 ch[0][key] = len(ch[1])
-                ch[1].append((loc, n, occ, ax, f[5]))
+                ch[1].append((loc, n, occ, ax, f[5], *((wt,) if wt else ())))
             ids.append(ch[0][key])
         for a in range(1, len(ids) - 1):
             if len({ids[0], ids[a], ids[a + 1]}) == 3:
                 ch[2].append((ids[0], ids[a], ids[a + 1]))
     return chunks, gone
+
+
+def two(ws, g):
+    """Die zwei staerksten Knochen, Anteil des ersten in 255steln, dazu eine Kennung der Gruppe (Zerfall)."""
+    ws = sorted(((b, w) for b, w in ws if w > 0.004), key=lambda q: -q[1])[:2]
+    (a, x), (b, y) = ws if len(ws) > 1 else (ws[0], (ws[0][0], 0))
+    return a, b, min(255, round(x / (x + y) * 32) * 8), g * 97 & 255
 
 
 def planes(a):
@@ -494,7 +522,7 @@ def planes(a):
 
 def pack(models, path):
     head, blob = {}, b""
-    for name, (chunks, piv) in models.items():
+    for name, (chunks, piv, *rig) in models.items():
         top = max(abs(c) for ch in chunks.values() for v in ch[1] for c in v[0])
         sc = top / 32767
         L = []
@@ -522,7 +550,12 @@ def pack(models, path):
             blob += (np.round(ox * 127).astype(np.int8)).tobytes() + (np.round(oz * 127).astype(np.int8)).tobytes()
             blob += bytes(min(255, round(v[2] * 255)) for v in new)
             blob += bytes(v[3] | (4 if v[4] else 0) for v in new)
+            if rig and rig[0]:
+                for a in range(5):
+                    blob += bytes(v[5][a] for v in new)
         head[name] = {"s": sc, "p": piv, "c": L}
+        if rig and rig[0]:
+            head[name]["b"] = rig[0]
     h = json.dumps(head, separators=(",", ":")).encode()
     raw = struct.pack("<I", len(h)) + h + blob
     with open(path, "wb") as fh:
