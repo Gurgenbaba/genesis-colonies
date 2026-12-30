@@ -1,5 +1,6 @@
 """GC-V2-WORLD-001: the colony stays light, starts early and is readable on phones."""
 
+import gzip
 import json
 import re
 import shutil
@@ -297,7 +298,7 @@ const out=[];for(const k of ['solar_plant','radar_array','command_center']){cons
 
 
 def _loads(early, answers):
-    code = _between(_js("mesh"), "  async function load(url) {", "\n  function build(L)")
+    code = _between(_js("mesh"), "  async function load(url, fits) {", "\n  function build(L)")
     return _run("""
 const zlib=require('zlib'),pack=()=>new Response(zlib.gzipSync(Buffer.from([2,0,0,0,123,125]))),A={ok:pack,busy:()=>new Response('x',{status:503}),lost:()=>null,none:()=>new Response('x',{status:404})};
 globalThis.window={DecompressionStream,GC_V2_EARLY:{}};const lib={};let n=0,slept=[];const later=globalThis.setTimeout;globalThis.setTimeout=(f,ms)=>{slept.push(ms);return later(f,0)};console.warn=()=>{};
@@ -322,6 +323,13 @@ const E=%s,L=%s;if(E)window.GC_V2_EARLY.u=Promise.resolve(A[E]());globalThis.fet
 )
 def test_models_are_asked_for_a_second_time_but_never_more(early, answers, want):
     assert _loads(early, answers) == want
+
+
+def test_every_start_pack_is_loaded_even_when_the_page_loops_over_them():
+    """live.js calls map(Mesh.load): the second argument is then a number, not a check. City, ships and deck must all arrive."""
+    assert ".map(Mesh.load)" in _js("live")
+    got = _living("""const L=['city','deck','ships'].map(k=>'static/v2/meshes/'+k+'.bin');console.log(JSON.stringify([await Promise.all(L.map(Mesh.load)),['falcon_interceptor','ironclad_frigate','metal_mine'].map(Mesh.has)]))""")
+    assert got == [[True, True, True], [True, True, True]]
 
 
 # ---------- Titan flight: only the picture and the input live in ride.js, the server decides ----------
@@ -461,7 +469,120 @@ return {calls,revive,settle,keep,post,BOX}};
 def test_a_titan_that_failed_to_load_is_fetched_again():
     code = "const titanWait = " + _between(_js("titans"), "const titanWait = ", "\nfunction titan(key")[len("const titanWait = "):]
     got = _run("""
-let now=1e6,mode='throw',calls=0;Date.now=()=>now;globalThis.window={GC_V2_TITANS:{a:'/a.bin'},DecompressionStream:1};const Mesh={load:async()=>{calls++;if(mode==='throw')throw 1;return mode==='ok'}};
+let now=1e6,mode='throw',calls=0;Date.now=()=>now;globalThis.window={GC_V2_TITANS:{a:'/a.bin'},DecompressionStream:1};const titanFits=()=>0,Mesh={load:async()=>{calls++;if(mode==='throw')throw 1;return mode==='ok'}};
 %s
 (async()=>{const out=[];const ask=async()=>out.push([await needTitan('a'),calls]);out.push([await Promise.all([needTitan('a'),needTitan('a')]),calls]);now+=4000;await ask();now+=1500;mode='no';await ask();now+=5000;mode='ok';await ask();now+=9000;await ask();out.push([await needTitan('b'),calls]);console.log(JSON.stringify(out))})()""" % code)
     assert got == [[[False, False], 1], [False, 1], [False, 2], [True, 3], [True, 3], [False, 3]]
+
+
+# ---------- Living titans: one skin over a skeleton, springs instead of stiff parts ----------
+LIVING = """
+const fs=require('fs');globalThis.window=globalThis;globalThis.fetch=async f=>({ok:true,status:200,body:new Blob([fs.readFileSync(f)]).stream()});const pic={getContext:()=>new Proxy({},{get:(_,k)=>k==='createRadialGradient'?()=>({addColorStop(){}}):()=>{},set:()=>true})};
+const TAU=Math.PI*2,X90=TAU/4,C3=c=>new T.Color(c),rng=()=>()=>.4,canvas=(w,h,f)=>{f(pic.getContext(),w);return pic},tex=()=>new T.Texture(),U={noise:{value:null}},Q={l:LEVEL},halo=()=>new T.Sprite(),MAT={};
+for(const k of ['hide','plate','plate2','horn','blk','met','vein','core','shard','shard2','gun','red','cape'])MAT[k]=new T.MeshStandardMaterial();const eater=()=>{const g=new T.Group();g.name='spare';g.userData.tick=()=>{};return g};globalThis.matchMedia=()=>({matches:STILL});globalThis.GC_V2_TITANS={'@KEY@':'static/v2/meshes/titan_@KEY@_2.bin'};
+@MESH@
+@TITANS@
+"""
+
+
+def _living(code, level=1, still=False, key="planet_eater", pre=""):
+    head = LIVING.replace("LEVEL", str(level)).replace("STILL", json.dumps(still)).replace("@MESH@", _js("mesh")).replace("@TITANS@", _js("titans").replace("'use strict';", "", 1))
+    return _run((head + "(async()=>{PRE if(!await needTitan('@KEY@'))throw 1;const o=titan('@KEY@',12),u=o.userData,P=u.parts,B=Object.values(P);" + code + "})()").replace("PRE", pre).replace("@KEY@", key))
+
+
+# Je Titan vier Winkel, die in Ruhe leben muessen
+BEASTS = {"ancient_leviathan": "P.wristR.rotation.z,P.s5.rotation.y,P.neck.rotation.y,P.finR1.rotation.z", "planet_eater": "P.s5.rotation.y,P.s10.rotation.y,P.neck.rotation.y,P.finR1.rotation.z", "void_titan": "P.chest.rotation.x,P.armR1.rotation.x,P.neck.rotation.y,P.legL1.rotation.x", "rogue_ai_nexus": "P.leafT0.quaternion.x,P.eye0.quaternion.x,P.armA0.quaternion.x,P.drone1.position.y*.1"}
+
+
+@pytest.mark.parametrize("key", BEASTS)
+def test_a_living_titan_is_one_skin_and_the_low_setting_gets_a_lighter_one(key):
+    code = """let tris=0,draws=0,bad=0;u.body.traverse(e=>{if(!e.isSkinnedMesh)return;draws++;const a=e.geometry.attributes,n=B.length;tris+=e.geometry.index.count/3;for(let i=0;i<a.position.count;i++)if(a.skinIndex.getX(i)>=n||a.skinIndex.getY(i)>=n||a.skinWeight.array[i*4]+a.skinWeight.array[i*4+1]!==255)bad++});console.log(JSON.stringify({tris,draws,bad,bones:B.length}))"""
+    full, light = _living(code, key=key), _living(code, level=0, key=key)
+    assert full["bad"] == light["bad"] == 0 and full["draws"] <= 12 and light["draws"] <= 12
+    assert light["tris"] <= full["tris"] < 60_000
+
+
+@pytest.mark.parametrize("key", BEASTS)
+def test_a_living_titan_never_jumps_and_never_repeats(key):
+    got = _living("""
+let t=0,top=0,bad=0,who='';const last=new Map(),tick=()=>{t+=1/60;u.tick(t);o.updateMatrixWorld(true);for(const b of B){const q=last.get(b);if(q&&u.mood.dead<.6&&q.angleTo(b.quaternion)>top){top=q.angleTo(b.quaternion);who=Object.keys(P).find(k=>P[k]===b)+' '+t.toFixed(2)}last.set(b,b.quaternion.clone());if(!(b.quaternion.lengthSq()<2))bad++}},none=0;
+for(let i=0;i<300;i++)tick();const L=[];for(let i=0;i<1800;i++){tick();if(i%6===0)L.push([@WATCH@])}
+let near=9;for(let s=30;s<L.length-60;s++){let d=0;for(let i=0;i<60;i++)for(let k=0;k<4;k++)d+=Math.abs(L[i][k]-L[i+s][k]);near=Math.min(near,d/240)}const size=L.reduce((s,q)=>s+q.reduce((a,b)=>a+Math.abs(b),0),0)/L.length/4;
+for(let i=0;i<900;i++){if(i%90===0)u.pose.vx=[1,-1,0][i/90%3];if(i%110===0)u.mood.hit=1;u.mood.hit=Math.max(0,u.mood.hit-.05);u.pose.fire=i%25?Math.max(0,u.pose.fire-.117):1;u.pose.dash=i%200<30?1:0;u.pose.swim=i>400?1:0;u.mood.rage=i>300&&i<600?1:0;u.pose.pow=i>500&&i<560?1:0;tick()}
+for(let i=0;i<=120;i++){u.mood.dead=i/120;tick()}const gone=u.body.scale.x;u.mood.dead=0;const peak=top,most=who;tick();console.log(JSON.stringify({top:peak,who:most,bad,near,size,gone,back:u.body.scale.x}))""".replace("@WATCH@", BEASTS[key]), key=key)
+    assert got["bad"] == 0 and got["top"] < (0.6 if key == "rogue_ai_nexus" else 0.25), f"no joint may leap within one frame, whatever happens: {got['who']}"
+    assert got["near"] > got["size"] * 0.05, "half a minute of rest must not contain the same six seconds twice"
+    assert got["gone"] < 0.01 and got["back"] > 0.9, "a titan that died comes back whole"
+
+
+def test_the_turn_travels_from_the_head_to_the_tail_and_calm_means_calm():
+    code = """let t=0;const tick=n=>{for(let i=0;i<n;i++){t+=1/60;u.tick(t)}};u.pose.swim=1;tick(600);const swing=[];for(let i=0;i<600;i++){tick(1);swing.push(P.s10.rotation.y)}const amp=Math.max(...swing)-Math.min(...swing);
+const m=u.mind,at=k=>m.lag.x[k];u.pose.vx=1;tick(8);console.log(JSON.stringify({amp,first:at(1),mid:at(7),end:at(14)}))"""
+    lively, calm = _living(code), _living(code, still=True)
+    assert lively["first"] > lively["mid"] > lively["end"]
+    assert calm["amp"] < lively["amp"] * 0.6
+
+
+def test_the_blow_starts_in_the_hips_and_ends_in_the_blade():
+    got = _living("""let t=0;const tick=()=>{t+=1/240;u.tick(t)};u.pose.swim=1;for(let i=0;i<1200;i++)tick();u.mind.next=99;u.mind.side=-1;const L=['hips','belly','chest','armL1'],top=L.map(()=>0),at=L.map(()=>0),was=L.map(k=>P[k].quaternion.clone());u.pose.cut=1;let swing=0;const q0=P.armL1.quaternion.clone();
+for(let i=0;i<72;i++){u.pose.cut=Math.max(0,u.pose.cut-.01);tick();L.forEach((k,j)=>{const v=was[j].angleTo(P[k].quaternion);if(i>20&&v>top[j]){top[j]=v;at[j]=i}was[j].copy(P[k].quaternion)});swing=Math.max(swing,q0.angleTo(P.armL1.quaternion))}console.log(JSON.stringify({at,swing}))""", key="void_titan")
+    assert got["at"] == sorted(got["at"]) and got["at"][0] < got["at"][-1], "the force runs from the hips through the trunk into the arm"
+    assert got["swing"] > 0.9
+
+
+def test_the_machine_moves_in_strokes_and_its_drones_come_home():
+    got = _living("""let t=0;const tick=n=>{for(let i=0;i<n;i++){t+=1/60;u.tick(t)}},m=u.mind;tick(60);m.next=99;m.act=null;const at=()=>P.leafT0.quaternion.x,L=[];let goal=0;m.servo('probe',0,.5);for(let i=0;i<90;i++){tick(1);L.push(m.servo('probe',1,.5))}
+let far=0,home=0;const D=[1,2,3].map(i=>P['drone'+i]),H=D.map(b=>m.rest.get(b));let away=0;for(let i=0;i<3600;i++){tick(1);D.forEach((b,k)=>{const q=b.position.distanceTo(H[k]);far=Math.max(far,b.position.length());if(q>1.5)away|=1<<k;else if(away>>k&1)home|=1<<k})}
+console.log(JSON.stringify({low:Math.min(...L),end:L.at(-1),ring:Math.max(...L),far,away,home}))""", key="rogue_ai_nexus")
+    assert -0.06 < got["low"] < -0.01, "a short run-up against the direction"
+    assert 1 < got["ring"] < 1.05 and got["end"] == 1, "locks in, trembles briefly and then stands still"
+    assert got["away"] == got["home"] == 7 and got["far"] < 11
+
+
+def test_the_wing_beat_carries_the_leviathan():
+    got = _living("""let t=0;const m=u.mind,dt=1/120,L=[];for(let i=0;i<9600;i++){t+=dt;m.next=99;u.tick(t);if(i>600)L.push([m.ph,m.rest0>0,P.wingR.rotation.z,m.S.FR[0],m.S.lift[1],P.neck.rotation.x,m.S.lift[0]])}
+let down=0,up=0,rise=0,sink=0,fold=[0,0],n=[0,0],glide=0;for(let i=1;i<L.length;i++){const a=L[i-1],b=L[i],v=(b[2]-a[2])/dt;if(b[1]){glide++;continue}const k=b[0]<.56?0:1;fold[k]+=b[3];n[k]++;if(k===0)down=Math.min(down,v);else up=Math.max(up,v);if(b[0]>.1&&b[0]<.4)rise=Math.max(rise,b[4]);if(b[0]>.65&&b[0]<.95)sink=Math.min(sink,b[4])}
+console.log(JSON.stringify({down,up,rise,sink,fold:[fold[0]/n[0],fold[1]/n[1]],times:n,glide:glide/L.length}))""", key="ancient_leviathan")
+    assert got["down"] < -1 and got["rise"] > 0.5 and got["sink"] < -0.3, "the body rises under the downstroke and sinks while the wings lift"
+    assert got["fold"][1] > got["fold"][0] * 1.5 and got["times"][1] < got["times"][0], "the upstroke is folded and shorter"
+    assert 0.1 < got["glide"] < 0.6, "it glides between the strokes"
+
+
+@pytest.mark.parametrize("key", BEASTS)
+def test_a_model_of_another_version_counts_as_not_loaded(key):
+    """A page that was open during an update pairs its code with the wrong file: old files keep their old names, and new code never touches them."""
+    meshes = ROOT / "static" / "v2" / "meshes"
+    old = gzip.decompress((meshes / f"titan_{key}.bin").read_bytes())
+    head = json.loads(old[4 : 4 + int.from_bytes(old[:4], "little")])
+    assert "b" not in head[key] or not head[key]["b"], "the file without a number stays what open pages expect: no skeleton"
+    assert '"_2.bin"' in (ROOT / "templates" / "v2_world.html").read_text(encoding="utf-8").split("GC_V2_TITANS")[1]
+    got = _living("", key=key, pre="""GC_V2_TITANS['@KEY@']='static/v2/meshes/titan_@KEY@.bin';console.warn=()=>{};const ok=await needTitan('@KEY@'),z=titan('@KEY@',9);z.userData.tick(1);z.userData.mood.rage=1;z.userData.tick(2);freeTitans(z);console.log(JSON.stringify([ok,Mesh.has('@KEY@'),z.children.length,z.children[0].name,!!z.userData.body]));return;""")
+    assert got == [False, False, 1, "spare", False]
+
+
+def test_a_loaded_model_without_a_skeleton_still_leaves_a_spare_body():
+    """Loaded past the format check (as the start page once did): the scene around the titan must go on."""
+    got = _living("", pre="""console.warn=()=>{};const ok=await Mesh.load('static/v2/meshes/titan_ancient_leviathan.bin'),z=titan('ancient_leviathan',9);z.userData.tick(1);freeTitans(z);console.log(JSON.stringify([ok,Mesh.has('ancient_leviathan'),z.children[0].name,minds.length]));return;""", key="ancient_leviathan")
+    assert got == [True, True, "spare", 0]
+
+
+def test_the_start_page_flies_the_same_leviathan_as_the_game():
+    gate = (ROOT / "templates" / "partials" / "v2_gate_scripts.html").read_text(encoding="utf-8")
+    assert 'mesh("titan_ancient_leviathan_2")' in gate and 'mesh("titan_ancient_leviathan")' not in gate
+    assert "Mesh.load(cfg.meshes.titan, titanFits('ancient_leviathan'))" in _js("gate-start")
+
+
+def test_numbers_in_shader_text_are_written_as_floats():
+    assert "*${(+m.userData.vein).toFixed(2)};" in _js("space"), "GLSL has no vec3 * int"
+
+
+def test_a_failing_titan_takes_nothing_down_with_it():
+    got = _living("""console.warn=()=>{};const fit=u.fit=new T.Group();u.body.add(fit);u.tick(1);TITAN.planet_eater=()=>{throw new Error('broken')};u.tick(2);u.tick(3);u.pose.fire=1;u.mood.hit=1;const z=titan('planet_eater',9);z.userData.tick(1);console.log(JSON.stringify([o.children.map(e=>e.name),fit.parent===o,z.children[0].name,minds.length]))""")
+    assert got[0][0] == "spare" and got[1] and got[2] == "spare" and got[3] == 0
+
+
+def test_a_flight_hands_its_titans_back():
+    got = _living("""const s=new T.Scene(),arena=new T.Group(),z=titan('planet_eater',9),far=titan('planet_eater',9);s.add(arena);arena.add(o,z);s.add(far);let gone=0;for(const m of minds)m.bones.dispose=()=>gone++;const n=minds.length;freeTitans(arena);console.log(JSON.stringify([n,minds.length,gone,minds[0].o.parent===far]))""")
+    assert got == [3, 1, 2, True]
+    ride, world = _js("ride"), _js("world")
+    assert "R = null; freeTitans(r.g);" in ride and "R.g.remove(g); freeTitans(g);" in ride and "freeTitans(col.lev)" in world and "freeTitans(old); Halls.gone(old)" in world

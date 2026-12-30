@@ -35,7 +35,7 @@ else:
         t = time.time()
         m = mod.make(name)
         chunks, gone = kit.bake(m)
-        out[name] = ({k: (None, [(tuple(v[0]), tuple(v[1]), *v[2:]) for v in c[1]], c[2]) for k, c in chunks.items()}, m.piv)
+        out[name] = ({k: (None, [(tuple(v[0]), tuple(v[1]), *v[2:]) for v in c[1]], c[2]) for k, c in chunks.items()}, m.piv, m.bones)
         print(f"MESH {name:22} {sum(len(c[2]) for c in chunks.values()):6} Dreiecke  verdeckt {gone:5}  {time.time() - t:.1f}s", flush=True)
     if share:
         with open(tmp(share[0]), "wb") as fh:
@@ -43,8 +43,9 @@ else:
 if not names or share and share[0] == "merge":
     path = os.path.join(HERE, "..", "..", "static", "v2", "meshes", which + ".bin")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    # Titanen einzeln: jede Seite laedt nur den, den sie zeigt
-    for path, part in [(path.replace(which + ".bin", f"titan_{k}.bin"), {k: v}) for k, v in out.items()] if which == "titans" else [(path, out)]:
+    # Titanen einzeln: jede Seite laedt nur den, den sie zeigt. Neues Format = neue Nummer im Namen, denn offene Seiten holen
+    # weiter die alte Datei; titan_<name>.bin ohne Nummer (Stand vor den Skeletten) darf erst mit der uebernaechsten Version weg
+    for path, part in [(path.replace(which + ".bin", f"titan_{k}_2.bin"), {k: v}) for k, v in out.items()] if which == "titans" else [(path, out)]:
         raw = kit.pack(part, path)
-        tris = sum(len(c[2]) for ch, _ in part.values() for c in ch.values())
+        tris = sum(len(c[2]) for ch, *_ in part.values() for c in ch.values())
         print(f"MESH {os.path.basename(path)}: {tris} Dreiecke, {raw / 1024:.0f} KB roh, {os.path.getsize(path) / 1024:.0f} KB gepackt")

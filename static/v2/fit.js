@@ -4,10 +4,10 @@ const Fit = (() => {
   const P = Math.PI, X90 = P / 2;
   // gun: x, y, z, Groesse; hull: x, y, z, Neigung, Breite, Laenge; drive: x, y, z, Groesse; core: x, y, z, Groesse; ring: Radius, y, z; low: x, y, z
   const AT = {
-    ancient_leviathan: { gun: [[0, 3.3, .2, .62]], hull: [[0, 2.5, -5.4, .16, 2.1, 2.2], [0, 3.2, -3.1, .16, 2.4, 2], [1.75, 1.2, -1.4, 0, 1.5, 3.4, -1.05], [-1.75, 1.2, -1.4, 0, 1.5, 3.4, 1.05]], drive: [[1.7, -.9, 3.4, 1], [-1.7, -.9, 3.4, 1]], core: [0, 2.9, 3.4, .95], ring: [5.6, .2, -1.6], low: [0, -2.4, -1.8] },
-    planet_eater: { gun: [[0, 3.5, -1.6, .66]], hull: [[0, 3.8, -8, .03, 2.4, 2.4], [0, 3.6, -5.2, -.12, 2.7, 2.4], [2.3, 1.2, -3, 0, 1.6, 3.6, -1.1], [-2.3, 1.2, -3, 0, 1.6, 3.6, 1.1]], drive: [[2.1, -1.2, 3.8, 1.15], [-2.1, -1.2, 3.8, 1.15]], core: [0, 2.7, 2.2, 1.05], ring: [6.2, .2, -2.6], low: [0, -4.2, -.6] },
+    ancient_leviathan: { gun: [[0, 3.3, .2, .62]], hull: [[0, 2.5, -5.4, .16, 2.1, 2.2], [0, 3.2, -3.1, .16, 2.4, 2], [1.75, 1.2, -1.4, 0, 1.5, 3.4, -1.05], [-1.75, 1.2, -1.4, 0, 1.5, 3.4, 1.05]], drive: [[1.7, -.9, 3.4, 1], [-1.7, -.9, 3.4, 1]], core: [0, 2.1, 3.4, .95], ring: [5, -.2, 1.2], low: [0, -2.4, -1.8] },
+    planet_eater: { gun: [[0, 3.5, -1.6, .66]], hull: [[0, 3.8, -8, .03, 2.4, 2.4], [0, 3.6, -5.2, -.12, 2.7, 2.4], [2.3, 1.2, -3, 0, 1.6, 3.6, -1.1], [-2.3, 1.2, -3, 0, 1.6, 3.6, 1.1]], drive: [[2.1, -1.2, 3.8, 1.15], [-2.1, -1.2, 3.8, 1.15]], core: [0, 2.7, 2.2, 1.05], ring: [5.6, -.1, .4], low: [0, -2.7, -.6] },
     rogue_ai_nexus: { gun: [[0, 4.4, .4, .7]], hull: [[0, 2.6, -4.3, .75, 2.8, 2.2], [3.5, 1.7, -1.6, 0, 2, 3, -1.05], [-3.5, 1.7, -1.6, 0, 2, 3, 1.05], [0, 2.7, 4, -.75, 2.8, 2.2]], drive: [[2, -1.2, 4.2, 1.2], [-2, -1.2, 4.2, 1.2]], core: [0, 1.4, 4.9, 1.15], ring: [7.4, .3, 0], low: [0, -4.6, .4] },
-    void_titan: { gun: [[4.7, 4.3, .2, .5], [-4.7, 4.3, .2, .5]], hull: [[0, 2.2, -1.9, 1.45, 3, 2.4], [3.6, 3.9, .1, 0, 1.9, 2.2, -.5], [-3.6, 3.9, .1, 0, 1.9, 2.2, .5], [0, .1, -1.6, 1.5, 2.2, 1.8]], drive: [[1.5, 1.6, 1.9, 1.05], [-1.5, 1.6, 1.9, 1.05]], core: [0, 3.6, 2.2, 1], ring: [6.8, .4, 0], low: [0, -1.9, 1.7] },
+    void_titan: { gun: [[4.5, 6.1, .3, .5], [-4.5, 6.1, .3, .5]], hull: [[0, 2.2, -1.9, 1.45, 3, 2.4], [4.6, 5.7, .1, 0, 1.9, 2.2, -.5], [-4.6, 5.7, .1, 0, 1.9, 2.2, .5], [0, .1, -1.6, 1.5, 2.2, 1.8]], drive: [[1.5, 1.6, 1.9, 1.05], [-1.5, 1.6, 1.9, 1.05]], core: [0, 3.6, 2.2, 1], ring: [6.8, .4, 0], low: [0, -1.9, 1.7] },
   };
   const SLOT = { twin_cannon: 'gun', beam_lance: 'gun', missile_rack: 'gun', armor_plates: 'hull', shield_ring: 'hull', repair_drones: 'hull', thrusters: 'drive', phase_fins: 'drive', storm_reactor: 'core', salvage_magnet: 'core' }, GUNS = { twin_cannon: 'slug_launcher', beam_lance: 'ion_bastion', missile_rack: 'flak_array' };
   const cache = {}, kit = (id, f) => (cache[id] ??= (() => { const k = new Kit(); f(k); const o = k.build(false); o.traverse(e => { if (e.geometry) e.geometry.userData.keep = 1; }); return o; })()).clone();
@@ -29,6 +29,6 @@ const Fit = (() => {
   function mount(t, mods) {
     const u = t.userData, body = u.body, A = AT[u.key]; if (!body || !A) return t; if (u.fit) body.remove(u.fit); const g = u.fit = new T.Group(), F = []; g.name = 'fit'; for (const id of Object.values(mods || {})) { const f = GUNS[id] ? MAKE.gun(g, A, id) : MAKE[id]?.(g, A); if (f) F.push(f); } body.add(g); u.wear = (q, v) => F.forEach(f => f(q, v)); u.wear(0, 0); return t;
   }
-  const muzzle = (t, i, out) => { const A = AT[t.userData.key], [x, y, z, s] = A.gun[i % A.gun.length]; t.userData.fit.updateWorldMatrix(true, false); return t.userData.fit.localToWorld(out.set(x, y + 1.6 * s, z - 3 * s)); };
+  const muzzle = (t, i, out) => { if (!t.userData.fit) return out.copy(t.position); /* Ersatzkoerper traegt keine Teile */ const A = AT[t.userData.key], [x, y, z, s] = A.gun[i % A.gun.length]; t.userData.fit.updateWorldMatrix(true, false); return t.userData.fit.localToWorld(out.set(x, y + 1.6 * s, z - 3 * s)); };
   return { mount, need, muzzle, SLOT };
 })();
