@@ -518,3 +518,5 @@ innerWidth=1280;innerHeight=800;toggle(true);fold();out.desk=wide;out.kept=saved
     assert re.search(r"#jobs\.open \[data-job\] span\{[^}]*white-space:normal", css)
     assert re.search(r"#deck \.bar h2\{flex:1 0[^}]*white-space:normal", css), "a long title takes two lines, it is not cut"
     assert "#deck .foot .go{flex:0 1 auto;max-width:100%;white-space:normal}" in css
+    assert re.search(r"\.tag\.big:not\(\.node,\.cell\) span\{[^}]*white-space:normal", css), "a long name on the map wraps"
+    assert "#deck .foot:has(.go~.go~.go) .go{flex:1 1 40%;" in css, "four buttons share two rows, the boards stay free"
