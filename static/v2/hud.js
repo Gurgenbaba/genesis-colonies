@@ -177,7 +177,7 @@ const Hud = (() => {
   // ---------- Zurueck-Taste und Wischen am Handy: schliesst zuerst, was offen ist, statt das Spiel zu verlassen ----------
   // Je offener Ebene liegt ein Eintrag im Verlauf. Gezaehlt wird am Bild, so macht jedes Fenster mit, ohne davon zu wissen.
   const LAYERS = ['dialog[open]', '#menu:not([hidden])', 'body.paged', 'body.film', 'body.ride', '#duel:not([hidden])', '#sheet:not([hidden])', '#room.on', '#boss:not([hidden])', '#pop:not([hidden])', '#deck:not([hidden])', '#deck:not([hidden])>.side', '#deck:not([hidden])>.prize'];
-  const root = history.state?.gc | 0, windows = () => LAYERS.filter(q => document.querySelector(q)).length; let step_ = root, sky = '', leap = 0, gone = false;
+  let root = history.state?.gc | 0; const windows = () => LAYERS.filter(q => document.querySelector(q)).length; let step_ = root, sky = '', leap = 0, gone = false;
   const depth = () => { const v = document.body.dataset.v; if (v !== 'hall') sky = v; return root + windows() + (sky === 'system' || sky === 'orbit' ? 1 : 0); };
   function trail() {
     if (!C || gone || Date.now() < leap) return; const n = depth(); if (step_ > n) { leap = Date.now() + 1500; return history.go(n - step_); } while (step_ < n) history.pushState({ gc: ++step_ }, '');
@@ -186,7 +186,7 @@ const Hud = (() => {
     const d = document.querySelector('dialog[open]'); if (d) { const x = d.querySelector('[data-close]'); x ? x.click() : d.close(); } else if (windows()) document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); else $('#nav [data-v=colony]')?.click();
   }
   addEventListener('popstate', ev => {
-    step_ = ev.state?.gc | 0; if (leap) { leap = 0; return; } if (!C) return;
+    step_ = ev.state?.gc | 0; root = Math.min(root, step_); /* nach Neuladen in der Tiefe: Eintraege von vorher nie neu anlegen, sonst kommt man nicht mehr hinaus */ if (leap) { leap = 0; return; } if (!C) return;
     for (let i = 0; i < 9; i++) { const n = depth(); if (n <= Math.max(step_, root)) break; shut(); if (depth() >= n) break; }
   });
   addEventListener('pagehide', () => { gone = true; }); addEventListener('pageshow', () => { gone = false; }); document.addEventListener('click', () => setTimeout(trail, 0));

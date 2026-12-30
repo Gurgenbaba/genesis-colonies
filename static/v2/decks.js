@@ -332,7 +332,7 @@ async function open(key, arg) {
 }
 // Ohne Netz ging der Raum nicht auf: kommt es gleich wieder, geht er von selbst auf, solange der Spieler nichts anderes begonnen hat
 function again(key, arg, my) {
-  if (navigator.onLine) return; const till = Date.now() + 30000; addEventListener('online', () => { if (run === my && Date.now() < till && !document.body.matches('.in,.paged,.ride,.film')) open(key, arg); }, { once: true });
+  if (navigator.onLine) return; const till = Date.now() + 30000; addEventListener('online', () => { if (run === my && Date.now() < till && !document.body.matches('.in,.paged,.ride,.film,:has(#menu:not([hidden]))')) open(key, arg); }, { once: true });
 }
 // Geruest: Titel, Reiter und leerer Raum stehen schon, waehrend die Daten unterwegs sind
 function shell() { const d = D, v = d.view; d.view = { items: [], head: v?.head || [], tabs: v?.tabs || [], title: v?.title, reload: v?.reload, scene: d.def.scene, tint: d.def.tint, skel: true }; d.map = {}; d.pages = 1; sum = ''; scenery({ key: `${d.key}/${d.tab}/${d.def.scene}/0`, scene: d.def.scene, tint: d.def.tint, items: [], page: 0, land: C.land(), bare: true }, 'bare'); hud(); }

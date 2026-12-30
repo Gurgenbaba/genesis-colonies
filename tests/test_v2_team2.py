@@ -470,6 +470,20 @@ def test_back_key_closes_what_is_open_before_it_leaves_the_game():
     assert out == [2, "zu #sheet:not([hidden])", "zu #room.on", 0, "verlassen", 2, "zu #deck:not([hidden])", "system", "colony", 0, 1, 0, "pause", 1]
 
 
+def test_back_key_leaves_the_game_after_a_reload_deep_inside():
+    """Reloaded with two old entries below: each back press goes one step down and none of them is put back."""
+    code = cut("hud.js", "const LAYERS = ", "document.addEventListener('click', () => setTimeout(trail, 0));")
+    out = run_js("""
+    let open=[],pop,o=[];const stack=[null,{gc:1},{gc:2}];let pos=2;
+    const history={get state(){return stack[pos]},pushState(s){stack.length=++pos;stack.push(s)},go(n){pos+=n;queueMicrotask(()=>pop({state:stack[pos]}))}};
+    const $=()=>null,addEventListener=(k,f)=>{if(k==='popstate')pop=f};class KeyboardEvent{constructor(k,x){this.key=x.key}}
+    const document={querySelector:q=>open.includes(q)?{}:null,addEventListener(){},body:{dataset:{v:'colony'},dispatchEvent(){o.push('zu '+open.pop())}}};let C={};
+    """ + code + """
+    const back=async()=>{if(!pos){o.push('verlassen');return}pos--;pop({state:stack[pos]});await null;trail();trail()},say=()=>o.push(pos);
+    (async()=>{trail();say();open=['#room.on'];trail();say();await back();say();await back();say();await back();say();await back();console.log(JSON.stringify(o))})()""")
+    assert out == [2, 3, "zu #room.on", 2, 1, 0, "verlassen"]
+
+
 def test_hall_opens_by_itself_when_the_network_is_back():
     code = cut("decks.js", "function again(key, arg, my) {", "\n}\n") + "\n}"
     out = run_js("""
