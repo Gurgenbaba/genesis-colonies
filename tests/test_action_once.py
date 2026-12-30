@@ -176,3 +176,54 @@ def test_the_number_still_counts_after_switching_the_colony(act):
     conn.close()
     again = p.send("n1").get_json()
     assert again["ok"] and again["replayed"] is True and p.done() == 1
+
+
+@pytest.mark.parametrize("kind", ["shipyard", "defense"])
+def test_looking_at_a_queue_writes_nothing(game, kind):  # noqa: F811
+    """Unchanged times are not written again: on PostgreSQL those row locks deadlocked with a build."""
+    from game.defense import list_defense_queue_rows, sync_defense_queue_finish_times
+    from game.shipyard_queue import list_shipyard_queue_rows, sync_shipyard_queue_finish_times
+
+    p, (url, order, *_rest) = game.player(ships=100), ACTIONS[kind]
+    conn = db()
+    cur = conn.cursor()
+    _grant_ship_test_prereqs(cur, p.home, p.uid)
+    cur.execute("UPDATE planet_buildings SET orbital_shipyard = 5, defense_factory = 5 WHERE planet_id = ?;", (p.home,))
+    cur.execute(RES, (400000, 400000, p.uid))
+    conn.commit()
+    set_active_planet_id(p.uid, p.home, conn=conn)
+    conn.commit()
+    client = p.login()
+    for amount in (30, 20, 10):
+        assert client.post(url, json={**order, "amount": amount}).get_json()["ok"]
+    conn.commit()
+    rows = lambda: (list_shipyard_queue_rows if kind == "shipyard" else list_defense_queue_rows)(p.home, conn=conn)
+    sync = (lambda c: sync_shipyard_queue_finish_times(p.home, 5, conn=c)) if kind == "shipyard" else (lambda c: sync_defense_queue_finish_times(p.home, conn=c))
+    before = rows()
+    assert len(before) == 3
+    writes = []
+
+    class Watch:
+        def __init__(self, inner):
+            self.inner = inner
+
+        def __getattr__(self, name):
+            return getattr(self.inner, name)
+
+        def cursor(self):
+            return Watch(self.inner.cursor())
+
+        def execute(self, sql, params=()):
+            if sql.lstrip().upper().startswith(("UPDATE", "INSERT", "DELETE")):
+                writes.append(sql)
+            return self.inner.execute(sql, params)
+
+    sync(Watch(conn))
+    assert writes == [] and rows() == before
+    # A real shift still reaches the jobs behind.
+    table = f"{kind}_queue"
+    conn.execute(f"UPDATE {table} SET started_at = started_at + 500, finish_at = finish_at + 500 WHERE id = ?;", (int(before[2]["id"]),))
+    sync(Watch(conn))
+    assert len(writes) == 1 and abs(float(rows()[2]["finish_at"]) - float(before[2]["finish_at"])) < 1
+    conn.rollback()
+    conn.close()
