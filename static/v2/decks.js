@@ -383,7 +383,7 @@ function draw(keep) {
   if (!D.begun) { D.begun = true; wish = v.focus || null; } D.view = v; D.map = Object.fromEntries(v.items.map(i => [i.id, i])); if (D.item && !D.map[D.item]) { D.item = null; World.blur(); document.body.classList.remove('look'); }
   const look = JSON.stringify([form = stamp(), v.scene, v.tint, v.emblem, v.drag, v.land, v.tree, v.tall, D.page, L.length, v.items.map(i => [...LOOKS.map(k => i[k]), !!i.voice, v.scene === 'podium' && i.value, ...(v.scene === 'bridge' ? [i.name, i.sub, i.text] : [])])]);
   sum = all; hud(keep); /* erst Kopf und Fuss, dann weiss der Raum, wie viel Platz bleibt */
-  scenery({ key: `${D.key}/${D.tab}/${v.scene}/${D.page}`, scene: v.scene, tint: v.tint, items: v.items, page: D.page, emblem: v.emblem, drag: v.drag, land: v.land, tree: v.tree, tall: v.tall, tabs: v.tabs?.length }, look); const it = D.item && D.map[D.item]; if (it) fill(it);
+  scenery({ key: `${D.key}/${D.tab}/${v.scene}/${D.page}`, scene: v.scene, tint: v.tint, items: L.length ? v.items.map(i => /^model:/.test(i.img) && !Gear.ready(Gear.of(i.img)) ? { ...i, img: '' } : i) : v.items /* ein Modell, das noch laedt, ist keine Bildadresse */, page: D.page, emblem: v.emblem, drag: v.drag, land: v.land, tree: v.tree, tall: v.tall, tabs: v.tabs?.length }, look); const it = D.item && D.map[D.item]; if (it) fill(it);
 }
 // Raum aufbauen. Laeuft der Flug dorthin noch, bekommt er die neuen Dinge mit; ein leer betretener Raum fuellt sich ohne zweiten Flug.
 function scenery(spec, look) {

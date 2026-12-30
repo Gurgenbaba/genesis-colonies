@@ -590,9 +590,9 @@ def test_a_flight_hands_its_titans_back():
 
 # ---------- Round 4: long play and weak phones ----------
 LOSS = """
-const clock={t:0},perf={now:()=>clock.t},mem={},L=[];let shown='visible',reloads=0,given=0,drops=0,halts=0,hash=null,timers=[];
-const page=(view,deck)=>{const on={},cvs={},cls=new Set(['off']);const document={get visibilityState(){return shown},addEventListener:(k,f)=>(on[k]??=[]).push(f),removeEventListener:(k,f)=>{on[k]=on[k].filter(e=>e!==f)},getElementById:()=>({classList:{remove:k=>cls.delete(k)}}),querySelector:q=>({click:()=>L.push(q)})},
- performance=perf,sessionStorage={getItem:k=>mem[k]??null,setItem:(k,v)=>{mem[k]=String(v)},removeItem:k=>{delete mem[k]}},Q={drop:()=>drops++},Ride={halt:()=>halts++},Decks={key:deck},cb={lost:()=>given++},history={state:7,replaceState:(s,_,u)=>{hash=[s,u]}},location={pathname:'/v2',hash:'',reload:()=>reloads++},setTimeout=f=>timers.push(f);let paused=false;
+const clock={t:0},perf={now:()=>clock.t},mem={},L=[];let shown='visible',reloads=0,given=0,drops=0,halts=0,hash=null,timers=[],locked='',gc=0,coord='',tabOn='';const win={name:''},pop=[],deny=k=>{if(locked.includes(k))throw new Error('storage')};
+const page=(view,deck)=>{const on={},cvs={},cls=new Set(['off']);const document={get visibilityState(){return shown},addEventListener:(k,f)=>(on[k]??=[]).push(f),removeEventListener:(k,f)=>{on[k]=on[k].filter(e=>e!==f)},getElementById:k=>k==='coord'?{get value(){return coord},set value(v){coord=v},dispatchEvent:e=>L.push(e.type+' '+coord)}:{classList:{remove:k=>cls.delete(k)}},querySelector:q=>q.startsWith('#deck')?tabOn?{dataset:{deckTab:tabOn}}:null:{click:()=>L.push(q)}},
+ window=win,performance=perf,Event=class{constructor(t){this.type=t}},sessionStorage={getItem:k=>{deny('r');return mem[k]??null},setItem:(k,v)=>{deny('w');mem[k]=String(v)},removeItem:k=>{deny('r');delete mem[k]}},addEventListener=(k,f)=>pop.push(f),removeEventListener=(k,f)=>{const i=pop.indexOf(f);if(i>=0)pop.splice(i,1)},Q={drop:()=>drops++},Ride={halt:()=>halts++},Decks={key:deck},cb={lost:()=>given++},history={get state(){return gc?{gc}:null},replaceState:(s,_,u)=>{hash=[s,u]},go:n=>{gc+=n;L.push('go '+n);pop.slice().forEach(f=>f({stopImmediatePropagation:()=>L.push('quiet')}))}},location={pathname:'/v2',hash:'',reload:()=>reloads++},setTimeout=f=>timers.push(f);let paused=false;
 %s
 guard({addEventListener:(k,f)=>{cvs[k]=f}});return {lose:()=>{cvs.webglcontextlost({preventDefault(){}});const n=timers.length;timers.splice(0).forEach(f=>f());return n},see:v=>{shown=v;(on.visibilitychange||[]).slice().forEach(f=>f());timers.splice(0).forEach(f=>f())},back,cls,paused:()=>paused}};
 """
@@ -616,9 +616,38 @@ const L3=[];for(let i=0;i<3;i++){const p=page('colony');clock.t+=8000;p.lose();L
 def test_a_lost_picture_waits_behind_the_curtain_and_comes_back_in_place():
     got = _loss("""const a=page('hall','hangar');clock.t=2e5;const n=a.lose();a.lose();const hall=[n,reloads,a.cls.size,a.paused(),halts,hash,mem.gc_v2_back??null];
 const b=page('system');shown='hidden';clock.t=4e5;b.lose();const hid=reloads;b.see('visible');b.see('visible');const c=page('colony');c.back();c.back();console.log(JSON.stringify([hall,hid,reloads,L,mem.gc_v2_back??null]))""")
-    assert got[0] == [1, 1, 0, True, 1, [7, "/v2#hangar"], None]
+    assert got[0] == [1, 1, 0, True, 1, [None, "/v2#hangar"], None]
     assert got[1:3] == [1, 2], "nothing is loaded while nobody looks, and only once after that"
     assert got[3] == ['#nav [data-v="system"]'] and got[4] is None
+
+
+@pytest.mark.parametrize("locked", ["rw", "w"])
+def test_a_browser_without_storage_does_not_reload_for_ever(locked):
+    """Blocked (reading and writing throw) or full (only writing throws): 28 loads in 45 s before."""
+    got = _loss("locked=%s;mem.gc_v2_lost='0';const R=[];for(let i=0;i<3;i++){const p=page('colony');clock.t+=8000;p.lose();R.push([reloads,given])}const n=win.name;{const p=page('system');coord='3:57';clock.t+=200000;p.lose()}const q=page('colony');q.back();q.back();const full=win.name;locked='';{const p=page('colony');clock.t+=200000;p.lose()}console.log(JSON.stringify([R,n,reloads,L,full,win.name]))" % json.dumps(locked))
+    assert got[0] == [[1, 0], [2, 0], [2, 1]] and "gc_v2_lost" in got[1]
+    assert got[2] == 4 and got[3] == ["change 3:57"], "the way back works without storage too, once"
+    assert "gc_v2_back" not in got[4] and got[5] == "", "with storage back the window name is given back"
+
+
+def test_the_way_back_knows_the_system_the_tab_and_leaves_no_dead_steps():
+    got = _loss("""coord='3:57';gc=2;{const p=page('system');clock.t=2e5;p.lose()}const after=[gc,reloads,hash];coord='3:50';const c=page('colony');c.back();
+gc=1;tabOn='void_titan';{const p=page('hall','hangar');clock.t=4e5;p.lose()}const tab=hash;tabOn='a/b c';{const p=page('hall','shop');clock.t=6e5;p.lose()}console.log(JSON.stringify([after,L,tab,hash,gc,pop.length]))""")
+    assert got[0] == [0, 1, None] and got[1] == ["go -2", "quiet", "change 3:57", "go -1", "quiet"]
+    assert got[2] == [None, "/v2#hangar/void_titan"] and got[3] == [None, "/v2#shop"] and got[4:] == [0, 0]
+
+
+def test_no_place_paints_in_half_precision_without_asking():
+    world, space = _js("world"), _js("space")
+    assert "Q.half = post.kind.type;" in world and "HalfFloatType" not in world and "type: Q.half ?? T.HalfFloatType" in space
+    got = _run("const Q={half:T.UnsignedByteType},r={getRenderTarget:()=>null,setRenderTarget(){},clear(){},render(){},compile(){}};%s\nconst g=glow();g._setSize(64);const t=g._allocateTargets();console.log(JSON.stringify([t.texture.type===Q.half,g._pingPongRenderTarget.texture.type===Q.half]))" % _between(world, "const glow = () => blur ??=", " // einer fuer").replace("const glow", "let blur=null;const glow"))
+    assert got == [True, True]
+
+
+def test_a_model_that_is_still_loading_is_no_picture_address():
+    code = _between(_js("decks"), "items: L.length ?", " /* ein Modell")
+    got = _run("const L=[1],Gear={of:u=>/^model:/.test(u)?u.slice(6):null,ready:k=>k==='there'},v={items:[{id:1,img:'model:far'},{id:2,img:'model:there'},{id:3,img:'/static/img/a.webp'},{id:4}]};console.log(JSON.stringify(({%s}).items.map(i=>i.img??null)))" % code)
+    assert got == ["", "model:there", "/static/img/a.webp", None]
 
 
 def test_a_flight_counts_from_its_countdown_on():
@@ -666,7 +695,7 @@ let n=0,top=0;for(let i=0;i<x.count;i+=3){const q=[0,1,2].map(k=>arm(x.getX(i+k)
 
 def test_an_opened_titan_fills_the_free_space_on_a_phone():
     """On the shelf it is a few pixels tall; the opened window showed it just as small between the bars."""
-    got = _run("""const V=new T.Vector3(),cam={aspect:2.16};%s
+    got = _run("""const V=new T.Vector3(),cam={aspect:2.16},H=844;%s
 const item=(x,y,z,pop,mood)=>{const g=new T.Group(),o=new T.Group();o.userData.mood=mood;o.position.y=.6;o.add(new T.Mesh(new T.BoxGeometry(x,y,z)));g.add(o);g.position.set(-16,8,-9);g.scale.setScalar(pop);return {g}},see=(...a)=>{const to=[-16,8,-9,16];near(item(...a),to);return to.map(v=>+v.toFixed(2))};
 const wide=see(3,1,2,1,{}),popping=see(3,1,2,.3,{}),tall=(()=>{const e=item(3,1,2,1,{});e.g.children[0].userData.key='void_titan';const to=[-16,8,-9,16];near(e,to);return to})(),other=see(3,1,2,1),huge=see(40,40,40,1,{});cam.aspect=.59;console.log(JSON.stringify({wide,popping,tall,other,huge,high:see(3,1,2,1,{})}))""" % _between(_js("world"), "  function near(e, to) {", "\n  const lim = "))
     assert 3 < got["wide"][3] < 6 and got["wide"][1] > 8.6 and got["wide"] == got["popping"], "same picture while the shelf still pops up"

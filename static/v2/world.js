@@ -221,10 +221,10 @@ const World = (() => {
   // ---------- Orbit ----------
   const orb = { ships: {} };
   const SLOT = { falcon_interceptor: [-23, 4, 9, 1, 5], ironclad_frigate: [23, 3, 8, 1, 3], eclipse_runner: [-36, 9, -8, 1.15, 3], planet_breaker: [37, 9, -12, 1.25, 1], mule_courier: [-12, -4, 19, .9, 4], atlas_hauler: [13, -5, 18, .85, 2], deep_vault_ark: [0, 15, -30, .95, 1], harvest_reclaimer: [32, -5, 16, 1, 2], veil_probe: [-31, -4, 17, .9, 3], spark_drone: [-15, 13, -8, .85, 5], solar_skiff: [15, 14, -12, 1.05, 2], seed_ark: [-44, 16, -28, 1.2, 1] };
-  let blur = null; const glow = () => blur ??= new T.PMREMGenerator(r); // einer fuer alles Umgebungslicht: seine Programme werden nur einmal uebersetzt
+  let blur = null; const glow = () => blur ??= (() => { const g = new T.PMREMGenerator(r); if (Q.half === T.UnsignedByteType) { const make = g._allocateTargets; g._allocateTargets = function () { const t = make.call(this); t.texture.type = this._pingPongRenderTarget.texture.type = Q.half; return t; }; } return g; })(); // einer fuer alles Umgebungslicht: seine Programme werden nur einmal uebersetzt
   let deep = null; // Nebel als Wuerfelbild und Sterne als Punkte: einmal gerechnet, fuer alle Weltraumszenen
   function heaven() {
-    const rt = new T.WebGLCubeRenderTarget(Q.by(128, 256, 512), { type: T.HalfFloatType }), es = new T.Scene(), b = new T.Mesh(new T.SphereGeometry(10, 32, 16), skyMat(true)); b.frustumCulled = false; es.add(b); const eyes = new T.CubeCamera(.1, 100, rt); eyes.updateMatrixWorld();
+    const rt = new T.WebGLCubeRenderTarget(Q.by(128, 256, 512), { type: Q.half }), es = new T.Scene(), b = new T.Mesh(new T.SphereGeometry(10, 32, 16), skyMat(true)); b.frustumCulled = false; es.add(b); const eyes = new T.CubeCamera(.1, 100, rt); eyes.updateMatrixWorld();
     const todo = eyes.children.map((eye, i) => () => { r.setRenderTarget(rt, i); r.render(es, eye); r.setRenderTarget(null); if (i === 5) { b.geometry.dispose(); b.material.dispose(); } }); // eine Seite je Schritt, sonst steht das Bild
     const q = rng(77), n = Q.by(700, 1400, 2200), p = new Float32Array(n * 3), c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const y = q() * 2 - 1, a = q() * TAU, e = Math.sqrt(1 - y * y), m = .35 + Math.pow(q(), 9) * 9, w = q(); p.set([Math.cos(a) * e * 900, y * 900, Math.sin(a) * e * 900], i * 3); c.set([mix(1, .7, w) * m, mix(.8, .85, w) * m, mix(.6, 1, w) * m], i * 3); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('color', new T.BufferAttribute(c, 3)); g.userData.keep = 1; return { todo, tex: rt.texture, g, m: new T.PointsMaterial({ map: glowTex, size: 7, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending }) };
@@ -274,11 +274,29 @@ const World = (() => {
     let gone = false, seen = -1e9; const start = performance.now(), lit = () => document.visibilityState === 'visible'; document.addEventListener('visibilitychange', () => { seen = performance.now(); });
     cv.addEventListener('webglcontextlost', e => {
       e.preventDefault(); if (gone) return; gone = paused = true; document.getElementById('load')?.classList.remove('off'); if (typeof Ride !== 'undefined') Ride.halt(); const ms = performance.now(), away = !lit() || ms - seen < 5000; let n = 0;
-      try { if (!away) { Q.drop(); if (ms - start < 90000) n = (Number(sessionStorage.getItem('gc_v2_lost')) || 0) + 1; } sessionStorage.setItem('gc_v2_lost', n); const deck = view === 'hall' && typeof Decks !== 'undefined' && Decks.key; if (deck) history.replaceState(history.state, '', location.pathname + '#' + deck); else if (view === 'system' || view === 'orbit') sessionStorage.setItem('gc_v2_back', view); } catch { }
-      if (n > 2) return cb.lost?.(); const go = () => setTimeout(() => location.reload(), 400); if (lit()) return go(); const wake = () => { if (!lit()) return; document.removeEventListener('visibilitychange', wake); go(); }; document.addEventListener('visibilitychange', wake); // im Hintergrund wird nicht geladen
+      if (!away) { Q.drop(); if (ms - start < 90000) n = (Number(memo.get('gc_v2_lost')) || 0) + 1; } memo.set('gc_v2_lost', n); if (n > 2) return cb.lost?.();
+      const deck = view === 'hall' && typeof Decks !== 'undefined' && Decks.key, tab = deck && document.querySelector('#deck [data-deck-tab].on')?.dataset.deckTab, at = document.getElementById('coord')?.value.match(/^\s*\d+:\d+/)?.[0].trim(), hash = deck ? '#' + deck + (/^[\w-]+$/.test(tab || '') ? '/' + tab : '') : '';
+      memo.set('gc_v2_back', deck ? null : view === 'orbit' ? view : view === 'system' ? 'system ' + (at || '') : null);
+      const go = () => home(() => { if (hash) history.replaceState(history.state, '', location.pathname + hash); setTimeout(() => location.reload(), 300); }); if (lit()) return go(); const wake = () => { if (!lit()) return; document.removeEventListener('visibilitychange', wake); go(); }; document.addEventListener('visibilitychange', wake); // im Hintergrund wird nicht geladen
     });
   }
-  function back() { let v = null; try { v = sessionStorage.getItem('gc_v2_back'); sessionStorage.removeItem('gc_v2_back'); } catch { } if (v && !location.hash) document.querySelector(`#nav [data-v="${v}"]`)?.click(); }
+  // Merkzettel ueber das Neuladen hinweg. Ist der Speicher gesperrt oder voll, traegt ihn der Name des Fensters, sonst zaehlte niemand mit und die Seite luede endlos
+  const memo = (() => {
+    const TAG = 'gc_v2:', read = () => { try { return window.name.startsWith(TAG) && JSON.parse(window.name.slice(TAG.length)) || {}; } catch { return {}; } }, write = o => { if (Object.keys(o).length) window.name = TAG + JSON.stringify(o); else if (window.name.startsWith(TAG)) window.name = ''; };
+    return {
+      get(k) { const o = read(); if (k in o) return o[k]; try { return sessionStorage.getItem(k); } catch { return null; } },
+      set(k, v) { const o = read(); delete o[k]; try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch { if (v !== null) o[k] = v; } write(o); }
+    };
+  })();
+  // Vor dem Neuladen zurueck auf den Grundeintrag des Verlaufs: die Fenster von vorher gibt es danach nicht mehr, ihre Schritte der Zurueck-Taste waeren tot
+  function home(then) {
+    const n = history.state?.gc | 0; if (!n) return then(); let done = false; const end = e => { e?.stopImmediatePropagation?.(); if (done) return; done = true; removeEventListener('popstate', end, true); then(); };
+    addEventListener('popstate', end, true); setTimeout(end, 700); history.go(-n);
+  }
+  function back() {
+    const [v, at] = String(memo.get('gc_v2_back') || '').split(' '); memo.set('gc_v2_back', null); if (!v || location.hash) return; const c = document.getElementById('coord');
+    if (at && c) { c.value = at; c.dispatchEvent(new Event('change')); } else document.querySelector(`#nav [data-v="${v}"]`)?.click();
+  }
   function place(dt) {
     if (view === 'gate') return Gate.view(cam, dt, calm); if (view === 'ride') return arena?.view(cam, dt);
     if (film && view === 'colony') { const v = SC.colony.fog; v.near = 170; v.far = 560; lum = film(cam) || 0; return; } lum = 0;
@@ -290,8 +308,8 @@ const World = (() => {
   }
   // Im Regal am Handy steht ein Titan klein da: aufgeschlagen fuellt er den Platz, den Leiste und Tafel frei lassen
   function near(e, to) {
-    let o = null; e.g.traverse(q => { if (q.userData.mood) o = q; }); if (!o) return; e.g.updateWorldMatrix(true, true); const k = e.g.scale.x || 1, b = new T.Box3().setFromObject(o.userData.body || o), m = b.getSize(new T.Vector3()), R = m.length() / 2 / k * (o.userData.key === 'void_titan' ? 1.28 : 1), /* er steht aufrecht und braucht mehr Hoehe */ y = (o.getWorldPosition(V).y - e.g.position.y) / k, d = R * (cam.aspect > 1 ? NEAR[0] : NEAR[1]);
-    if (!(R > 0) || d >= to[3]) return; to[1] = e.g.position.y + y + d * (cam.aspect > 1 ? .13 : .05); to[3] = d;
+    let o = null; e.g.traverse(q => { if (q.userData.mood) o = q; }); if (!o) return; const low = cam.aspect < 1 && H < 760; e.g.updateWorldMatrix(true, true); const k = e.g.scale.x || 1, b = new T.Box3().setFromObject(o.userData.body || o), m = b.getSize(new T.Vector3()), R = m.length() / 2 / k * (o.userData.key !== 'void_titan' ? 1 : low ? 1.74 : 1.28), /* er steht aufrecht und braucht mehr Hoehe, auf kurzen Schirmen noch mehr */ y = (o.getWorldPosition(V).y - e.g.position.y) / k, d = R * (cam.aspect > 1 ? NEAR[0] : NEAR[1]);
+    if (!(R > 0) || d >= to[3]) return; to[1] = e.g.position.y + y + d * (cam.aspect > 1 ? .13 : low && o.userData.key === 'void_titan' ? .08 : .05); to[3] = d;
   }
   const NEAR = [2.1, 2.7];
   const lim = () => { const c = CAM[view], h = c.home; c.to[0] = clamp(c.to[0], h[0] - c.pan[0], h[0] + c.pan[0]); c.to[2] = clamp(c.to[2], h[2] - c.pan[1], h[2] + c.pan[1]); c.to[4] = clamp(c.to[4], h[4] - c.az, h[4] + c.az); c.to[5] = clamp(c.to[5], c.pol[0], c.pol[1]); };
@@ -478,7 +496,7 @@ const World = (() => {
 
   const push = (dir, f) => { held = false; const c = CAM[view]; if (!trans) c.to[3] = dir > 0 ? c.to[3] * .45 : c.to[3] * 1.7; post.fin.uniforms.fc.value.set(view === 'colony' || dir > 0 ? '#0a1626' : '#0a1626'); trans = f; };
   return {
-    init(cv, c) { cb = c; r = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' }); Q.skin = r.capabilities.floatVertexTextures; r.outputEncoding = T.LinearEncoding; r.toneMapping = T.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = Q.by(T.BasicShadowMap, T.PCFShadowMap, T.PCFSoftShadowMap); r.shadowMap.autoUpdate = false; r.info.autoReset = true; r.debug.checkShaderErrors = /[?&]shader/.test(location.search); /* Fehlerabfrage haelt sonst bei jedem Shader den Browser an */ dpr = full(); guard(cv); post = new Post(r); resize(); addEventListener('resize', resize); for (const e of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchmove', 'scroll', 'focus']) addEventListener(e, () => { touched = performance.now(); }, { passive: true, capture: true }); if (typeof Space !== 'undefined') Space.warm(r, () => view === 'colony' && !hold && !trans && !fight && !film && !paused && performance.now() - touched > 1200, spaceScene, [() => { deep ??= heaven(); }, ...Array(6).fill(() => { deep.todo.shift()?.(); }), ...Object.keys(CRAFT).map(k => () => { thumbSoon('ship', k); }) /* samt den Shadern fuer alle kleinen Bilder */]); input(cv); requestAnimationFrame(frame); },
+    init(cv, c) { cb = c; r = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' }); Q.skin = r.capabilities.floatVertexTextures; r.outputEncoding = T.LinearEncoding; r.toneMapping = T.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = Q.by(T.BasicShadowMap, T.PCFShadowMap, T.PCFSoftShadowMap); r.shadowMap.autoUpdate = false; r.info.autoReset = true; r.debug.checkShaderErrors = /[?&]shader/.test(location.search); /* Fehlerabfrage haelt sonst bei jedem Shader den Browser an */ dpr = full(); guard(cv); post = new Post(r); resize(); Q.half = post.kind.type; addEventListener('resize', resize); for (const e of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchmove', 'scroll', 'focus']) addEventListener(e, () => { touched = performance.now(); }, { passive: true, capture: true }); if (typeof Space !== 'undefined') Space.warm(r, () => view === 'colony' && !hold && !trans && !fight && !film && !paused && performance.now() - touched > 1200, spaceScene, [() => { deep ??= heaven(); }, ...Array(6).fill(() => { deep.todo.shift()?.(); }), ...Object.keys(CRAFT).map(k => () => { thumbSoon('ship', k); }) /* samt den Shadern fuer alle kleinen Bilder */]); input(cv); requestAnimationFrame(frame); },
     // Zustand der Oberflaeche in die Welt uebertragen
     sync(s) { if (s.view === 'hall') return; if (arena) { late = s; return; } // ein Flug wird nie unterbrochen, der Stand kommt danach
       const apply = () => { if (s.view === 'colony' || !SC.colony) { const same = col.key === s.land && col.home === s.home, rise = [], fresh = col.key !== s.land; if (fresh) buildColony(s.land); col.home = s.home; for (const k in s.lv) { if (same && s.lv[k] > col.lv[k]) rise.push(k); setBuilding(k, s.lv[k]); } bustle(); if (fresh) fuse(true); if (typeof Show !== 'undefined') for (const k of rise) { col.b[k].pop ||= .6; Show.up(col.s, PLACE[k], col.b[k].top); } for (const k in col.busy) if (!s.busy.includes(k)) { col.s.remove(col.busy[k].g); drop(col.busy[k].g); delete col.busy[k]; } for (const k of s.busy) col.busy[k] ??= cage(k); sky(s.titan); if (typeof Dig !== 'undefined') Dig.sync(s.dig); if (fresh && !cold) r.compile(col.s, cam); } if (s.view === 'orbit') { if (orb.key !== s.land) buildOrbit(s.land); setShips(s.n, s); } if (s.view === 'system') { if (!SC.system || sy.key !== s.sysKey) { buildSystem(s.system); sy.key = s.sysKey; } sy.at = s.at; flights(s.flights); sel = s.sel || null; if (sy.b.eater) { if (sy.b.eater.dead === undefined) sy.b.eater.init = true; sy.b.eater.dead = s.eaterDead; } } convoys(s.air || []); };
