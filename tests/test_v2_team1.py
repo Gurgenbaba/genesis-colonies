@@ -617,7 +617,7 @@ def test_film_report_without_rounds_ends_with_its_losses():
 
 
 def test_the_map_buttons_close_an_open_room_and_the_menu():
-    code = "let room={key:'x'},boss=null,trip=0;const Pages={menu:v=>calls.push('menu'+v)},Decks={on:false},closePop=()=>{},closeRoom=()=>{room=null;calls.push('room')},draw=()=>calls.push(G.view);"
+    code = "let room={key:'x'},boss=null,trip=0;const Pages={menu:v=>calls.push('menu'+v)},Decks={on:false},Hud={fold(){}},closePop=()=>{},closeRoom=()=>{room=null;calls.push('room')},draw=()=>calls.push(G.view);"
     assert run_js(page(code, between("async function go(v) {", "\n"), "await go('colony');say(calls)")) == ["menufalse", "room", "colony"]
 
 
