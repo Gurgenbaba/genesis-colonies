@@ -12,6 +12,7 @@ on:
       - "tests/test_gc_pg_190_queue_finish_deadlock.py"
       - "tests/test_fleet_send_once.py"
       - "tests/test_action_once.py"
+      - "tests/test_lottery_once.py"
       - "tests/pg_fixtures.py"
       - ".github/workflows/pg-queue-deadlock.yml"
   workflow_dispatch:
@@ -71,3 +72,5 @@ jobs:
         run: python -m pytest -q --tb=short tests/test_fleet_send_once.py
       - name: Building, boosting and trading - one number, one order, also with parallel requests
         run: python -m pytest -q --tb=short tests/test_action_once.py
+      - name: Lottery - one draw and one payout, also with parallel requests
+        run: python -m pytest -q --tb=short tests/test_lottery_once.py
