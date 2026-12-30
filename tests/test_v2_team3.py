@@ -560,6 +560,22 @@ def test_a_model_of_another_version_counts_as_not_loaded(key):
     assert got == [False, False, 1, "spare", False]
 
 
+def test_a_loaded_model_without_a_skeleton_still_leaves_a_spare_body():
+    """Loaded past the format check (as the start page once did): the scene around the titan must go on."""
+    got = _living("", pre="""console.warn=()=>{};const ok=await Mesh.load('static/v2/meshes/titan_ancient_leviathan.bin'),z=titan('ancient_leviathan',9);z.userData.tick(1);freeTitans(z);console.log(JSON.stringify([ok,Mesh.has('ancient_leviathan'),z.children[0].name,minds.length]));return;""", key="ancient_leviathan")
+    assert got == [True, True, "spare", 0]
+
+
+def test_the_start_page_flies_the_same_leviathan_as_the_game():
+    gate = (ROOT / "templates" / "partials" / "v2_gate_scripts.html").read_text(encoding="utf-8")
+    assert 'mesh("titan_ancient_leviathan_2")' in gate and 'mesh("titan_ancient_leviathan")' not in gate
+    assert "Mesh.load(cfg.meshes.titan, titanFits('ancient_leviathan'))" in _js("gate-start")
+
+
+def test_numbers_in_shader_text_are_written_as_floats():
+    assert "*${(+m.userData.vein).toFixed(2)};" in _js("space"), "GLSL has no vec3 * int"
+
+
 def test_a_failing_titan_takes_nothing_down_with_it():
     got = _living("""console.warn=()=>{};const fit=u.fit=new T.Group();u.body.add(fit);u.tick(1);TITAN.planet_eater=()=>{throw new Error('broken')};u.tick(2);u.tick(3);u.pose.fire=1;u.mood.hit=1;const z=titan('planet_eater',9);z.userData.tick(1);console.log(JSON.stringify([o.children.map(e=>e.name),fit.parent===o,z.children[0].name,minds.length]))""")
     assert got[0][0] == "spare" and got[1] and got[2] == "spare" and got[3] == 0

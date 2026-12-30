@@ -37,10 +37,11 @@ if(uDead>0.)totalEmissiveRadiance+=smoothstep(.09,0.,eat-gone)*vec3(.3,2.4,2.4);
 }
 const minds = []; // lebende Skelette. Wer einen Koerper wegwirft, ruft freeTitans; was liegen blieb, raeumt der naechste Titan auf
 function freeTitans(root) { // gibt Knochen-Textur und eigene Materialien aller Titanen unter root frei
-  for (let i = minds.length; i--;) { const m = minds[i]; let e = m.o; while (e && e !== root) e = e.parent; if (e) { m.bones.dispose(); m.mats.forEach(q => q.dispose()); minds.splice(i, 1); } }
+  for (let i = minds.length; i--;) { const m = minds[i]; let e = m.o; while (e && e !== root) e = e.parent; if (e) { m.bones?.dispose(); m.mats.forEach(q => q.dispose()); minds.splice(i, 1); } }
 }
 const SEAT = { rogue_ai_nexus: () => 'core', void_titan: q => q.y < -.8 ? 'hips' : Math.abs(q.x) > 3 ? q.x > 0 ? 'padR' : 'padL' : 'chest' }; // wer aufrecht steht, traegt die Teile an Becken, Schulter und Brust
 function living(o, g, size, key) {
+  if (!o.userData.bones) throw new Error('no skeleton'); // Modell aus einer anderen Fassung: titan() zeigt dann den Ersatzkoerper
   const now = performance.now(), U2 = { uDead: { value: 0 }, uBeat: { value: 0 }, uRage: { value: 0 }, uFire: { value: 0 }, uTone: { value: C3('#ff3c16') }, uFlow: { value: key === 'void_titan' ? new T.Vector3(0, -.45, .1) : key === 'rogue_ai_nexus' ? new T.Vector3(.12, -.6, .12) : new T.Vector3(0, 0, .55) }, uEdge: { value: key === 'void_titan' ? new T.Vector3(.3, .5, .78) : new T.Vector3(.2, .23, .24) } }, M = [];
   for (const q of [...minds]) { let e = q.o; while (e.parent) e = e.parent; if (!e.isScene && now - q.at > 5000) freeTitans(q.o); }
   const self = { o, at: now, bones: o.userData.bones, mats: M }; minds.push(self);
