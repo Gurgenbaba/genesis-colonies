@@ -34,48 +34,104 @@ def crest(m, skin, path, t0, t1, n, size, mat="plate", lean=0.9, pair=0.0):
 
 
 # ---------- Uralter Leviathan ----------
-def crystal_wing(m, s):
-    """Schwinge: Panzerarm aus der Schulter, daran Kristallfedern, die einander ueberlappen."""
+def crystal_wing(m, g, s, k):
+    """Schwinge, flach ausgebreitet gebaut: Panzerarm mit vier Gelenken, sechs Finger aus Kristallfedern, dazwischen gespannte Haut."""
     r = m.r
-    arm = [V((s * x, y, z)) for x, y, z in ((1.1, 0.7, -0.6), (3.2, 1.9, -0.9), (5.6, 3.5, -0.7), (8.2, 5.2, 0.3), (10.4, 6.6, 1.8))]
-    thick = ((1.3, 1.15), (1.25, 0.95), (0.95, 0.72), (0.62, 0.5), (0.24, 0.2))
-    path = Path([(*a, *t) for a, t in zip(arm, thick)], up=(0, 0.3, -1), n=6)
-    sk = Skin([path.mesh(16)], 0.13, 3, 2600, 0.16, 0.7, seed=3 + s)
-    sk.put(m, "hide")
-    coat(m, sk, path, 0.16, 0.93, 11, 7, "plate", 0.12, 0.16, 0.55, skip=0.03, alt=("plate2", 0.3))
-    # Membran: gespannte Haut zwischen Arm und Federn, haengt am ganzen Arm und am Rumpf
-    P = path.P
-    roots, tips = [], []
-    n = 13
-    for i in range(n):
-        t = 0.1 + 0.88 * i / (n - 1)
-        p, _, (w, h) = path.at(t)
-        f = i / (n - 1)
-        back = V((s * (0.10 + 0.95 * f), 0.05 + 0.62 * f, 1.0 - 0.45 * f)).normalized()
-        l = (3.0 + 5.4 * math.sin(math.pi * (0.16 + 0.62 * f))) * r.uniform(0.92, 1.1)
-        roots.append(p + V((0, -0.05, 0.1)))
-        tips.append(p + back * l + V((0, -0.35 + 0.3 * f, 0)))
-    for lay, (mat, k, off, wid) in enumerate((("shard", 1.0, 0.0, 0.8), ("shard", 0.78, 0.2, 0.66), ("shard2", 0.46, 0.34, 0.42))):
-        for i in range(n):
-            a, b = roots[i], tips[i]
-            b = a.lerp(b, k * r.uniform(0.9, 1.05))
-            j = min(i + 1, n - 1)
-            side = (roots[j] - roots[max(0, j - 1)]) if j else V((s, 0, 0))
-            blade(m, mat, a + V((0, off, 0)), b + V((0, off * 1.6, 0)), wid * (1.18 - 0.35 * i / n), 0.15, side, 0.02 * s, 5, None, 0.05, 0.42 if lay < 2 else 0.2)
-    for i in range(n - 1):  # Haut zwischen den Federn, schliesst jede Luecke zum Arm
-        q = [roots[i], roots[i + 1], roots[i + 1].lerp(tips[i + 1], 0.42), roots[i].lerp(tips[i], 0.42)]
-        up = (q[1] - q[0]).cross(q[3] - q[0]).normalized() * 0.07
-        vs = [p + up for p in q] + [p - up for p in q]
-        m.emit("hide", vs, [(0, 1, 2, 3), (7, 6, 5, 4), (3, 2, 6, 7), (1, 0, 4, 5), (2, 1, 5, 6), (0, 3, 7, 4)], thr=30)
-    for i in range(7):  # Dornen an der Vorderkante
-        p, (x, y, d), (w, h) = path.at(0.24 + i * 0.11)
+    arm = [V((s * x, y, z)) for x, y, z in ((1.2, 1.0, -0.6), (4.0, 1.3, -1.9), (7.7, 1.35, -1.6), (10.0, 1.3, -0.4), (11.5, 1.25, 1.2))]
+    thick = ((1.3, 1.5), (1.05, 1.1), (0.72, 0.78), (0.46, 0.5), (0.15, 0.16))
+    names = [n + k for n in ("wing", "elbow", "wrist", "tip")]
+    bend = g.limb(names, "chest", arm)
+    m.wt = (bend, False)
+    path = Path([(*a, *t) for a, t in zip(arm, thick)], up=(0, 0, -1), n=6)
+    shapes = [path.mesh(18)]
+    a, b = V((s * 1.5, 1.9, -0.9)), arm[1].lerp(arm[2], 0.45) + V((0, 0.35, 0))
+    shapes.append(Path([(*a, 0.6, 0.6), (*a.lerp(b, 0.45), 0.72, 0.62), (*b, 0.2, 0.2)], n=5).mesh(12))  # Schultermuskel
+    a, b = V((s * 1.6, 0.1, -0.7)), arm[1].lerp(arm[2], 0.3) - V((0, 0.3, 0))
+    shapes.append(Path([(*a, 0.6, 0.7), (*a.lerp(b, 0.5), 0.62, 0.66), (*b, 0.18, 0.18)], n=5).mesh(12))  # Flugmuskel, zieht den Schlag nach unten
+    sk = Skin(shapes, 0.12, 3, 2300, 0.14, 0.7, seed=3 + s)
+    sk.put(m, "hide", 80)
+    coat(m, sk, path, 0.2, 0.95, 12, 6, "plate", 0.13, 0.2, 0.6, math.radians(5), math.radians(175), skip=0.02, alt=("plate2", 0.35))
+    with m.level(1):
+        coat(m, sk, path, 0.24, 0.95, 11, 3, "plate2", 0.1, 0.14, 0.5, math.radians(200), math.radians(340), skip=0.08, alt=("plate", 0.4))
+    for i in range(9):  # Dornen an der Vorderkante, am Handgelenk eine Kralle
+        p, (x, y, d), _ = path.at(0.22 + i * 0.085)
         q, _ = sk.first(p, y)
         if q:
-            blade(m, "plate", q - y * 0.2, q + y * (0.95 - i * 0.07) + d * 0.7, 0.3, 0.09, d)
+            blade(m, "plate" if i % 2 else "plate2", q - y * 0.2, q + y * (1.05 - i * 0.07) + d * 0.8, 0.34, 0.12, d)
+    p, (x, y, d), _ = path.at(0.62)
+    blade(m, "horn", p + y * 0.4, p + y * 2.0 - d * 0.5 + V((0, 0.25, 0)), 0.3, 0.2, d, -0.25, 5)
+    # Finger
+    F = []
+    for i, (t, dx, dz, l) in enumerate(((0.2, 0.1, 1, 5.6), (0.4, 0.26, 1, 7.4), (0.57, 0.45, 1, 8.7), (0.72, 0.7, 0.9, 8.4), (0.86, 0.95, 0.62, 7.0), (0.97, 1, 0.3, 4.8))):
+        p, _, _ = path.at(t)
+        d = V((s * dx, -0.03, dz)).normalized()
+        e = p + d * l * r.uniform(0.96, 1.05)
+        near = m.bones[max(bend(p), key=lambda q: q[1])[0]][0]
+        n = "ray%s%d" % (k, i)
+        F.append((p, d, e, g.limb([n + "a", n + "b"], near, [p, p.lerp(e, 0.5), e]), near))
+    for i, (p, d, e, wt, _) in enumerate(F):
+        side, l = V((d.z * s, 0, -d.x * s)), (e - p).length
+        with m.bound(wt):
+            blade(m, "shard", p, e, 0.82, 0.19, side, 0.03, 6, "vein" if i % 2 else None, 0.05, 0.35)
+            blade(m, "shard", p + V((0, 0.16, 0)) + side * 0.35, p.lerp(e, 0.8) + side * 1.0 + V((0, 0.22, 0)), 0.62, 0.14, side, 0.02, 5, None, 0.05, 0.35)
+            blade(m, "shard2", p + V((0, 0.24, 0)), p.lerp(e, 0.6) - side * 0.35 + V((0, 0.3, 0)), 0.44, 0.12, side, 0, 5, None, 0.05, 0.25)
+            blade(m, "shard2", p - V((0, 0.2, 0)), p.lerp(e, 0.66) - side * 0.5 - V((0, 0.2, 0)), 0.52, 0.12, side, 0, 5, None, 0.05, 0.25)
+            m.tube("vein", [p.lerp(e, q) + V((0, 0.24 - 0.1 * q, 0)) for q in (0, 0.2, 0.45, 0.72)], lambda t: 0.085 * (1 - t * 0.7), 4)
+    top = lambda w: max(w, key=lambda q: q[1])[0]  # noqa: E731
+    for i in range(6):  # Haut: Feld 0 reicht vom Rumpf zum ersten Finger
+        p1, d1, e1, w1, near = F[i]
+        if i:
+            p0, d0, e0, w0, near = F[i - 1]
+        else:
+            p0, e0 = V((s * 1.2, 0.75, -0.2)), V((s * 0.9, 0.45, 6.2))
+            w0 = lambda p: [(g.id["chest"], 1)] if p.z < 0.7 else [(g.id["s%d" % min(3, 1 + int((p.z - 0.7) / 1.4))], 1)]  # noqa: E731
+        c = p0.lerp(p1, 0.5)
+        mid = g.bone("skin%s%d" % (k, i), near, c + (d1 if i else V((0, 0, 1))) * 1.5)
+        nu, nv = 7, 6
+        vs, W = [], []
+        for lay in (0.04, -0.04):
+            for a in range(nv):
+                for b in range(nu):
+                    u, v = b / (nu - 1), a / (nv - 1) * (0.7 - 0.2 * math.sin(math.pi * b / (nu - 1)))
+                    vs.append(p0.lerp(e0, v).lerp(p1.lerp(e1, v), u) + V((0, lay, 0)))
+        fs = []
+        for a in range(nv - 1):
+            for b in range(nu - 1):
+                q = (a * nu + b, a * nu + b + 1, (a + 1) * nu + b + 1, (a + 1) * nu + b)
+                fs += [q, tuple(nu * nv + x for x in q[::-1])]
+        if (vs[fs[0][1]] - vs[fs[0][0]]).cross(vs[fs[0][2]] - vs[fs[0][0]]).y < 0:
+            fs = [f[::-1] for f in fs]
+
+        def skin(p, p0=p0, e0=e0, p1=p1, e1=e1, w0=w0, w1=w1, mid=mid):  # Lage quer zum Feld entscheidet, wer zieht
+            def dist(a, b):
+                q = b - a
+                t = max(0, min(1, (p - a).dot(q) / q.length_squared))
+                return (a + q * t - p).length
+            a, b = dist(p0, e0), dist(p1, e1)
+            u = a / max(1e-6, a + b)
+            x = max(0, min(1, (1 - abs(2 * u - 1)) * 1.15))
+            w = w0(p) if u < 0.5 else w1(p)
+            return w if x < 0.02 else [(top(w), 1 - x), (mid, x)]
+        with m.bound(skin):
+            m.emit("cape", vs, fs, thr=80)
+            row = [vs[(nv - 1) * nu + b] for b in range(nu)]
+            m.tube("vein", row, 0.045, 4)  # gluehender Saum
+            for q in (2, 4):
+                m.tube("vein", [vs[a * nu + q] + V((0, 0.02, 0)) for a in range(1, nv)], 0.028, 4)
+        if i:  # Zwischenfeder ueber der Naht
+            with m.bound(lambda p, a=w0, b=w1: [(top(a(p)), 0.5), (top(b(p)), 0.5)]):
+                a, b = p0.lerp(p1, 0.5), e0.lerp(e1, 0.5)
+                b = a.lerp(b, 0.82)
+                d = (b - a).normalized()
+                side = V((d.z * s, 0, -d.x * s))
+                blade(m, "shard", a + V((0, 0.1, 0)), b + V((0, 0.12, 0)), 0.72, 0.15, side, 0.02, 5, None, 0.05, 0.35)
+                blade(m, "shard2", a + V((0, 0.22, 0)), a.lerp(b, 0.55) + V((0, 0.26, 0)), 0.28, 0.1, side, 0, 4, None, 0.05, 0.2)
     sk.armor(m)
+    m.wt = (bend, False)
+    P = path.P
     for i in range(7):
-        p, _, _ = path.at(0.08 + i * 0.12)
-        vein(m, sk, p + V((0, 1, 0)), P[-1] - P[0], 7, 0.42, 0.06, fork=0.35)
+        p, _, _ = path.at(0.12 + i * 0.12)
+        vein(m, sk, p + V((0, 1, 0)), P[-1] - P[0], 7, 0.42, 0.065, fork=0.35)
         vein(m, sk, p - V((0, 1, 0)), P[-1] - P[0], 7, 0.42, 0.06, fork=0.35)
 
 
@@ -94,70 +150,142 @@ def flipper(m, s, base, out, w, seed, mat="plate", tris=1500):
 
 
 def ancient_leviathan(m):
-    r = m.r
-    body = Path([(0, 0.25, -5.6, 1.5, 1.35), (0, 0.45, -3.8, 2.15, 1.95), (0, 0.4, -1.4, 2.55, 2.35), (0, 0.1, 1.4, 2.3, 2.1), (0, -0.2, 4.0, 1.65, 1.5)], n=8)
-    skull = Path([(0, 0.35, -9.3, 0.75, 0.42), (0, 0.6, -8.2, 1.25, 0.8), (0, 0.85, -6.8, 1.6, 1.1), (0, 0.7, -5.2, 1.7, 1.35)], n=8)
-    sk = Skin([body.mesh(24), skull.mesh(20), ball((0, -0.3, -4.9), 1.55), *[ball((s * 1.7, 0.95, -0.9), 1.35) for s in (1, -1)], *[ball((s * 1.75, -0.9, -2.7), 0.95) for s in (1, -1)], *[ball((s * 1.05, 1.15, -7.0), 0.62, (1, 0.7, 1.7)) for s in (1, -1)]], 0.12, 5, 9000, 0.2, 0.5, (1, 1, 0.6), 1)
-    sk.put(m, "hide")
-    coat(m, sk, body, 0.04, 0.97, 12, 13, "plate", 0.16, 0.2, 0.5, -0.45, math.pi + 0.45, skip=0.02, alt=("plate2", 0.28))
-    coat(m, sk, body, 0.05, 0.96, 13, 5, "plate2", 0.1, 0.09, 0.25, math.pi + 0.55, TAU - 0.55, skip=0.03)
-    coat(m, sk, skull, 0.06, 0.9, 7, 8, "plate", 0.13, 0.12, 0.5, -0.1, math.pi + 0.1, alt=("plate2", 0.3))
-    crest(m, sk, skull, 0.45, 0.98, 4, lambda t: 0.6 + t * 0.5)
-    crest(m, sk, body, 0.06, 0.96, 11, lambda t: 1.0 + 0.75 * math.sin(math.pi * min(1, t * 1.1 + 0.1)))
-    crest(m, sk, body, 0.02, 0.9, 8, lambda t: 0.8 - t * 0.2, "plate2", pair=0.75)
-    sk.armor(m)
+    """Drachenwal: tragende Schwingen, tiefer Brustkorb, beweglicher Hals, langer Schweif mit Fluke."""
+    r, g = m.r, Rig(m)
+    g.bone("chest", None, (0, 0.4, -0.8))
+    g.bone("rib", "chest", (0, 0.1, -0.2))
+    g.bone("neck", "chest", (0, 0.6, -2.7))
+    g.bone("head", "neck", (0, 0.75, -4.9))
+    g.bone("jaw", "head", (0, 0.05, -5.3))
+    back = [1.3 + i * 1.25 for i in range(9)]
+    for i, z in enumerate(back):
+        g.bone("s%d" % (i + 1), "s%d" % i if i else "chest", (0, 0.05 - 0.05 * i, z))
+    names = ["head", "neck", "rib"] + ["s%d" % (i + 1) for i in range(9)]
+    spine = g.along(names, [-4.9, -2.7] + back, lambda p: p.z)
+
+    def flesh(p):  # Wangen haengen zwischen Schaedel und Unterkiefer
+        w = ease(-4.6, -6.4, p.z) * ease(0.5, -0.8, p.y)
+        return [(b, x * (1 - w)) for b, x in spine(p)] + [(g.id["jaw"], w)] if w > 0 else spine(p)
+    body = Path([(0, 0.7, -5.3, 1.3, 1.25), (0, 0.65, -4.1, 1.45, 1.5), (0, 0.5, -2.4, 2.1, 2.15), (0, 0.3, -0.6, 2.5, 2.45), (0, 0.1, 1.5, 2.05, 2.0), (0, -0.1, 4.0, 1.5, 1.45)], n=8)
+    skull = Path([(0, 0.3, -10.0, 0.34, 0.2), (0, 0.65, -8.7, 1.2, 0.8), (0, 0.95, -7.0, 1.7, 1.15), (0, 0.95, -5.4, 1.75, 1.3), (0, 0.8, -4.3, 1.4, 1.3)], n=8)
+    shapes = [body.mesh(26), skull.mesh(22), ball((0, -0.1, -5.2), 1.35)]
     for s in (1, -1):
-        for x, y, z, q in ((1.35, 1.35, -7.3, 0.24), (1.15, 0.95, -8.2, 0.17), (1.6, 0.75, -6.8, 0.19), (1.75, 1.35, -6.2, 0.16), (1.9, 1.3, -5.5, 0.13), (1.98, 1.3, -4.9, 0.11), (1.9, 0.05, -5.7, 0.2)):
-            eye(m, sk, (x * s, y, z), (s, 0.35, -0.5), q)
-        for i in range(9):  # Oberkiefer
-            z = -9.35 + i * 0.36
-            q, _ = sk.near((s * (0.62 + i * 0.12), 0.0, z))
-            tooth(m, q + V((0, 0.05, 0)), (s * 0.12, -1, -0.12), 0.62 - 0.03 * i + 0.2 * (i % 3 == 0), 0.12, bend=(0, 0, 0.5))
-        for i in range(17):
-            vein(m, sk, sk.out((0, 0.2, -5.0 + i * 0.46), (s, r.uniform(-0.9, 0.75), 0))[0] or (s, 0, 0), (s * 0.1, r.uniform(-0.6, 0.6), 1), 8, 0.4, r.uniform(0.045, 0.085), fork=0.3)
-        with m.at(s * 1.98, 0.5, -4.3, 0, 0, -s * X90):  # Kiemenmaschine
-            m.tubeh("blk", 0.62, 0.36, 0.36, 14, 0.05)
-            m.lathe("vein", [(0.35, 0.1), (0.2, 0.2), (0, 0.22)], 12)
-            for _ in m.around(8, 0.62):
-                m.box("met", 0.12, 0.3, 0.12, 0.02)
-        for i in range(5):
-            m.tube("blk", [(s * 2.0, 0.75 - i * 0.24, -4.0), (s * 2.42, 0.65 - i * 0.24, -3.3), (s * 2.35, 0.5 - i * 0.26, -2.5)], 0.075, 6, 4)
-
-    def jaw():
-        p = Path([(0, -0.35, -9.0, 0.55, 0.26), (0, -0.62, -8.0, 0.98, 0.36), (0, -0.7, -6.6, 1.35, 0.5), (0, -0.5, -5.1, 1.35, 0.7)], n=7)
-        j = Skin([p.mesh(18)], 0.11, 3, 1800, 0.13, 0.7, seed=5)
-        j.put(m, "hide")
-        coat(m, j, p, 0.03, 0.85, 7, 6, "plate", 0.12, 0.12, 0.5, math.pi - 0.1, TAU + 0.1, alt=("plate2", 0.3))
+        shapes += [ball((s * 1.75, 0.9, -0.9), 1.45, (0.95, 1.1, 1.35)), ball((s * 1.55, -0.95, -1.4), 1.25, (0.9, 0.95, 1.7)), ball((s * 1.5, 0.15, -6.0), 0.95, (0.75, 1.1, 1.25))]
+        shapes.append(Path([(s * 0.8, 1.35, -9.4, 0.26, 0.22), (s * 1.25, 1.75, -8.0, 0.4, 0.34), (s * 1.55, 1.95, -6.5, 0.46, 0.4), (s * 1.3, 1.8, -4.8, 0.5, 0.45)], n=5).mesh(12))  # Brauenwulst
+        shapes.append(Path([(s * 1.0, 1.7, -4.9, 0.55, 0.5), (s * 1.35, 1.7, -3.2, 0.65, 0.6), (s * 1.8, 1.5, -1.4, 0.55, 0.5)], n=5).mesh(12))  # Nackenstrang
+        shapes.append(Path([(s * 0.7, -0.45, -5.3, 0.45, 0.4), (s * 0.95, -0.9, -3.6, 0.6, 0.55), (s * 1.3, -1.2, -1.8, 0.5, 0.45)], n=5).mesh(12))  # Kehle
+        for i in range(5):  # Rippen
+            z, k = 0.2 + i * 0.72, 1 - i * 0.07
+            shapes.append(Path([(s * 1.7 * k, 1.2 * k, z - 0.3, 0.15, 0.18), (s * 2.2 * k, 0.1, z, 0.18, 0.22), (s * 1.7 * k, -1.15 * k, z + 0.35, 0.15, 0.18)], up=(0, 0, 1), n=4).mesh(8))
+    sk = Skin(shapes, 0.115, 4, 6800, 0.17, 0.55, (1, 1, 0.6), 1)
+    m.wt = (flesh, False)
+    sk.put(m, "hide", 80)
+    coat(m, sk, body, 0.08, 0.98, 10, 7, "plate", 0.22, 0.32, 0.7, 0.15, math.pi - 0.15, alt=("plate2", 0.35))
+    with m.level(1):
         for s in (1, -1):
-            for i in range(8):
-                q, _ = j.near((s * (0.5 + i * 0.11), 0.1, -9.1 + i * 0.4))
-                tooth(m, q, (s * 0.15, 1, -0.1), 0.5 + 0.2 * (i % 3 == 1), 0.1, bend=(0, 0, 0.5))
-            for i in range(4):
-                blade(m, "plate", (s * (0.45 + i * 0.27), -0.75, -8.8 + i * 0.75), (s * (0.6 + i * 0.32), -1.75 + i * 0.12, -8.9 + i * 0.85), 0.28, 0.1, (0, 0, 1))
-    at(m, jaw, "jaw", (0, 0.0, -5.1))
-    for s, k in ((1, "R"), (-1, "L")):
-        at(m, lambda s=s: crystal_wing(m, s), "wing" + k, (s * 1.7, 0.95, -0.8))
-        at(m, lambda s=s: flipper(m, s, (1.65, -0.95, -2.7), (5.6, -4.1, 0.6), 0.95, 7), "fin" + k, (s * 1.7, -0.9, -2.7))
-        at(m, lambda s=s: flipper(m, s, (1.3, -0.8, 2.0), (4.1, -2.7, 4.6), 0.68, 9), "back" + k, (s * 1.2, -0.7, 2.0))
+            a = -0.5 if s > 0 else math.pi - 0.15
+            coat(m, sk, body, 0.52, 0.98, 8, 2, "plate2", 0.12, 0.16, 0.6, a, a + 0.65, alt=("plate", 0.5), skip=0.1)
+    coat(m, sk, body, 0.1, 0.97, 13, 3, "plate2", 0.12, 0.12, 0.35, math.pi * 1.25, math.pi * 1.75, alt=("plate", 0.3))
+    m.wt = (g.one("head"), True)
+    coat(m, sk, skull, 0.05, 0.86, 7, 5, "plate", 0.17, 0.18, 0.5, 0.08, math.pi - 0.08, alt=("plate2", 0.35))
+    for s in (1, -1):
+        for j in range(3):  # Wangenplatten
+            for i in range(3):
+                q3 = []
+                for q in range(3):
+                    z = -7.9 + (j + q * 0.62) * 0.85
+                    q3.append([sk.out((0, 0.6, z), (s * math.cos(w), math.sin(w), 0)) for w in (math.radians(-18 + (i + k * 0.48 + 0.4 * (j % 2)) * 17) for k in range(3))])
+                if all(p is not None for row in q3 for p, _ in row):
+                    scale_plate(m, "plate2" if r.random() < 0.35 else "plate", q3, 0.15, 0.5, 0.18)
+        for i, (x, y, z, l) in enumerate(((1.45, 2.2, -5.2, 3.0), (1.85, 1.55, -5.0, 2.4), (1.9, 0.75, -4.9, 1.8), (0.65, 2.5, -5.3, 2.4))):  # Hoernerkranz am Hinterkopf
+            a = V((s * x, y, z))
+            blade(m, "plate2" if i % 2 else "plate", a, a + V((s * (0.55 - 0.4 * (i == 3)), 0.55 - 0.3 * i + 1.1 * (i == 3), 1.25)).normalized() * l, 0.44, 0.24, (0, 0, 1), 0.12, 4)
+    crest(m, sk, skull, 0.3, 0.85, 4, lambda t: 0.55 + t * 0.5)
+    blade(m, "horn", (0, 0.5, -9.7), (0, -0.6, -10.5), 0.46, 0.34, (1, 0, 0), 0, 4)  # Schnabelhaken
+    blade(m, "plate2", (0, 1.25, -8.3), (0, 0.42, -10.55), 0.62, 0.3, (1, 0, 0), 0.1, 5)  # Nasenschild
+    for s in (1, -1):
+        blade(m, "plate", (s * 0.75, 0.85, -8.3), (s * 0.32, 0.12, -10.35), 0.46, 0.24, (0, 1, 0), 0.1, 5)
+    m.wt = (spine, True)
+    crest(m, sk, body, 0.1, 0.97, 10, lambda t: 1.15 + 0.8 * math.sin(math.pi * min(1, t * 1.1 + 0.1)), lean=0.8)
+    crest(m, sk, body, 0.14, 0.95, 8, lambda t: 0.85 - t * 0.2, "plate2", 1.0, 0.75)
+    sk.armor(m)
+    m.wt = (flesh, False)
+    for s in (1, -1):
+        with m.bound(g.one("head"), True):
+            for x, y, z, q in ((1.4, 1.55, -7.7, 0.29), (1.1, 1.2, -8.7, 0.19), (1.75, 0.85, -7.1, 0.2), (1.75, 1.65, -6.5, 0.21), (1.85, 1.45, -5.7, 0.14), (1.95, 0.3, -6.0, 0.22)):
+                eye(m, sk, (x * s, y, z), (s, 0.35, -0.55), q, slit=True)
+            for x, y, z in ((1.05, 1.95, -8.6), (1.45, 2.2, -7.4)):  # Brauenplatten
+                a = V((s * x, y, z))
+                blade(m, "plate2", a + V((-s * 0.1, 0.1, 0.7)), a + V((s * 0.42, -0.28, -0.85)), 0.44, 0.15, (s, 0.1, 0.3))
+            for i in range(10):  # Oberkiefer
+                z = -9.75 + i * 0.37
+                q, _ = sk.near((s * (0.5 + i * 0.12), 0.05, z))
+                tooth(m, q + V((0, 0.08, 0)), (s * 0.1, -1, -0.1), 0.72 - 0.02 * i + 0.3 * (i % 3 == 0), 0.14, bend=(0, 0, 0.5))
+        for i in range(12):
+            with m.level(0 if i % 3 else 1):
+                vein(m, sk, sk.out((0, 0.2, -4.6 + i * 0.7), (s, (-0.7, 0.4, -0.25)[i % 3], 0))[0] or (s, 0, 0), (s * 0.1, r.uniform(-0.5, 0.4), 1), 9, 0.42, (0.085, 0.055, 0.07)[i % 3], fork=0.3)
+        with m.bound(g.one("neck"), True):
+            with m.at(s * 1.72, 0.45, -4.0, 0, 0, -s * X90):  # Kiemenmaschine
+                m.tubeh("blk", 0.62, 0.36, 0.4, 14, 0.05)
+                m.lathe("vein", [(0.35, 0.1), (0.2, 0.2), (0, 0.22)], 12)
+                for _ in m.around(8, 0.62):
+                    m.box("met", 0.12, 0.34, 0.12, 0.02)
+        for i in range(4):
+            m.tube("blk", [(s * 1.75, 0.8 - i * 0.26, -3.7), (s * 2.2, 0.65 - i * 0.28, -2.9), (s * 2.3, 0.45 - i * 0.3, -2.1)], 0.085, 6, 4)
 
-    def tail(rows, up, seed, a, b, last):
-        def f():
-            p = Path(rows, n=6)
-            t = Skin([p.mesh(18)], 0.12, 3, 1900, 0.16, 0.6, seed=seed)
-            t.put(m, "hide")
-            coat(m, t, p, a, b, 7, 10, "plate", 0.13, 0.17, 0.5, alt=("plate2", 0.3))
-            crest(m, t, p, a, b, 5, lambda q: up * (1 - q * 0.4))
-            t.armor(m)
-            for i in range(8):
-                vein(m, t, p.at(0.12 + i * 0.09)[0] + V((r.choice((-2, 2)), r.uniform(-1, 1), 0)), (0, 0, 1), 6, 0.4, 0.055)
-            if last:  # Schwanzfluke aus Klingen
-                e = V(rows[-1][:3])
-                for s in (1, -1):
-                    for i in range(6):
-                        blade(m, "plate" if i % 2 else "plate2", e + V((0, 0, -0.9 + i * 0.12)), e + V((s * (3.3 - i * 0.5), -0.15 * i, 1.1 + i * 0.55)), 0.55 - i * 0.04, 0.13, (0, 0, 1), 0.12, 4, "vein" if i % 2 == 0 else None, 0.05)
-        return f
-    at(m, tail([(0, 0.0, 2.6, 1.75, 1.6), (0, -0.25, 4.8, 1.5, 1.35), (0, -0.5, 6.8, 1.1, 1.0), (0, -0.55, 8.2, 0.85, 0.78)], 0.95, 11, 0.14, 0.95, 0), "tail1", (0, -0.15, 3.4))
-    at(m, tail([(0, -0.5, 7.0, 0.95, 0.88), (0, -0.5, 8.8, 0.8, 0.72), (0, -0.35, 10.8, 0.5, 0.45), (0, -0.2, 12.4, 0.26, 0.22)], 0.7, 12, 0.2, 0.95, 1), "tail2", (0, -0.5, 7.6))
+    # Unterkiefer
+    m.wt = (g.one("jaw"), False)
+    p = Path([(0, -0.45, -9.7, 0.24, 0.13), (0, -0.7, -8.3, 0.98, 0.42), (0, -0.75, -6.8, 1.4, 0.58), (0, -0.45, -5.2, 1.45, 0.8)], n=7)
+    j = Skin([p.mesh(18)] + [ball((s * 1.35, -0.05, -5.4), 0.7, (0.7, 1.2, 1.1)) for s in (1, -1)], 0.11, 3, 1400, 0.13, 0.7, seed=5)
+    j.put(m, "hide", 80)
+    coat(m, j, p, 0.03, 0.88, 7, 6, "plate", 0.14, 0.15, 0.55, math.pi - 0.1, TAU + 0.1, alt=("plate2", 0.35))
+    for s in (1, -1):
+        for i in range(9):
+            q, _ = j.near((s * (0.42 + i * 0.115), 0.1, -9.45 + i * 0.4))
+            tooth(m, q, (s * 0.12, 1, -0.1), 0.55 + 0.25 * (i % 3 == 1), 0.12, bend=(0, 0, 0.5))
+        blade(m, "plate", (s * 0.6, -0.75, -8.3), (s * 0.12, -0.5, -10.0), 0.42, 0.24, (0, 1, 0), 0.1, 5)
+        for i in range(5):  # Kinnstacheln
+            blade(m, "plate2" if i % 2 else "plate", (s * (0.32 + i * 0.26), -0.8 - 0.05 * i, -9.1 + i * 0.75), (s * (0.45 + i * 0.36), -2.15 + i * 0.16, -9.3 + i * 0.95), 0.32, 0.14, (0, 0, 1))
+        j.armor(m)
+        vein(m, j, (s * 0.9, -0.8, -8.6), (0, 0.2, 1), 7, 0.4, 0.06)
+
+    for s, k in ((1, "R"), (-1, "L")):
+        crystal_wing(m, g, s, k)
+        a, e = V((1.65, -0.95, -2.4)), V((5.7, -4.1, 0.9))
+        w = [V((s * q.x, q.y, q.z)) for q in (a, a.lerp(e, 0.34), a.lerp(e, 0.67), e)]
+        m.wt = (g.limb(["fin%s%d" % (k, i) for i in (1, 2, 3)], "chest", w), False)
+        flipper(m, s, tuple(a), tuple(e), 1.0, 7, tris=800)
+        a, e = V((1.25, -0.7, 2.6)), V((4.1, -2.7, 5.2))
+        w = [V((s * q.x, q.y, q.z)) for q in (a, a.lerp(e, 0.5), e)]
+        m.wt = (g.limb(["back%s%d" % (k, i) for i in (1, 2)], "s1", w), False)
+        flipper(m, s, tuple(a), tuple(e), 0.7, 9, tris=550)
+
+    # Schweif aus einem Zug, vorn von der Rumpfhaut ueberdeckt
+    line = [(0, 0.05, 2.6, 1.72, 1.66), (0, -0.1, 4.8, 1.42, 1.36), (0, -0.25, 7.0, 1.05, 1.05), (0, -0.35, 9.2, 0.72, 0.76), (0, -0.4, 11.2, 0.42, 0.46), (0, -0.4, 12.6, 0.2, 0.22)]
+    full = Path(line, n=8)
+    N = len(full.P) - 1
+    for k, (c0, c1) in enumerate(((0, round(N * 0.52)), (round(N * 0.52) - 2, N))):
+        p = Path(line, n=8)
+        p.P, p.S, p.F = p.P[c0:c1 + 1], p.S[c0:c1 + 1], p.F[c0:c1 + 1]
+        t = Skin([p.mesh(18)], 0.12 - k * 0.03, 3, (1800, 1200)[k], 0.15 - k * 0.04, 0.6, seed=11 + k)
+        m.wt = (spine, False)
+        t.put(m, "hide", 80)
+        coat(m, t, p, 0.04, 0.95, 8, 8 - k, "plate", 0.16 - k * 0.04, 0.24 - k * 0.06, 0.65, alt=("plate2", 0.35))
+        m.wt = (spine, True)
+        crest(m, t, p, 0.06, 0.94, 7, lambda q, k=k: (1.2 - k * 0.35) * (1 - q * 0.25), lean=0.8)
+        t.armor(m)
+        m.wt = (spine, False)
+        for i in range(8):
+            q, (x, y, d), _ = p.at(0.05 + i * 0.1)
+            vein(m, t, q + x * (2 if i % 2 else -2) + y * r.uniform(-0.5, 0.9), d, 7, 0.42, 0.07 - k * 0.015, wild=0.45)
+    for s, k in ((1, "R"), (-1, "L")):  # Fluke: Klingenfaecher mit eigenem Gelenk je Seite
+        a, e = V((s * 0.15, -0.4, 11.6)), V((s * 3.4, -0.4, 13.0))
+        m.wt = (g.limb(["fluke%s1" % k, "fluke%s2" % k], "s9", [a, a.lerp(e, 0.5), e]), False)
+        for i in range(6):
+            blade(m, "plate" if i % 2 else "plate2", V((s * 0.05, -0.4, 11.3 + i * 0.16)), V((s * (3.7 - i * 0.56), -0.4 + 0.06 * i, 12.5 + i * 0.5)), 0.55 - i * 0.04, 0.14, (0, 0, 1), 0.12, 5, "vein" if i % 2 == 0 else None, 0.055)
+        for i in range(3):
+            blade(m, "shard", V((s * 0.3, -0.3, 11.7 + i * 0.25)), V((s * (3.0 - i * 0.8), -0.22, 13.2 + i * 0.5)), 0.34, 0.1, (0, 0, 1), 0.1, 4)
+    m.wt = None
 
 
 # ---------- Planetenfresser: keine Fluegel, riesiger Schlund, gepanzerter Schweif, Fangarme ----------

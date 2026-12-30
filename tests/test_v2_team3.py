@@ -1,5 +1,6 @@
 """GC-V2-WORLD-001: the colony stays light, starts early and is readable on phones."""
 
+import gzip
 import json
 import re
 import shutil
@@ -297,7 +298,7 @@ const out=[];for(const k of ['solar_plant','radar_array','command_center']){cons
 
 
 def _loads(early, answers):
-    code = _between(_js("mesh"), "  async function load(url) {", "\n  function build(L)")
+    code = _between(_js("mesh"), "  async function load(url, fits) {", "\n  function build(L)")
     return _run("""
 const zlib=require('zlib'),pack=()=>new Response(zlib.gzipSync(Buffer.from([2,0,0,0,123,125]))),A={ok:pack,busy:()=>new Response('x',{status:503}),lost:()=>null,none:()=>new Response('x',{status:404})};
 globalThis.window={DecompressionStream,GC_V2_EARLY:{}};const lib={};let n=0,slept=[];const later=globalThis.setTimeout;globalThis.setTimeout=(f,ms)=>{slept.push(ms);return later(f,0)};console.warn=()=>{};
@@ -461,7 +462,7 @@ return {calls,revive,settle,keep,post,BOX}};
 def test_a_titan_that_failed_to_load_is_fetched_again():
     code = "const titanWait = " + _between(_js("titans"), "const titanWait = ", "\nfunction titan(key")[len("const titanWait = "):]
     got = _run("""
-let now=1e6,mode='throw',calls=0;Date.now=()=>now;globalThis.window={GC_V2_TITANS:{a:'/a.bin'},DecompressionStream:1};const Mesh={load:async()=>{calls++;if(mode==='throw')throw 1;return mode==='ok'}};
+let now=1e6,mode='throw',calls=0;Date.now=()=>now;globalThis.window={GC_V2_TITANS:{a:'/a.bin'},DecompressionStream:1};const titanFits=()=>0,Mesh={load:async()=>{calls++;if(mode==='throw')throw 1;return mode==='ok'}};
 %s
 (async()=>{const out=[];const ask=async()=>out.push([await needTitan('a'),calls]);out.push([await Promise.all([needTitan('a'),needTitan('a')]),calls]);now+=4000;await ask();now+=1500;mode='no';await ask();now+=5000;mode='ok';await ask();now+=9000;await ask();out.push([await needTitan('b'),calls]);console.log(JSON.stringify(out))})()""" % code)
     assert got == [[[False, False], 1], [False, 1], [False, 2], [True, 3], [True, 3], [False, 3]]
@@ -471,19 +472,19 @@ let now=1e6,mode='throw',calls=0;Date.now=()=>now;globalThis.window={GC_V2_TITAN
 LIVING = """
 const fs=require('fs');globalThis.window=globalThis;globalThis.fetch=async f=>({ok:true,status:200,body:new Blob([fs.readFileSync(f)]).stream()});const pic={getContext:()=>new Proxy({},{get:(_,k)=>k==='createRadialGradient'?()=>({addColorStop(){}}):()=>{},set:()=>true})};
 const TAU=Math.PI*2,X90=TAU/4,C3=c=>new T.Color(c),rng=()=>()=>.4,canvas=(w,h,f)=>{f(pic.getContext(),w);return pic},tex=()=>new T.Texture(),U={noise:{value:null}},Q={l:LEVEL},halo=()=>new T.Sprite(),MAT={};
-for(const k of ['hide','plate','plate2','horn','blk','met','vein','core','shard','shard2','gun','red','cape'])MAT[k]=new T.MeshStandardMaterial();globalThis.matchMedia=()=>({matches:STILL});globalThis.GC_V2_TITANS={'@KEY@':'static/v2/meshes/titan_@KEY@.bin'};
+for(const k of ['hide','plate','plate2','horn','blk','met','vein','core','shard','shard2','gun','red','cape'])MAT[k]=new T.MeshStandardMaterial();const eater=()=>{const g=new T.Group();g.name='spare';g.userData.tick=()=>{};return g};globalThis.matchMedia=()=>({matches:STILL});globalThis.GC_V2_TITANS={'@KEY@':'static/v2/meshes/titan_@KEY@_2.bin'};
 @MESH@
 @TITANS@
 """
 
 
-def _living(code, level=1, still=False, key="planet_eater"):
+def _living(code, level=1, still=False, key="planet_eater", pre=""):
     head = LIVING.replace("LEVEL", str(level)).replace("STILL", json.dumps(still)).replace("@MESH@", _js("mesh")).replace("@TITANS@", _js("titans").replace("'use strict';", "", 1))
-    return _run((head + "(async()=>{if(!await needTitan('@KEY@'))throw 1;const o=titan('@KEY@',12),u=o.userData,P=u.parts,B=Object.values(P);" + code + "})()").replace("@KEY@", key))
+    return _run((head + "(async()=>{PRE if(!await needTitan('@KEY@'))throw 1;const o=titan('@KEY@',12),u=o.userData,P=u.parts,B=Object.values(P);" + code + "})()").replace("PRE", pre).replace("@KEY@", key))
 
 
 # Je Titan vier Winkel, die in Ruhe leben muessen
-BEASTS = {"planet_eater": "P.s5.rotation.y,P.s10.rotation.y,P.neck.rotation.y,P.finR1.rotation.z", "void_titan": "P.chest.rotation.x,P.armR1.rotation.x,P.neck.rotation.y,P.legL1.rotation.x", "rogue_ai_nexus": "P.leafT0.quaternion.x,P.eye0.quaternion.x,P.armA0.quaternion.x,P.drone1.position.y*.1"}
+BEASTS = {"ancient_leviathan": "P.wristR.rotation.z,P.s5.rotation.y,P.neck.rotation.y,P.finR1.rotation.z", "planet_eater": "P.s5.rotation.y,P.s10.rotation.y,P.neck.rotation.y,P.finR1.rotation.z", "void_titan": "P.chest.rotation.x,P.armR1.rotation.x,P.neck.rotation.y,P.legL1.rotation.x", "rogue_ai_nexus": "P.leafT0.quaternion.x,P.eye0.quaternion.x,P.armA0.quaternion.x,P.drone1.position.y*.1"}
 
 
 @pytest.mark.parametrize("key", BEASTS)
@@ -529,3 +530,36 @@ console.log(JSON.stringify({low:Math.min(...L),end:L.at(-1),ring:Math.max(...L),
     assert -0.06 < got["low"] < -0.01, "a short run-up against the direction"
     assert 1 < got["ring"] < 1.05 and got["end"] == 1, "locks in, trembles briefly and then stands still"
     assert got["away"] == got["home"] == 7 and got["far"] < 11
+
+
+def test_the_wing_beat_carries_the_leviathan():
+    got = _living("""let t=0;const m=u.mind,dt=1/120,L=[];for(let i=0;i<9600;i++){t+=dt;m.next=99;u.tick(t);if(i>600)L.push([m.ph,m.rest0>0,P.wingR.rotation.z,m.S.FR[0],m.S.lift[1],P.neck.rotation.x,m.S.lift[0]])}
+let down=0,up=0,rise=0,sink=0,fold=[0,0],n=[0,0],glide=0;for(let i=1;i<L.length;i++){const a=L[i-1],b=L[i],v=(b[2]-a[2])/dt;if(b[1]){glide++;continue}const k=b[0]<.56?0:1;fold[k]+=b[3];n[k]++;if(k===0)down=Math.min(down,v);else up=Math.max(up,v);if(b[0]>.1&&b[0]<.4)rise=Math.max(rise,b[4]);if(b[0]>.65&&b[0]<.95)sink=Math.min(sink,b[4])}
+console.log(JSON.stringify({down,up,rise,sink,fold:[fold[0]/n[0],fold[1]/n[1]],times:n,glide:glide/L.length}))""", key="ancient_leviathan")
+    assert got["down"] < -1 and got["rise"] > 0.5 and got["sink"] < -0.3, "the body rises under the downstroke and sinks while the wings lift"
+    assert got["fold"][1] > got["fold"][0] * 1.5 and got["times"][1] < got["times"][0], "the upstroke is folded and shorter"
+    assert 0.1 < got["glide"] < 0.6, "it glides between the strokes"
+
+
+@pytest.mark.parametrize("key", BEASTS)
+def test_a_model_of_another_version_counts_as_not_loaded(key):
+    """A page that was open during an update pairs its code with the wrong file: old files keep their old names, and new code never touches them."""
+    meshes = ROOT / "static" / "v2" / "meshes"
+    old = gzip.decompress((meshes / f"titan_{key}.bin").read_bytes())
+    head = json.loads(old[4 : 4 + int.from_bytes(old[:4], "little")])
+    assert "b" not in head[key] or not head[key]["b"], "the file without a number stays what open pages expect: no skeleton"
+    assert '"_2.bin"' in (ROOT / "templates" / "v2_world.html").read_text(encoding="utf-8").split("GC_V2_TITANS")[1]
+    got = _living("", key=key, pre="""GC_V2_TITANS['@KEY@']='static/v2/meshes/titan_@KEY@.bin';console.warn=()=>{};const ok=await needTitan('@KEY@'),z=titan('@KEY@',9);z.userData.tick(1);z.userData.mood.rage=1;z.userData.tick(2);freeTitans(z);console.log(JSON.stringify([ok,Mesh.has('@KEY@'),z.children.length,z.children[0].name,!!z.userData.body]));return;""")
+    assert got == [False, False, 1, "spare", False]
+
+
+def test_a_failing_titan_takes_nothing_down_with_it():
+    got = _living("""console.warn=()=>{};const fit=u.fit=new T.Group();u.body.add(fit);u.tick(1);TITAN.planet_eater=()=>{throw new Error('broken')};u.tick(2);u.tick(3);u.pose.fire=1;u.mood.hit=1;const z=titan('planet_eater',9);z.userData.tick(1);console.log(JSON.stringify([o.children.map(e=>e.name),fit.parent===o,z.children[0].name,minds.length]))""")
+    assert got[0][0] == "spare" and got[1] and got[2] == "spare" and got[3] == 0
+
+
+def test_a_flight_hands_its_titans_back():
+    got = _living("""const s=new T.Scene(),arena=new T.Group(),z=titan('planet_eater',9),far=titan('planet_eater',9);s.add(arena);arena.add(o,z);s.add(far);let gone=0;for(const m of minds)m.bones.dispose=()=>gone++;const n=minds.length;freeTitans(arena);console.log(JSON.stringify([n,minds.length,gone,minds[0].o.parent===far]))""")
+    assert got == [3, 1, 2, True]
+    ride, world = _js("ride"), _js("world")
+    assert "R = null; freeTitans(r.g);" in ride and "R.g.remove(g); freeTitans(g);" in ride and "freeTitans(col.lev)" in world and "freeTitans(old); Halls.gone(old)" in world

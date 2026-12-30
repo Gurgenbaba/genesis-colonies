@@ -488,7 +488,7 @@ def bake(model, rays=28):
             if k not in cache:
                 cache[k] = look(p + (sum(f[4], V()) / len(f[4]) - p) * 0.04, n0, reach)
             cor.append((p, n, *cache[k]))
-        if f[2] not in SEE_THROUGH and not (model.bind and f[2] == "hide") and all(c[3] < 0.5 for c in cor) and look(sum(f[4], V()) / len(f[4]), n0, reach)[1] < 0.5:
+        if f[2] not in SEE_THROUGH and not (model.bind and f[2] in ("hide", "cape")) and all(c[3] < 0.5 for c in cor) and look(sum(f[4], V()) / len(f[4]), n0, reach)[1] < 0.5:
             gone += 1
             continue
         ax = max(range(3), key=lambda a: abs(n0[a]))
