@@ -325,6 +325,13 @@ def test_models_are_asked_for_a_second_time_but_never_more(early, answers, want)
     assert _loads(early, answers) == want
 
 
+def test_every_start_pack_is_loaded_even_when_the_page_loops_over_them():
+    """live.js calls map(Mesh.load): the second argument is then a number, not a check. City, ships and deck must all arrive."""
+    assert ".map(Mesh.load)" in _js("live")
+    got = _living("""const L=['city','deck','ships'].map(k=>'static/v2/meshes/'+k+'.bin');console.log(JSON.stringify([await Promise.all(L.map(Mesh.load)),['falcon_interceptor','ironclad_frigate','metal_mine'].map(Mesh.has)]))""")
+    assert got == [[True, True, True], [True, True, True]]
+
+
 # ---------- Titan flight: only the picture and the input live in ride.js, the server decides ----------
 def _config(boss="ancient_leviathan", mission="convoy", seed=77):
     from game import titan_missions as tm
