@@ -9457,6 +9457,7 @@
   "v2_no_ships": "No hay naves en este planeta",
   "v2_flight": "Tiempo de vuelo",
   "v2_sent": "Flota enviada",
+  "v2_enough_in": "Suficiente en {time}",
   "v2_war_more": "Más combates: {n}",
   "v2_send_check": "Comprobando el lanzamiento",
   "v2_send_lost": "La flota no ha despegado. Envíala de nuevo.",

@@ -9457,6 +9457,7 @@
   "v2_no_ships": "Aucun vaisseau sur cette planète",
   "v2_flight": "Temps de vol",
   "v2_sent": "Flotte lancée",
+  "v2_enough_in": "Suffisant dans {time}",
   "v2_war_more": "Autres combats : {n}",
   "v2_send_check": "Vérification du départ",
   "v2_send_lost": "La flotte n’est pas partie. Envoyez-la de nouveau.",

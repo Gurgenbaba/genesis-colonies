@@ -9457,6 +9457,7 @@
   "v2_no_ships": "No ships on this planet",
   "v2_flight": "Flight time",
   "v2_sent": "Fleet launched",
+  "v2_enough_in": "Enough in {time}",
   "v2_war_more": "More battles: {n}",
   "v2_send_check": "Checking the launch",
   "v2_send_lost": "The fleet did not launch. Please send it again.",

@@ -9457,6 +9457,7 @@
   "v2_no_ships": "Keine Schiffe auf diesem Planeten",
   "v2_flight": "Flugzeit",
   "v2_sent": "Flotte gestartet",
+  "v2_enough_in": "Reicht in {time}",
   "v2_war_more": "Weitere Kämpfe: {n}",
   "v2_send_check": "Start wird geprüft",
   "v2_send_lost": "Die Flotte ist nicht gestartet. Bitte noch einmal senden.",

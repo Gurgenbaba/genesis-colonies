@@ -745,3 +745,32 @@ def test_new_texts_exist_in_every_language():
     for lang in LANGS:
         words = json.loads((ROOT / f"locales/{lang}.json").read_text(encoding="utf-8"))
         assert "{n}" in words["v2_war_more"] and words["v2_send_check"] and words["v2_send_lost"], lang
+
+
+# ---------- rooms: the way to what is missing, and when the resources are enough ----------
+ROOMS = """const words=k=>k,t=(k,d)=>BOOT.text[k]??d??k,esc=String,dur=s=>Math.round(s)+'s',now=()=>1000,bName=k=>k,RES=[['metal'],['crystal'],['fuel_cells']];
+const BOOT={text:{building_academy:'Akademie',v2_enough_in:'in {time}'}},G={view:'orbit',rows:{academy:{}},gs:{production_per_hour:{metal_mine:3600,crystal_mine:0},storage:{metal:1000,crystal:1000,fuel_cells:1000}}};
+const stock={metal:100,crystal:50,fuel_cells:0},have=k=>stock[k],went=[],Sheet={close(){}},Duel={close(){}},go=async v=>{went.push(v)},openRoom=(...a)=>went.push(a);World={moving:false},aim=()=>{};let room={key:'academy'};"""
+
+
+def rooms(body: str):
+    code = between("const needs = L =>", "function drawRoom() {")
+    return run_js(ROOMS + code + ";(async()=>{" + body + "})().then(v=>console.log(JSON.stringify(v)))")
+
+
+def test_what_is_missing_leads_to_its_building_or_the_laboratory():
+    html, went = rooms("const h=needs([{name:'Akademie',key:'academy',n:3},{name:'Laser',key:'laser',n:2},{name:'x'}]);await toNeed('academy');await toNeed('laser');await toNeed('orbital_shipyard');return [h,went]")
+    assert 'data-need="academy">Akademie 3<' in html and 'data-need="laser">Laser 2<' in html and "<span>x " in html
+    assert went[:4] == ["colony", ["academy"], "colony", ["research_lab", "laser"]] and "colony" not in went[4:]
+    assert LIVE.count("${needs(need)}") == 1 and "else if (d.need) toNeed(d.need)" in LIVE
+
+
+def test_when_the_resources_are_enough_comes_from_loaded_values_only():
+    got = rooms("return [waiting({metal:700}),waiting({metal:200},4),waiting({metal:700,crystal:60}),waiting({metal:5000}),waiting({metal:50}),(room.key='metal_storage',waiting({metal:5000}))]")
+    assert "in 600s" in got[0] and "in 700s" in got[1]
+    assert got[2] == "", "no output, no promise"
+    assert 'data-need="metal_storage"' in got[3], "the store is too small: more waiting would not help"
+    assert got[4] == got[5] == ""
+    assert "api(" not in between("function soon(cost", "function drawRoom() {")
+    for lang in LANGS:
+        assert "{time}" in json.loads((ROOT / f"locales/{lang}.json").read_text(encoding="utf-8"))["v2_enough_in"], lang
