@@ -1742,6 +1742,73 @@ def save_idempotent_action(user_id: int, request_id: str, response: Dict[str, An
         conn.close()
 
 
+# A request may hang in a dead spot for minutes; a launched fleet therefore keeps its number for an hour.
+FLEET_SEND_REMEMBER_SEC = 3600.0
+
+
+def _action_key(scope: str, request_id: str) -> str:
+    """Stored number of one kind of action, so that it never meets the number of another kind."""
+    import hashlib
+
+    rid = str(request_id or "").strip()
+    if len(rid) > 100:
+        rid = hashlib.sha256(rid.encode("utf-8")).hexdigest()
+    return f"{scope}:{rid}"
+
+
+def find_action_in_tx(conn: sqlite3.Connection, user_id: int, scope: str, request_id: str) -> Optional[Dict[str, Any]]:
+    """Answer already stored for this number, read inside the caller's transaction."""
+    import json
+
+    row = conn.execute(
+        """
+        SELECT response_json FROM action_idempotency
+        WHERE user_id = ? AND request_id = ? AND created_at >= ? LIMIT 1;
+        """,
+        (int(user_id), _action_key(scope, request_id), time.time() - _IDEMPOTENCY_TTL_SEC),
+    ).fetchone()
+    return json.loads(str(row["response_json"])) if row else None
+
+
+def claim_action_in_tx(
+    conn: sqlite3.Connection,
+    user_id: int,
+    scope: str,
+    request_id: str,
+    response: Dict[str, Any],
+    *,
+    remember_sec: float = _IDEMPOTENCY_TTL_SEC,
+) -> bool:
+    """Store the answer in the caller's transaction, as its last statement.
+
+    ``False``: a parallel transaction was first, the caller has to roll back. A rollback also frees the
+    number. The cleanup deletes rows ``_IDEMPOTENCY_TTL_SEC`` after ``created_at``, so a longer memory is
+    written as a later ``created_at``. Only this one row is touched: a cleanup here could lock the rows of
+    other actions while planets are locked.
+    """
+    import json
+
+    now = time.time()
+    cur = conn.execute(
+        """
+        INSERT INTO action_idempotency (user_id, request_id, response_json, created_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(user_id, request_id) DO UPDATE SET
+            response_json = excluded.response_json,
+            created_at = excluded.created_at
+        WHERE action_idempotency.created_at < ?;
+        """,
+        (
+            int(user_id),
+            _action_key(scope, request_id),
+            json.dumps(response, default=str),
+            now + max(0.0, float(remember_sec) - _IDEMPOTENCY_TTL_SEC),
+            now - _IDEMPOTENCY_TTL_SEC,
+        ),
+    )
+    return int(cur.rowcount or 0) == 1
+
+
 def adjust_homeworld_resources(
     player_id: Optional[int],
     metal_delta: int = 0,

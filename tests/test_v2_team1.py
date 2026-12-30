@@ -152,7 +152,7 @@ def test_three_quick_presses_on_max_lose_none():
 def sending(answer: str, between_calls: str):
     return run_js(page(
         "const other={L:[1],mis:'attack',n:{},res:{}},LAST='last',past=()=>({});let sent=0;const api=async(u,b)=>{sent++;await null;" + between_calls + f"return {answer}}};"
-        "let flew=new Map(),looks=0,moving=null,trip=0;const now=()=>1000,take=()=>{},loadSys=async()=>false,sysList=()=>[],missions=()=>[],draw=()=>{};globalThis.setTimeout=f=>(queueMicrotask(f),0);"
+        "const SEND='/api/fleet/send',unsure=new Map(),keyOf=(u,o)=>u+JSON.stringify(o),fresh=u=>!!u,keepOpen=()=>{};let flew=new Map(),asks=0,moving=null,trip=0;const now=()=>1000,take=()=>{},loadSys=async()=>false,sysList=()=>[],missions=()=>[],draw=()=>{};globalThis.setTimeout=f=>(queueMicrotask(f),0);"
         "const closePop=()=>{pop=null;calls.push('close')},fleetState=async()=>calls.push('ships'),refresh=async()=>calls.push('refresh');",
         SEND,
         "pop={L:[1],mis:'spy',n:{},res:{}};F.ship[0].value='2';"
@@ -219,7 +219,7 @@ def post(i: int, fleet_id, read=False, created=200, **meta):
 def reports(steps: str, inbox: dict):
     """steps may use land([ids..]) = these fleets are now on their way back, and round() = one look for reports."""
     return run_js(page(
-        f"const inbox={json.dumps(inbox)},asked=[];let broken=0;"
+        f"const inbox={json.dumps(inbox)},asked=[];let broken=0;const late=()=>null,planets=async()=>null,draw=()=>null;"
         "const api=async u=>{asked.push(u);if(broken>0){broken--;return{ok:false}}const list=u.match(/category=(\\w+)/);"
         "if(list)return{ok:true,data:{messages:(inbox[list[1]]||[]).map(({metadata,...q})=>q)}};"
         "return{ok:true,data:{message:Object.values(inbox).flat().find(q=>q.id===Number(u.match(/messages\\/(\\d+)/)[1]))}}};",
@@ -493,7 +493,7 @@ def stage_code() -> str:
 
 
 STAGE = r"""
-const F={films:0,wiped:0,busy:[],toast:[],opened:[],asked:[]},real=setTimeout,sleep=n=>new Promise(f=>real(f,n));const gate=n=>F.hold===n?new Promise(f=>{F.go=f;F.hold=null;F.held()}):sleep(0),held=n=>{F.hold=n;return new Promise(f=>{F.held=f})};let TIMES=1;globalThis.setTimeout=(f,n,...a)=>real(f,n/TIMES,...a);
+const F={films:0,wiped:0,busy:[],toast:[],opened:[],asked:[]},real=setTimeout,sleep=n=>new Promise(f=>real(f,n));const gate=n=>F.hold===n?new Promise(f=>{F.go=f;F.hold=null;F.held()}):sleep(0),held=n=>{F.hold=n;return new Promise(f=>{F.held=f})};let TIMES=1,T0=100;const now=()=>T0;globalThis.setTimeout=(f,n,...a)=>real(f,n/TIMES,...a);
 globalThis.addEventListener=(k,f)=>{(F.on??={})[k]=f};
 class V3{constructor(){}makeScale(){return this}add(){}remove(){}}const T=new Proxy({},{get:()=>V3}),Q={l:1,by:(a,b)=>b};
 const names=()=>{const s=new Set();return {add:(...k)=>k.forEach(q=>s.add(q)),remove:(...k)=>k.forEach(q=>s.delete(q)),contains:k=>s.has(k),toggle:(k,v)=>v?s.add(k):s.delete(k),get list(){return [...s]}}};
@@ -667,6 +667,12 @@ def test_a_hit_without_its_report_shows_no_film_of_another_hit():
     assert film(BOX + "F.box=[F.box[0]];await raid({id:71,at:100});await sleep(60);return F.films") == 0
 
 
+def test_hits_wait_while_nobody_is_looking_and_play_on_return():
+    got = film(BOX + "document.visibilityState='hidden';raid({id:71,at:100});raid({id:72,at:104});await sleep(60);const a=[F.films,raids.length];document.visibilityState='visible';backHere();await wait(who);const b=who();end();press('off');await wait(()=>who()&&who()!==b);return [a,b,who()]")
+    assert got == [[0, 2], "Erster", "Zweiter"]
+    assert film(BOX + "document.visibilityState='hidden';raid({id:71,at:100});await sleep(40);T0=400;document.visibilityState='visible';backHere();await sleep(80);return [F.films,raids.length]") == [0, 0]
+
+
 def test_the_cross_ends_the_whole_series():
     got = film(BOX + "raid({id:71,at:100});raid({id:72,at:104});await wait(who);document.film.listeners.click({target:{closest:s=>s==='button'?node():s.includes('.fin')?null:{dataset:{war:'off'}}}});await sleep(100);return [F.films,raids.length]")
     assert got == [1, 0]
@@ -688,7 +694,7 @@ FLEW = "{movement_id:9,mission:'%s',target_coords:'[1:2:3]',departure_at:%d,ship
 
 
 def lost(state: str):
-    return sending("u.includes('game-state')?(looks++," + state + "):{ok:false,reason:'v2_offline',lost:true}", "")
+    return sending("u.includes('game-state')?(asks++," + state + "):{ok:false,reason:'v2_offline',lost:true}", "")
 
 
 def test_lost_answer_never_sends_twice_and_tells_what_happened():
@@ -705,24 +711,96 @@ def test_another_fleet_is_not_taken_for_the_lost_one(other):
 
 
 def test_no_network_is_no_answer():
-    told = lost("looks<4?{ok:false,reason:'v2_offline'}:{ok:true,active_fleets:{items:[" + FLEW % ("spy", 1000) + "]}}")[0]
+    told = lost("asks<4?{ok:false,reason:'v2_offline'}:{ok:true,active_fleets:{items:[" + FLEW % ("spy", 1000) + "]}}")[0]
     assert told[-1] == ["v2_sent", False]
 
 
 def test_many_fleets_fly_as_convoys_and_none_is_lost():
     code = between("function convoys(L) {", "function draw() {").split("function draw")[0]
     got = run_js("let flown;" + code + ";const f=(id,to,end,o)=>({id,from:'p1',to,act:'attack',end,start:0,ships:{a:id},...o});const few=Array.from({length:8},(_,i)=>f(i,'p2',9-i));"
-                 "const many=[...Array.from({length:30},(_,i)=>f(i+1,'p2',99-i)),f(50,'p3',5),f(51,'p2',7,{foe:'attack'}),f(52,'p2',8,{hold:true})];"
+                 "const many=[...Array.from({length:30},(_,i)=>f(i+1,'p2',99-i)),f(50,'p3',5),f(52,'p2',8,{hold:true})];"
                  "console.log(JSON.stringify([convoys(few).length,convoys(many).map(q=>[q.id,q.n??1,q.ships.a,q.end])]))")
     assert got[0] == 8
-    assert sorted(map(str, got[1])) == sorted(map(str, [["zug30", 30, 465, 70], [50, 1, 50, 5], [51, 1, 51, 7], [52, 1, 52, 8]]))
+    assert sorted(map(str, got[1])) == sorted(map(str, [["zug30", 30, 465, 70], [50, 1, 50, 5], [52, 1, 52, 8]]))
     assert "id.startsWith('zug') ? Decks.open('fleet', { tab: 'fly' })" in LIVE
 
 
-def test_a_request_that_hangs_is_given_up_and_counts_as_lost():
-    code = between("const WAIT = 30000;", "\n")
-    assert code and "cut.abort(), WAIT" in LIVE and "o.signal = cut.signal" in LIVE
-    assert "{ ok: false, reason: 'v2_offline', lost: true }" in LIVE and "{ ok: false, reason: 'v2_failed', lost: true }" in LIVE
+# The real api() with a fake network: which number goes out, and what the player is told
+NUMBERS = between("const WAIT = 30000;", "const SAY = ")
+NET = """const BOOT={player_id:7,csrf:''},G={gs:{active_planet_id:2}},store=globalThis.box??={},HOP='/hop',location={},called=new Set(),toast=()=>{},t=k=>k;let moving=null,era=0,offline=false;
+globalThis.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}};
+const out=[],plan=[];globalThis.fetch=async(u,o)=>{out.push(o.body?JSON.parse(o.body).request_id:null);const p=plan.shift();if(p==='gone')throw new TypeError('x');if(p==='hang')return new Promise((_,x)=>o.signal.addEventListener('abort',()=>x(new Error('a'))));const [status,body]=p;return {status,url:'',json:async()=>{if(body==null)throw new Error('html');return body}}};
+const real=setTimeout;globalThis.setTimeout=(f,ms)=>real(f,ms/1000);const ask=(b,u='/api/x')=>api(u,{...b,request_id:rid()});"""
+
+
+def numbers(body: str):
+    return run_js(NET + NUMBERS + ";(async()=>{" + body + "})().then(v=>{console.log(JSON.stringify(v));process.exit(0)},e=>{console.error(e);process.exit(1)})")
+
+
+@pytest.mark.parametrize("fail, unclear", [("'gone'", True), ("'hang'", True), ("[502,null]", True), ("[500,{ok:false,reason:'server_error'}]", True), ("[503,{ok:false,reason:'db_busy',retry:true}]", False), ("[400,{ok:false,reason:'x'}]", False), ("[400,null]", False)])
+def test_an_unanswered_order_keeps_its_number_until_it_is_answered(fail, unclear):
+    first, again, same, after, other = numbers(
+        f"plan.push({fail},[200,{{ok:true}}],[200,{{ok:true}}],[200,{{ok:true}}]);const r=await ask({{a:1,b:{{c:1,d:2}}}});await ask({{a:2}});"
+        "const q=await ask({b:{d:2,c:1},a:1});await ask({a:1,b:{c:1,d:2}});return [[!!r.lost,!!r.unsure],q.ok,out[0]===out[2],out[2]===out[3],out[0]===out[1]]")
+    assert first == [unclear, unclear] and again is True
+    assert same is unclear, "the same order goes out with the same number"
+    assert after is False, "once answered, a new wanted order gets a new number"
+    assert other is False
+
+
+def test_a_refusal_after_an_unclear_order_does_not_free_the_number():
+    assert numbers("plan.push('gone',[400,{ok:false,reason:'x'}],[200,{ok:true}]);await ask({a:1});await ask({a:1});await ask({a:1});return out[0]===out[1]&&out[1]===out[2]") is True
+
+
+def test_numbers_that_are_no_order_numbers_stay_untouched():
+    assert numbers("plan.push('gone',[200,{ok:true}],'gone');const r=await api('/api/x',{request_id:5});await api('/api/x',{request_id:6});const q=await api('/api/x');return [out,!!r.unsure,!!q.unsure]") == [[5, 6, None], True, False]
+
+
+def test_an_unclear_purchase_never_invites_to_buy_again():
+    assert "if (r.unsure) return t('v2_unsure')" in LIVE
+    for lang in LANGS:
+        assert json.loads((ROOT / f"locales/{lang}.json").read_text(encoding="utf-8"))["v2_unsure"], lang
+
+
+# Sending with the real numbers, the real check and a fake server
+def launch(body: str):
+    page_ = PAGE.replace("const BOOT={player_id:7},", "const ").replace("store={},", "").replace("globalThis.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}};", "").replace("const G={ships:{},gs:{},view:'system'},", "G.view='system';const ")
+    page_ = page_.replace(",t=k=>", ",t0=k=>").replace(",rid=()=>'r',why=r=>r.reason", ",why=r=>r.reason").replace(",toast=(m,bad)=>", ",toast0=(m,bad)=>")
+    net = NET.replace("toast=()=>{}", "toast=(m,b)=>m==='v2_offline'||told.push(m)")
+    code = page_ + "const LAST='last',past=()=>({}),loadSys=async()=>false,sysList=()=>[],missions=()=>[],draw=()=>{},now=()=>1000,closePop=()=>{pop=null},fleetState=async()=>{},refresh=async()=>{};let trip=0,flew=new Map();const take=r=>{const L=r.active_fleets?.items;if(L){flew=new Map(L.map(m=>[m.movement_id,m]));late(L)}},open=()=>{pop={L:[1],mis:'spy',n:{},res:{}};F.ship[0].value='2'};"
+    return run_js(net + NUMBERS + SEND.replace("async function send()", "async function send()") + code + ";(async()=>{" + body + "})().then(v=>{console.log(JSON.stringify(v));process.exit(0)},e=>{console.error(e);process.exit(1)})")
+
+
+STATE = "[200,{ok:true,active_fleets:{items:[%s]}}]"
+
+
+def test_unclear_launch_is_called_unclear_and_goes_out_again_with_the_same_number():
+    none = STATE % ""
+    got = launch(f"open();plan.push('gone',{none},{none},[200,{{ok:true,replayed:true,data:{{fleet:{{id:9}}}}}}],[200,{{ok:true,data:{{fleet:{{id:10}}}}}}]);await send();const a=[...told];await send();const b=told.at(-1);open();await send();const n=out.filter(Boolean);return [a,b,told.at(-1),n[0]===n[1],n[1]===n[2],Object.values(store).some(v=>v.includes('spy')&&v.includes(n[0]))]")
+    assert got == [["v2_send_check", "v2_send_lost"], "v2_sent_before", "v2_sent", True, False, False]
+
+
+def test_fleet_that_turns_up_late_is_reported_and_frees_the_number():
+    none = STATE % ""
+    fleet_ = FLEW % ("spy", 1000)
+    got = launch(f"open();plan.push('gone',{none},{none},[200,{{ok:true,data:{{fleet:{{id:10}}}}}}]);await send();take({{active_fleets:{{items:[{fleet_}]}}}});const a=[told.at(-1),!!pop,unsure.size];open();await send();const n=out.filter(Boolean);return [a,n[0]===n[1]]")
+    assert got == [["v2_sent", False, 0], False]
+    assert "late(L); if (!had) return;" in LIVE, "every state of the server is looked through, the first one after a reload too"
+
+
+def test_the_number_survives_a_reload():
+    none = STATE % ""
+    got = launch(f"open();plan.push('gone',{none},{none});await send();const [k,u]=JSON.parse(store['gc_v2_open_7'])[0];return [k===keyOf('/api/fleet/send',order()),u.id===out[0],JSON.parse(localStorage.getItem('gc_v2_open_7')).length]")
+    assert got == [True, True, 1]
+    load = "globalThis.box={gc_v2_open_7:JSON.stringify([['k',{id:'old',at:Date.now(),o:{}}],['x',{id:'stale',at:Date.now()-3600000,o:{}}]])};"
+    assert run_js(load + NET + NUMBERS + ";console.log(JSON.stringify([...unsure.keys()]))") == ["k"]
+
+
+def test_the_fleet_launched_before_is_not_taken_for_the_next_one():
+    fleet_ = FLEW % ("spy", 1000)
+    one = STATE % fleet_
+    got = launch(f"open();plan.push([200,{{ok:true,data:{{fleet:{{id:9}}}}}}],'gone',{one},{one});await send();open();await send();return told")
+    assert got == ["v2_sent", "v2_send_check", "v2_send_lost"]
 
 
 def test_a_vanished_target_closes_the_window_instead_of_changing_the_order():
@@ -739,6 +817,19 @@ def test_phone_on_its_side_sees_the_whole_system_and_keeps_a_moved_view():
                  + code + ";size(390,664);size(844,390);size(1280,800);c.to[3]=300;size(844,390);console.log(JSON.stringify(out))")
     assert got == [[188, 188], [228, 228], [188, 188], [228, 300]]
     assert "home: [0, 0, 13, 188, .15, .7]" in (ROOT / "static/v2/world.js").read_text(encoding="utf-8"), "seat() must know the usual view"
+
+
+def test_enemy_fleets_always_have_their_own_label_inside_the_picture():
+    code = between("function seatOf(", "function tags() {")
+    got = run_js("let out=[];const W=390,H=664,wall=[[0,0,390,160],[0,195,54,300],[60,205,143,250],[245,205,390,340],[63,566,328,632],[38,404,133,436],[180,276,244,306]];" + code
+                 + ";for(const [x,y] of [[-300,-90],[86,390],[86,390],[86,390],[500,300],[86,390]]){const [a,b]=seatOf(x,y,170,30,wall,W,H);out.push([a-85>=0&&a+85<=W&&b-15>=0&&b+15<=H,!wall.some(r=>a-85<r[2]&&a+85>r[0]&&b-15<r[3]&&b+15>r[1])]);wall.push([a-85,b-15,a+85,b+15])}console.log(JSON.stringify(out))")
+    assert got == [[True, True]] * 6
+    assert ".filter(f => f.from !== f.to)).concat(foeFlights(here))" in LIVE, "only own fleets fly as convoys"
+    assert "foeTags(flown.filter(f => f.foe))" in LIVE and "flown.filter(f => !f.foe).sort(" in LIVE
+
+
+def test_a_new_colony_shows_up_right_after_the_landing():
+    assert "if (m.mission === 'colonize') planets().then(draw);" in LIVE
 
 
 def test_new_texts_exist_in_every_language():

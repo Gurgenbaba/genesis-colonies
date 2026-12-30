@@ -25,17 +25,24 @@ const now = () => Date.now() / 1000 + G.skew;
 // ---------- Server ----------
 let moving = null, era = 0; const HOP = '/api/v2/planet'; // laeuft ein Planetenwechsel, warten alle anderen Anfragen kurz: so trifft kein Auftrag den falschen Planeten, und Antworten vom alten zaehlen nicht mehr
 const WAIT = 30000; // eine Anfrage, die so lange haengt (Funkloch, Handy war im Schlaf), gilt als verloren
+// Kommt auf einen Auftrag keine Antwort, ist offen, ob er ankam. Seine Nummer bleibt gemerkt: derselbe Auftrag geht mit derselben Nummer noch einmal hinaus, und der Server fuehrt ihn nur einmal aus. Flotten ueberstehen auch ein Neuladen
+const SEND = '/api/fleet/send', OPEN = 'gc_v2_open_' + BOOT.player_id, unsure = new Map(), issued = new Set();
+const keyOf = (url, o) => url + G.gs?.active_planet_id + JSON.stringify(o, (k, v) => k === 'request_id' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(q => [q, v[q]])) : v);
+const fresh = u => u && Date.now() - u.at < 3300000, keepOpen = () => { try { localStorage.setItem(OPEN, JSON.stringify([...unsure].filter(q => q[1].o))); } catch { /* dann gilt sie bis zum Neuladen */ } };
+try { for (const [k, u] of JSON.parse(localStorage.getItem(OPEN)) || []) if (fresh(u)) unsure.set(k, u); } catch { /* nichts gemerkt */ }
 async function api(url, body, method) {
+  const key = issued.has(body?.request_id) ? keyOf(url, body) : '', open = unsure.get(key); if (fresh(open)) body = { ...body, request_id: open.id };
+  const lost = reason => { if (key && !fresh(unsure.get(key))) unsure.set(key, { id: body.request_id, at: Date.now() }); return { ok: false, reason, lost: true, unsure: !!body && url !== HOP && !/preview|simulator|\/read$/.test(url) }; };
   const o = { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' };
   if (body) { o.method = method || 'POST'; o.headers['Content-Type'] = 'application/json'; o.headers['X-CSRF-Token'] = BOOT.csrf; o.body = JSON.stringify(body); }
-  if (moving && url !== HOP) await moving; const run = era; const cut = new AbortController(), late0 = setTimeout(() => cut.abort(), WAIT); o.signal = cut.signal; let r, d; try { r = await fetch(url, o); d = await r.json().catch(e => { if (cut.signal.aborted) throw e; }); } catch { net(true); return { ok: false, reason: 'v2_offline', lost: true }; } finally { clearTimeout(late0); }
+  if (moving && url !== HOP) await moving; const run = era; const cut = new AbortController(), late0 = setTimeout(() => cut.abort(), WAIT); o.signal = cut.signal; let r, d; try { r = await fetch(url, o); d = await r.json().catch(e => { if (cut.signal.aborted) throw e; }); } catch { net(true); return lost('v2_offline'); } finally { clearTimeout(late0); }
   net(false); const late = run !== era && url !== HOP; if (r.status === 401 || r.redirected && /login/.test(r.url)) { location.href = '/login'; return { ok: false }; }
-  if (!d) return { ok: false, reason: 'v2_failed', lost: true }; if (r.status === 403 && d.error === 'banned') location.href = '/login'; if (late) { if (d.active_planet_id) return { ok: true, unchanged: true }; delete d.state; delete d.planets; } if (d?.ok && url === '/api/fleet/recall') called.add(body.movement_id); if (d && !d.ok) { d.at = url.split(/[/?]/)[2]; if (r.status >= 500) d.lost = true; } return d;
+  if (!d) return r.status >= 400 && r.status < 500 && r.status !== 408 ? { ok: false, reason: 'v2_failed' } : lost('v2_failed'); if (r.status === 403 && d.error === 'banned') location.href = '/login'; if (late) { if (d.active_planet_id) return { ok: true, unchanged: true }; delete d.state; delete d.planets; } if (d?.ok && url === '/api/fleet/recall') called.add(body.movement_id); if (d && !d.ok) { d.at = url.split(/[/?]/)[2]; if (r.status >= 500 && !d.retry && !/busy|locked|unavailable/.test(d.reason || d.error || '')) Object.assign(d, { ...lost(''), reason: d.reason }); } else if (key) unsure.delete(key); return d;
 }
 const net = v => { if (v && !offline) toast(t('v2_offline'), true); offline = v; };
-const rid = () => (crypto.randomUUID?.() || String(Math.random()).slice(2)) + '';
+const rid = () => { const id = (crypto.randomUUID?.() || String(Math.random()).slice(2)) + ''; issued.add(id); return id; };
 const SAY = { db_busy: 'v2_busy', database_locked: 'v2_busy', queue_busy: 'v2_busy', busy: 'v2_busy', level_not_reached: 'bp_err_level', premium_required: 'bp_err_premium', incomplete: 'bp_op_err_incomplete', insufficient_timekeeper: 'timekeeper_error_insufficient', referral_code_not_found: 'referral_err_not_found', missing_referral_code: 'referral_err_not_found', referral_already_linked: 'referral_err_already_linked', referral_self_not_allowed: 'referral_err_self', no_queue: 'timekeeper_error_no_queue', no_effect: 'timekeeper_error_no_effect', timekeeper_unavailable: 'timekeeper_error_unavailable', relay_cooldown: 'logistics_relay_error_cooldown', not_enough_resources: 'logistics_relay_error_not_enough', mass_expo_no_expedition_ships: 'fleet_mass_expo_split_too_small', mass_expo_split_too_small: 'fleet_mass_expo_split_too_small' };
-const why = r => { const q = String(r.reason || r.message_key || r.message || r.error || '').replace(/^fleet_error_/, ''), k = BOOT.text[SAY[q]] && !BOOT.text['fleet_error_' + q] ? SAY[q] : q; return /^(resources|insufficient_resources|not_enough_resources)$/.test(k) ? t('v2_no_resources') : k === 'queue_full' || k === 'queue_max' ? t('v2_queue_full') : BOOT.text[`${r.at}.error_${q}`] || BOOT.text[k] || BOOT.text['fleet_err_' + k] || BOOT.text['fleet_error_' + k] || BOOT.text['wb_' + k] || ERR.map(p => BOOT.text[p + k]).find(Boolean) || (/\s/.test(r.message || '') ? r.message : r.error && (r.reason || r.message_key || r.message) ? why({ error: r.error }) : t('v2_failed')); };
+const why = r => { if (r.unsure) return t('v2_unsure'); const q = String(r.reason || r.message_key || r.message || r.error || '').replace(/^fleet_error_/, ''), k = BOOT.text[SAY[q]] && !BOOT.text['fleet_error_' + q] ? SAY[q] : q; return /^(resources|insufficient_resources|not_enough_resources)$/.test(k) ? t('v2_no_resources') : k === 'queue_full' || k === 'queue_max' ? t('v2_queue_full') : BOOT.text[`${r.at}.error_${q}`] || BOOT.text[k] || BOOT.text['fleet_err_' + k] || BOOT.text['fleet_error_' + k] || BOOT.text['wb_' + k] || ERR.map(p => BOOT.text[p + k]).find(Boolean) || (/\s/.test(r.message || '') ? r.message : r.error && (r.reason || r.message_key || r.message) ? why({ error: r.error }) : t('v2_failed')); };
 const ERR = ['alliance_err_', 'inv_err_', 'inv_error_', 'exchange_err_', 'exchange_error_', 'auction_err_', 'auction_error_', 'commander_err_', 'commander_error_', 'chat_err_', 'chat_error_', 'options_error_', 'options_err_', 'timekeeper_err_', 'collector_err_', 'referral_err_', 'gd_politics_err_', 'gd_politics_error_', 'bp_err_', 'scrapyard_err_', 'fuel_exchange_err_', 'nodebuster_err_', 'sl_', 'cb_', 'shop_', 'msg_', 'v2_'];
 function take(gs) { // Antwort des Servers uebernehmen
   if (!gs || gs.unchanged) return; G.gs = { ...G.gs, ...gs }; if (gs.server_now) G.skew = Number(gs.server_time || gs.server_now) - Date.now() / 1000;
@@ -50,8 +57,8 @@ async function fleetState() { const run = era, r = await api('/api/fleet/state')
 // Zugeordnet wird allein nach fleet_id. peek laesst den Bericht ungelesen: gelesen ist er erst, wenn der Spieler ihn oeffnet
 const called = new Set(), POST = { attack: 'combat', colonize: 'combat', spy: 'espionage', expedition: 'expedition' }, box = m => POST[m.mission] || 'system', landed = [], seen = new Map(), known = new Set(), news = []; let flew = null, oldShips = false, asking = false, again = 0;
 function landings(L) {
-  const had = flew; flew = new Map(L.map(m => [m.movement_id, m])); if (!had) return;
-  for (const [id, m] of had) { const q = flew.get(id); if (!q) oldShips = true; if (m.status !== 'returning' && (!q || q.status === 'returning') && m.mission !== 'hold' && !called.has(id)) { landed.push({ m, tries: 0 }); if (G.at && bare(m.target_coords).startsWith(`${G.at[0]}:${G.at[1]}:`)) resys(); } }
+  const had = flew; flew = new Map(L.map(m => [m.movement_id, m])); late(L); if (!had) return;
+  for (const [id, m] of had) { const q = flew.get(id); if (!q) oldShips = true; if (m.status !== 'returning' && (!q || q.status === 'returning') && m.mission !== 'hold' && !called.has(id)) { landed.push({ m, tries: 0 }); if (m.mission === 'colonize') planets().then(draw); /* die neue Welt steht sofort in der Leiste */ if (G.at && bare(m.target_coords).startsWith(`${G.at[0]}:${G.at[1]}:`)) resys(); } }
 }
 const drop = e => landed.splice(landed.indexOf(e), 1);
 function match() { for (const e of [...landed]) { const q = seen.get(e.m.movement_id); if (q) { seen.delete(e.m.movement_id); drop(e); news.push({ ...q, m: e.m }); } } }
@@ -66,7 +73,7 @@ async function letters() { // je Art eine Liste und hoechstens drei Karten, der 
     match(); const left = M.filter(e => landed.includes(e)); if (got >= 3) { if (left.length) news.filter(q => box(q.m) === kind).at(-1).more = left.length; left.forEach(drop); } else for (const e of left) { again = Date.now() + 4000; if (++e.tries > 1) drop(e); }
   } finally { asking = false; }
 }
-async function planets() { const r = await api('/api/planets'); if (r.ok) G.planets = r.planets; }
+async function planets() { const r = await api('/api/planets'); if (r.ok && r.planets) G.planets = r.planets; }
 async function loadSys(g, s, still) { const r = await api(`/api/galaxy/system?galaxy=${g}&system=${s}`); if (still && !still()) return false; if (r.ok) { G.max = r.bounds || G.max; G.sys = r.data; G.at = [r.data.galaxy, r.data.system]; } return r.ok; }
 const home = () => (G.planets.find(p => p.planet_id === G.gs.active_planet_id) || G.planets[0] || {});
 const coords = p => (String(p?.coordinates_formatted || '').match(/\d+/g) || [1, 1, 1]).map(Number);
@@ -97,8 +104,26 @@ const shipKeys = m => (Array.isArray(m.ships_breakdown) ? m.ships_breakdown.map(
 // ---------- Anzeige ----------
 let tagKey = '', navW = 0;
 function airTags(put) {
-  const L = G.view === 'system' ? [...flown].sort((a, b) => a.end - b.end).slice(0, 8).map(f => ({ id: f.id, name: t('fleet_mission_' + f.act) + (f.n ? ` ×${f.n}` : ''), end: f.end / 1000 + G.skew, foe: f.foe })) : airList(jobs()), ids = new Set(L.map(a => a.id));
+  if (G.view === 'system') foeTags(flown.filter(f => f.foe));
+  const L = G.view === 'system' ? flown.filter(f => !f.foe).sort((a, b) => a.end - b.end).slice(0, 8).map(f => ({ id: f.id, name: t('fleet_mission_' + f.act) + (f.n ? ` ×${f.n}` : ''), end: f.end / 1000 + G.skew })) : airList(jobs()), ids = new Set(L.map(a => a.id));
   World.unlabel(l => l.t === 'air' && !ids.has(l.k)); for (const a of L) put(a.id, 'air', a.id, `tag fly ${a.foe || ''}`, `<span>${esc(a.name)}</span><b data-end="${a.end}">${dur(a.end - now())}</b>`, a.name);
+}
+// Angriffe und fremde Spione im System: jeder hat immer sein eigenes Schild. Es haengt an der Flotte, rutscht aber nie aus dem Bild und weicht Anzeigen, Welten und anderen Angriffen aus
+let foeT = 0; const FREE = '#top,#place,#res,#alarm,#worlds,#gift,#jobs,#hop,#nav,#classic,#goal,#labels .tag.big';
+function foeTags(L) {
+  const box = $('#labels'), ids = new Set(L.map(f => 't-' + f.id)); for (const e of $$('#labels .far')) if (!ids.has(e.id)) e.remove();
+  for (const f of L) { let e = document.getElementById('t-' + f.id); if (!e) { e = document.createElement('button'); e.id = 't-' + f.id; e.dataset.air = f.id; box.append(e); } const name = t('fleet_mission_' + f.act), html = `<span>${esc(name)}</span><b data-end="${f.end / 1000 + G.skew}">${dur(f.end / 1000 + G.skew - now())}</b>`; e.className = `tag fly far ${f.foe}`; e.foe = f; if (e.dataset.h !== html) { e.innerHTML = html; e.dataset.h = html; e.wide = 0; } e.setAttribute('aria-label', name); }
+  if (L.length && !foeT) foeT = setInterval(foeSeats, 200); foeSeats();
+}
+function foeSeats() {
+  const L = [...$$('#labels .far')].sort((a, b) => a.foe.end - b.foe.end); if (!L.length || G.view !== 'system') { clearInterval(foeT); foeT = 0; return; } if (document.hidden || World.moving) return;
+  const cam = World.stage().cam, fl = Space._d.sys?.fl, wall = [...$$(FREE)].map(e => e.getBoundingClientRect()).filter(r => r.width && r.height).map(r => [r.left, r.top, r.right, r.bottom]);
+  for (const e of L) { e.wide ||= e.offsetWidth; e.tall ||= e.offsetHeight; const g = fl?.get(e.foe.id)?.g; let p = g?.position.clone(); if (p) { p.y += 3.4; p.project(cam); } let x = innerWidth / 2, y = innerHeight / 2; if (p && p.z < 1) { x = (p.x * .5 + .5) * innerWidth; y = (.5 - p.y * .5) * innerHeight; } [x, y] = seatOf(x, y, e.wide, e.tall, wall); wall.push([x - e.wide / 2, y - e.tall / 2, x + e.wide / 2, y + e.tall / 2]); e.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; e.style.visibility = 'visible'; e.style.zIndex = 1600; }
+}
+// Der naechste freie Platz zum Wunschplatz, immer ganz im Bild. Ist alles voll, bleibt es beim Rand
+function seatOf(x, y, w, h, wall, W = innerWidth, H = innerHeight) {
+  const X = v => Math.min(W - w / 2 - 4, Math.max(w / 2 + 4, v)), Y = v => Math.min(H - h / 2 - 4, Math.max(h / 2 + 4, v)), free = (a, b) => !wall.some(r => a - w / 2 < r[2] + 2 && a + w / 2 > r[0] - 2 && b - h / 2 < r[3] + 2 && b + h / 2 > r[1] - 2); x = X(x); y = Y(y);
+  for (let d = 0; d < H; d += 8) for (const a of d ? [0, 1, -1, 2, -2] : [0]) for (const s of d ? [1, -1] : [1]) { const p = X(x + a * w / 2), q = Y(y + s * d); if (free(p, q)) return [p, q]; } return [x, y];
 }
 function tags() {
   const box = $('#labels'), key = G.view + G.gs.active_planet_id + G.at; if (key !== tagKey) { World.unlabel(() => true); box.innerHTML = ''; tagKey = key; }
@@ -127,10 +152,10 @@ const spotted = {}; // Startzeit fremder Flotten verraet der Server nicht: sie f
 const foeFlights = here => G.planets.filter(p => bare(p.coordinates_formatted).startsWith(here)).flatMap(p => Hud.foes(p.planet_id).map(q => ({ id: 'foe' + q.id, from: 'gate', to: 'p' + bare(p.coordinates_formatted).slice(here.length), act: q.mission, foe: q.kind, ships: Space.foe(q, FOE[q.kind]), start: spotted[q.id] ??= Date.now() - Math.max(20000, ((q.at - G.skew) * 1000 - Date.now()) * .3), end: (q.at - G.skew) * 1000 })));
 // Eingeschlagen ist, was eben noch anflog und dem Server nun fehlt. Alle auf einmal, auch wenn mehrere in dieselbe Abfrage fallen; was laenger her ist (Handy lag weg), bleibt ein Bericht
 function landedHits() { const T = now(), air = new Set((G.gs.fleet_alerts?.incoming_attacks || []).map(q => q.movement_id)); return Hud.foes(G.gs.active_planet_id).filter(q => q.kind === 'attack' && q.at <= T + 2 && q.at > T - QUIET && !air.has(q.id)); }
-// Viele Flotten im System: wer mit demselben Auftrag denselben Weg fliegt, fliegt als ein Zug. Zeit und Platz sind die der naechsten Ankunft, ein Tipp zeigt die Liste
+// Viele eigene Flotten im System: wer mit demselben Auftrag denselben Weg fliegt, fliegt als ein Zug. Zeit und Platz sind die der naechsten Ankunft, ein Tipp zeigt die Liste
 let flown = []; function convoys(L) {
-  if (L.length <= 8) return L; const by = new Map(); for (const f of [...L].sort((a, b) => a.end - b.end)) { const k = [f.from, f.to, f.act, f.foe, f.hold].join(); if (by.has(k)) by.get(k).push(f); else by.set(k, [f]); }
-  return [...by.values()].map(q => { if (q.length < 2) return q[0]; const ships = {}; for (const f of q) for (const k in f.ships) ships[k] = (ships[k] || 0) + f.ships[k]; return { ...q[0], id: (q[0].foe ? 'foezug' : 'zug') + q[0].id, n: q.length, ships }; });
+  if (L.length <= 8) return L; const by = new Map(); for (const f of [...L].sort((a, b) => a.end - b.end)) { const k = [f.from, f.to, f.act, f.hold].join(); if (by.has(k)) by.get(k).push(f); else by.set(k, [f]); }
+  return [...by.values()].map(q => { if (q.length < 2) return q[0]; const ships = {}; for (const f of q) for (const k in f.ships) ships[k] = (ships[k] || 0) + f.ships[k]; return { ...q[0], id: 'zug' + q[0].id, n: q.length, ships }; });
 }
 // Handy quer: das System etwas weiter weg und hoeher, sonst liegen die eigenen Welten unter der Leiste und ein Tipp trifft das Menue
 function seat() { const c = World.cams.system, h = innerHeight <= 520 && innerWidth > innerHeight ? [0, 0, 23, 228, .15, .7] : [0, 0, 13, 188, .15, .7]; if (String(h) === String(c.home)) return; const still = !c.back && String(c.to) === String(c.home); c.home = h; if (still) c.to = h.slice(); }
@@ -142,7 +167,7 @@ function draw() {
   VIEWS.forEach(v => $(`#nav [data-v=${v}]`).classList.toggle('on', v === G.view)); document.body.dataset.v = G.view;
   const J = jobs(), here = G.at ? `${G.at[0]}:${G.at[1]}:` : '-', at = c => { c = String(c).replace(/[^\d:]/g, ''); return !c.startsWith(here) ? 'gate' : c.slice(here.length) === '16' ? 'rift' : 'p' + c.slice(here.length); };
   World.sync({ view: G.view, at: here, home: G.gs.active_planet_id, land: landOf(p), dig: digData(), lv: Object.fromEntries(Object.keys(PLACE).map(k => [k, level(k)])), busy: J.filter(j => j.kind === 'build' && j.active).map(j => j.key), titan: besieged(), n: G.ships, yard: J.find(j => j.kind === 'orbital_shipyard' && j.active)?.key, system: sysList(), sysKey: here + (G.sys?.slots || []).map(s => (s.planet_id || 0) + (s.has_asteroid ? 'a' : '') + (s.has_debris ? 'd' : '') + (s.has_pirate_base ? 'b' : '') + (s.has_world_boss ? 't' + s.world_boss.boss_key + Mesh.has(s.world_boss.boss_key) : '')).join(), sel: pop?.id || null, eaterDead: false,
-    air: airList(J), flights: flown = convoys(J.filter(j => j.kind === 'fly').map(j => ({ id: j.id, from: at(j.back ? j.m.target_coords : j.m.origin_coords), to: at(j.back ? j.m.origin_coords : j.m.target_coords), act: j.m.mission, ships: Space.count(j.m), hold: j.m.status === 'holding', start: (j.end - j.total - G.skew) * 1000, end: (j.end - G.skew) * 1000 })).filter(f => f.from !== f.to).concat(foeFlights(here))) });
+    air: airList(J), flights: flown = convoys(J.filter(j => j.kind === 'fly').map(j => ({ id: j.id, from: at(j.back ? j.m.target_coords : j.m.origin_coords), to: at(j.back ? j.m.origin_coords : j.m.target_coords), act: j.m.mission, ships: Space.count(j.m), hold: j.m.status === 'holding', start: (j.end - j.total - G.skew) * 1000, end: (j.end - G.skew) * 1000 })).filter(f => f.from !== f.to)).concat(foeFlights(here)) });
   tags(); drawJobs(J); tick(); Hud.goal(G.gs.initiation); $$('#labels .aim').forEach(e => e.classList.remove('aim')); if (G.gs.initiation?.active) $(`#labels [data-b="${G.gs.initiation.highlight || '-'}"]`)?.classList.add('aim'); { const u = $('#unread'), n = Number(G.gs.unread_messages_count) || 0; u.hidden = !n; u.textContent = n > 99 ? '99+' : n; } if (pop?.fly && !J.some(j => j.id === pop.fly)) closePop();
 }
 const drawJobs = J => Hud.draw(J, slots());
@@ -174,12 +199,14 @@ async function raid(q) { if (still) return;
 }
 // Mehrere Einschlaege: jeder bekommt seinen eigenen Bericht (fleet_id) und seinen eigenen Film, einer nach dem anderen. "Weiter" fuehrt zum naechsten, das Kreuz beendet die Reihe
 const raids = [], struck = new Set(), notes = new Map(), played = new Set(), QUIET = 120; let rolling = false;
+const away = () => document.visibilityState !== 'visible'; // App im Hintergrund: die Reihe wartet, bis jemand zusieht
+let paused = false; function backHere() { paused = false; for (const q of raids) q.old = q.at <= now() - QUIET; if (raids.length && !rolling && !War.on) roll(); }
 const calmHere = () => G.view === 'colony' && !room && !Decks.on && !Pages.on && !pop && !boss && $('#menu').hidden && document.visibilityState === 'visible';
 async function roll() { rolling = true; let done = false; try {
-  for (let i = 0; raids.length && !done;) { await new Promise(f => setTimeout(f, i ? 2500 : 900)); const q = raids[0]; if (!q || !calmHere()) break; const at = spot(); let hit = null; const r = await api(`/api/messages?category=combat&limit=${Math.min(20, raids.length + 4)}`); if (spot() !== at) break;
-    for (const e of r.data?.messages || []) { if (Number(e.created_at) < q.at - 20 || played.has(e.id)) continue; if (!notes.has(e.id)) { const d = await report(e.id); if (spot() !== at) { done = true; break; } if (d) notes.set(e.id, d); } const d = notes.get(e.id); if (d && (!q.id || !d.fleet_id || Number(d.fleet_id) === Number(q.id))) { hit = d; played.add(e.id); break; } }
+  for (let i = 0; raids.length && !done;) { await new Promise(f => setTimeout(f, i ? 2500 : 900)); if (away()) return paused = true; while (raids[0]?.old) raids.shift(); const q = raids[0]; if (!q || !calmHere()) break; const at = spot(); let hit = null; const r = await api(`/api/messages?category=combat&limit=${Math.min(20, raids.length + 4)}`); if (away()) return paused = true; if (q.old) continue; if (spot() !== at) break;
+    for (const e of r.data?.messages || []) { if (Number(e.created_at) < q.at - 20 || played.has(e.id)) continue; if (!notes.has(e.id)) { const d = await report(e.id); if (away()) return paused = true; if (spot() !== at) { done = true; break; } if (d) notes.set(e.id, d); } const d = notes.get(e.id); if (d && (!q.id || !d.fleet_id || Number(d.fleet_id) === Number(q.id))) { hit = d; played.add(e.id); break; } }
     if (done) break; if (!hit && ++i < 4) continue; i = 0; raids.splice(raids.indexOf(q), 1); if (hit && defended(hit)?.planet_id === G.gs.active_planet_id) { if (await War.play(hit, false, on => { if (on) { if (raids.length) roll(); } else raids.length = 0; })) return; break; }
-  } raids.length = 0; } finally { rolling = false; }
+  } raids.length = 0; } finally { rolling = false; if (paused && !away()) backHere(); }
 }
 // Eigene Kolonie: der Film laeuft ueber ihr. Jeder andere Kampf laeuft im Raum, danach stehen wieder die Berichte da
 const filmed = d => !!d?.attacking_ships && !!d.winner && d.combat_kind !== 'world_boss' && Object.keys(d.attacking_ships).some(k => CRAFT[k]);
@@ -378,15 +405,19 @@ async function keep(b) { // Flug als Vorlage merken, samt Ziel, damit der Sammel
   const r = await api('/api/fleet/presets', { name, preset_type: { attack: 'raid', spy: 'spy', transport: 'transport', deploy: 'deploy', expedition: 'expedition' }[o.mission_type] || 'custom', mission_type: o.mission_type, ships: o.ships, resources: o.resources || {}, speed_percent: o.speed_percent, target_galaxy: o.target_galaxy, target_system: o.target_system, target_position: o.target_position }); b.disabled = false; toast(r.ok ? t('fleet_preset_saved') : why(r), !r.ok, true); if (r.ok) box.value = '';
 }
 async function send() { // das Fenster darf waehrenddessen zugehen: Meldung, Bestand und Abgleich haengen nicht daran
-  if (!pop?.L || pop.sent) return; if (checking) return toast(t('v2_send_check'), false, true); readPop(); const me = pop, o = order(), b = $('#pop [data-send]'), had = new Set(flew?.keys()), from = now(); me.sent = b.disabled = true; b.classList.add('busy');
-  let r = await api('/api/fleet/send', { ...o, request_id: rid() }); if (!r.ok && r.lost) { b.textContent = t('v2_send_check'); toast(t('v2_send_check'), false, true); checking = true; const there = await arrived(o, had, from); checking = false; r = there ? { ok: true } : r.reason === 'v2_offline' || r.reason === 'v2_failed' ? { ok: false, reason: 'v2_send_lost' } : r; }
+  if (!pop?.L || pop.sent) return; if (checking) return toast(t('v2_send_check'), false, true); readPop(); const me = pop, o = order(), b = $('#pop [data-send]'), key = keyOf(SEND, o), old = unsure.get(key), was = fresh(old); if (!was) unsure.set(key, { id: rid(), at: Date.now(), o, had: [...flew?.keys() || [], ...mine], from: now() }); const W = unsure.get(key); keepOpen(); sending++; me.sent = b.disabled = true; b.classList.add('busy');
+  let r = await api(SEND, { ...o, request_id: W.id }); if (r.ok) mine.add(Number(r.data?.fleet?.id)); if (!r.ok && r.lost) { b.textContent = t('v2_send_check'); toast(t('v2_send_check'), false, true); checking = true; const there = await arrived(W); checking = false; r = there ? { ok: true } : { ok: false, reason: 'v2_send_lost', open: true }; }
+  sending--; if (r.ok || !r.open && !was) unsure.delete(key); keepOpen();
   me.sent = false; b.classList.remove('busy'); b.textContent = t('fleet_mission_' + o.mission_type); if (!r.ok) { toast(why(r), true, true); if (pop === me) preview(); if (r.at) resys(); return; }
-  try { localStorage.setItem(LAST, JSON.stringify({ ...past(), [o.mission_type]: o.ships })); } catch { /* nur Komfort */ } toast(t('v2_sent'), false, true); if (pop === me) closePop(); G.ships = {}; await fleetState(); G.busy = false; await refresh(true);
+  try { localStorage.setItem(LAST, JSON.stringify({ ...past(), [o.mission_type]: o.ships })); } catch { /* nur Komfort */ } toast(t(r.replayed ? 'v2_sent_before' : 'v2_sent'), false, true); if (pop === me) closePop(); G.ships = {}; await fleetState(); G.busy = false; await refresh(true);
 }
-// Die Antwort auf den Start ging verloren: der Server kennt keinen doppelten Auftrag, also sehen wir nach, ob die Flotte fliegt, bevor man noch einmal senden kann
-let checking = false; async function arrived(o, had, from) {
-  const to = `${o.target_galaxy}:${o.target_system}:${o.target_position}`, same = m => !had.has(m.movement_id) && m.mission === o.mission_type && bare(m.target_coords) === to && Number(m.departure_at) >= from - 10 && (m.ships_breakdown || []).every(s => Number(s.count) === o.ships[s.ship_key || s.key]);
-  for (let n = 0, no = 0; no < 2; n++) { await new Promise(f => setTimeout(f, Math.min(10000, 2000 + n * 1000))); const r = await api('/api/game-state?slim=1'), L = r.active_fleets?.items; if (!r.ok || !L) continue; take(r); if (L.some(same)) return true; no++; }
+// Die Antwort auf den Start ging verloren: wir sehen nach, ob die Flotte fliegt. Ist sie nicht zu sehen, bleibt der Start offen: die Anfrage kann noch unterwegs sein. late() meldet sie, sobald sie auftaucht
+let checking = false, sending = 0; const mine = new Set(), looks = ({ o, had, from }) => {
+  const to = `${o.target_galaxy}:${o.target_system}:${o.target_position}`, old = new Set(had); return m => !old.has(m.movement_id) && !mine.has(m.movement_id) && m.mission === o.mission_type && bare(m.target_coords) === to && Number(m.departure_at) >= from - 10 && (m.ships_breakdown || []).every(s => Number(s.count) === o.ships[s.ship_key || s.key]);
+};
+function late(L) { if (sending) return; for (const [k, W] of unsure) { const m = W.o && L.find(looks(W)); if (!m) continue; mine.add(m.movement_id); unsure.delete(k); keepOpen(); toast(t('v2_sent'), false, true); if (pop?.L && !pop.sent) { readPop(); if (keyOf(SEND, order()) === k) closePop(); } } }
+async function arrived(W) {
+  const same = looks(W); for (let n = 0, no = 0; no < 2; n++) { await new Promise(f => setTimeout(f, Math.min(10000, 2000 + n * 1000))); const r = await api('/api/game-state?slim=1'), L = r.active_fleets?.items; if (!r.ok || !L) continue; const m = L.find(same); take(r); if (m) { mine.add(m.movement_id); return true; } no++; }
   return false;
 }
 // Das gezeigte System neu holen: nach einer langen Pause, nach einer eigenen Landung dort oder wenn ein Ziel nicht mehr da ist
@@ -511,7 +542,7 @@ async function start() {
   Hud.init({ goal(I) { const p = String(I.route || '').split('?')[0].slice(1), k = I.highlight; if (PLACE[k]) openRoom(k); else if (p === 'research') openRoom('research_lab', k); else if (p === 'fleet') go('system').then(() => { if (I.hint_key) toast(t(I.hint_key)); }); else { const q = BOOT.pages.list.find(q => q.url.split('?')[0].slice(1) === p)?.key; if (q) openPage(q); } }, strike: q => { if (!War.on && q.at > now() - QUIET) World.strike(); }, api, why, dur, time: () => G.gs.timekeeper || {}, async boosted(tk) { if (tk) G.gs.timekeeper = tk; G.busy = false; await refresh(true); }, t, esc, fmt, now, toast, me: BOOT.player_id, volume: BOOT.alarm, building: bName, hall: () => G.view === 'hall', planet: () => G.gs.active_planet_id, world: id => G.planets.find(p => p.planet_id === id), page: openPage, redraw: draw, refresh: () => refresh(true),
     free(k) { if (k === 'tech') return openRoom('research_lab'); const L = Object.values(G.rows).filter(r => PLACE[r.key]); openRoom((L.filter(buildable).sort((a, b) => level(a.key) - level(b.key))[0] || G.rows.command_center || L[0]).key); } });
   seat(); addEventListener('resize', seat); draw(); queues(true).then(draw); await World.ready(); setTimeout(() => World.warm([...new Set(G.planets.map(landOf))]), 2500); $('#load').classList.add('off'); { const [h, tab] = location.hash.slice(1).split('/'); if (h) { history.replaceState(null, '', location.pathname); if (Decks.has(h)) Decks.open(h, tab && { tab }); else if (NATIVE[h]) NATIVE[h](); } } $('#labels').addEventListener('pointerover', e => { const b = e.target.closest('button'), d = b?.dataset; World.hover(b ? { t: d.air ? 'air' : d.b ? 'b' : d.p ? 'p' : G.view === 'hall' ? 'h' : 'ship', k: d.air || d.b || d.p || d.ship || d.h } : null); });
-  loadFoes(); setInterval(() => { if (document.visibilityState === 'visible') loadFoes(); }, 300000); setInterval(tick, 500); poll(); document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches('input,select,textarea')) scrollTo(0, 0); }, 80)); let away = 0; document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') { away = Date.now(); return; } if (away && Date.now() - away > 60000) resys(); queues(true).then(() => refresh(true)); });
+  loadFoes(); setInterval(() => { if (document.visibilityState === 'visible') loadFoes(); }, 300000); setInterval(tick, 500); poll(); document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches('input,select,textarea')) scrollTo(0, 0); }, 80)); let gone = 0; document.addEventListener('visibilitychange', () => { if (away()) { gone = Date.now(); return; } backHere(); if (gone && Date.now() - gone > 60000) resys(); queues(true).then(() => refresh(true)); });
 }
 start();
 { const m = (window.GC_V2_FLASH || []).pop(); if (m) setTimeout(() => toast(new DOMParser().parseFromString(m[1], 'text/html').body.textContent, m[0] === 'error'), 1800); }
