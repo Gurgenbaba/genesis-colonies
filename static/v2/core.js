@@ -74,10 +74,10 @@ const MAT = {
   sol: new T.MeshStandardMaterial({ color: '#16264d', roughness: .16, metalness: .75, map: tex(canvas(128, 128, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#7a8499'; g.lineWidth = 3; for (let i = 0; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); } })) }),
   cy: glow('#2fc8ff', 1.75), hot: glow('#ff6a14', 2.4), grn: glow('#3cf090', 1.5), red: glow('#ff2030', 1.9), vio: glow('#9a4dff', 2.2), mag: glow('#ff3fd0', 2.2), amb: glow('#ffb52e', 2), lava: glow('#ff4a08', 3.2), ingot: std('#b4552a', .3, .9), cryst: new T.MeshStandardMaterial({ color: '#7fd8ff', emissive: '#1590e0', emissiveIntensity: .9, roughness: .12, metalness: .1 }), wht: glow('#fff0d2', 3), soil: std('#3b2a1c', 1, 0), leaf: new T.MeshStandardMaterial({ color: '#3f9a4c', roughness: .8 }),
   // Titanen: Haut, Panzer, Zaehne, Adern, Kern, Kristall
-  hide: std('#12181d', .62, .3), plate: std('#262d34', .42, .55), plate2: std('#3a434c', .46, .5), horn: std('#7b8790', .38, .15), vein: glow('#16dcd2', 2.3), core: glow('#8af4ff', 4.2),
+  hide: std('#12181d', .62, .3), plate: std('#262d34', .42, .55), plate2: std('#3a434c', .46, .5), horn: std('#7b8790', .38, .15), cape: std('#1c2454', .8, 0), vein: glow('#16dcd2', 2.3), core: glow('#8af4ff', 4.2),
   shard: new T.MeshStandardMaterial({ color: '#123a70', emissive: '#ffffff', emissiveMap: shardTex(0), emissiveIntensity: 1.5, roughness: .14, metalness: .2 }), shard2: new T.MeshStandardMaterial({ color: '#4a90c8', emissive: '#ffffff', emissiveMap: shardTex(1), emissiveIntensity: 1.7, roughness: .1, metalness: 0 }),
 };
-const ENVM = ['gun', 'blk', 'gold', 'rust', 'tan', 'ylw', 'hull', 'dark', 'acc', 'met', 'conc', 'win', 'glass', 'sol', 'hide', 'plate', 'plate2', 'horn', 'shard', 'shard2'];
+const ENVM = ['gun', 'blk', 'gold', 'rust', 'tan', 'ylw', 'hull', 'dark', 'acc', 'met', 'conc', 'win', 'glass', 'sol', 'hide', 'plate', 'plate2', 'horn', 'cape', 'shard', 'shard2'];
 
 // ---------- Baukasten: viele Teile, wenige Zeichenaufrufe ----------
 const G = {
@@ -168,12 +168,13 @@ class Post {
     this.L = [];
   }
   // Farbformat mit 4 statt 8 Byte je Punkt, Deckkraft braucht hier niemand. Kann ein Geraet es nicht fehlerfrei, bleibt das alte.
+  // Alte Handys malen auch in das nicht: dort 8 Bit, helle Stellen werden matter, aber das Bild bleibt nicht schwarz.
   packs() {
-    const r = this.r, gl = r.getContext(); if (!r.capabilities.isWebGL2 || !gl.getExtension('EXT_color_buffer_float')) return false; let ok = false; while (gl.getError()) { /* alte Meldungen leeren */ }
-    const t = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, format: 'RGB', internalFormat: 'R11F_G11F_B10F', samples: Q.by(0, 2, 4) });
-    try { r.setRenderTarget(t); r.clear(); ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE && !gl.getError(); } catch { } r.setRenderTarget(null); t.dispose(); return ok;
+    const r = this.r, gl = r.getContext(), wide = { type: T.HalfFloatType, format: T.RGBAFormat }, slim = { type: T.HalfFloatType, format: 'RGB', internalFormat: 'R11F_G11F_B10F' }, fits = (o, samples = 0) => { let ok = false; while (gl.getError()) { /* alte Meldungen leeren */ }
+      const t = new T.WebGLRenderTarget(4, 4, { ...o, samples }); try { r.setRenderTarget(t); r.clear(); ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE && !gl.getError(); } catch { } r.setRenderTarget(null); t.dispose(); return ok; };
+    if (r.capabilities.isWebGL2 && gl.getExtension('EXT_color_buffer_float') && fits(slim, Q.by(0, 2, 4))) return slim; return fits(wide) ? wide : { type: T.UnsignedByteType, format: T.RGBAFormat };
   }
-  size(w, h, samples) { [this.main, ...this.L].forEach(e => e?.dispose()); const o = { type: T.HalfFloatType, ...(this.slim ??= this.packs()) ? { format: 'RGB', internalFormat: 'R11F_G11F_B10F' } : { format: T.RGBAFormat } }; this.main = new T.WebGLRenderTarget(w, h, { ...o, samples }); this.L = Q.by([2, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6]).map(i => new T.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), { ...o, depthBuffer: false })); }
+  size(w, h, samples) { [this.main, ...this.L].forEach(e => e?.dispose()); const o = this.kind ??= this.packs(); this.main = new T.WebGLRenderTarget(w, h, { ...o, samples }); this.L = Q.by([2, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6]).map(i => new T.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), { ...o, depthBuffer: false })); }
   go(m, to) { this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.s, this.c); }
   render(scene, cam) {
     const r = this.r; r.autoClear = true; r.setRenderTarget(this.main); const sun = r.shadowMap.needsUpdate; r.render(scene, cam); this.n = { calls: r.info.render.calls, tris: r.info.render.triangles, sun }; r.autoClear = false; r.shadowMap.needsUpdate = false;

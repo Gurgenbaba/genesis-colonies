@@ -40,7 +40,12 @@ from game.models import (
     get_planet_buildings,
     get_player_rank,
     get_ranking_rows,
+    FLEET_SEND_REMEMBER_SEC,
+    ActionOnce,
+    claim_action_in_tx,
+    find_action_in_tx,
     get_idempotent_action,
+    lock_planet_for_update,
     save_idempotent_action,
 )
 from game.db import begin_write_transaction, commit, rollback
@@ -3636,9 +3641,9 @@ def alliance_visitor_view(alliance_id: int):
     )
 
 
-def _alliance_action_json(user_id: int, alliance_state: Dict[str, Any], finish_source: str):
+def _alliance_action_json(user_id: int, alliance_state: Dict[str, Any], finish_source: str, *, replayed: bool = False):
     state, _ = _build_game_state_payload(include_panel=True, finish_source=finish_source)
-    return jsonify({"ok": True, "state": state, "alliance": alliance_state})
+    return jsonify({"ok": True, "state": state, "alliance": alliance_state, **({"replayed": True} if replayed else {})})
 
 
 def _alliance_error_json(
@@ -3674,7 +3679,7 @@ def _alliance_error_json(
     )
 
 
-def _run_alliance_mutation(user_id: int, finish_source: str, mutate_fn):
+def _run_alliance_mutation(user_id: int, finish_source: str, mutate_fn, *, once: Optional[ActionOnce] = None):
     """Execute alliance write logic and commit — uncommitted writes were lost on conn.close()."""
     from game.alliance import get_alliance_state
 
@@ -3685,6 +3690,8 @@ def _run_alliance_mutation(user_id: int, finish_source: str, mutate_fn):
         alliance_state = get_alliance_state(user_id, conn=conn)
     except ValueError as exc:
         rollback(conn)
+        if once is not None and once.sent_before(conn) is not None:
+            return _alliance_action_json(user_id, get_alliance_state(user_id, conn=conn), finish_source, replayed=True)
         return _alliance_error_json(user_id, str(exc), finish_source)
     except Exception:
         rollback(conn)
@@ -3840,15 +3847,18 @@ def api_alliance_donate():
     data = request.get_json(silent=True) or {}
     from game.alliance import donate_to_alliance
 
+    once = ActionOnce(user_id, "alliance_donate", data.get("request_id"))
+
     def mutate(conn):
         donate_to_alliance(
             user_id,
             str(data.get("resource") or ""),
             int(data.get("amount") or 0),
             conn=conn,
+            once=once,
         )
 
-    return _run_alliance_mutation(user_id, "api_alliance_donate", mutate)
+    return _run_alliance_mutation(user_id, "api_alliance_donate", mutate, once=once)
 
 
 @app.route("/api/alliance-logo/<int:alliance_id>")
@@ -4545,8 +4555,9 @@ def api_timekeeper_apply():
 
     from game.db import begin_write_transaction, commit, rollback
     from game.planet_evolution.repository import get_context_planet
-    from game.timekeeper import apply_timekeeper
+    from game.timekeeper import apply_timekeeper, serialize_for_client
 
+    once = ActionOnce(user_id, "timekeeper_apply", data.get("request_id"))
     conn = db()
     try:
         if planet_id is None and domain in (
@@ -4560,16 +4571,46 @@ def api_timekeeper_apply():
             planet_id = int(planet["id"])
         t_apply0 = time.perf_counter()
         begin_write_transaction(conn)
-        ok, reason, result = apply_timekeeper(
-            user_id,
-            domain,
-            planet_id=planet_id,
-            seconds=seconds if mode == "partial" else None,
-            mode=mode,
-            conn=conn,
-        )
+        if once.number and planet_id is not None and planet_id > 0:
+            # Same first lock as apply_timekeeper: a second request with this number waits here.
+            lock_planet_for_update(conn, planet_id)
+        if once.sent_before(conn) is not None:
+            ok, reason, result = False, "already_done", {}
+        else:
+            ok, reason, result = apply_timekeeper(
+                user_id,
+                domain,
+                planet_id=planet_id,
+                seconds=seconds if mode == "partial" else None,
+                mode=mode,
+                conn=conn,
+            )
+            if ok and not once.keep(
+                conn,
+                {
+                    "seconds_applied": int(result.get("seconds_applied") or 0),
+                    "jobs_finished": bool(result.get("jobs_finished")),
+                },
+            ):
+                ok, reason, result = False, "already_done", {}
         if not ok:
             rollback(conn)
+            before = once.sent_before(conn)
+            if before is not None:
+                tk_now = serialize_for_client(user_id, conn=conn)
+                state = _timekeeper_apply_game_state(
+                    domain,
+                    post_mutation_committed=True,
+                    conn=conn,
+                    user_id=user_id,
+                    timekeeper_snapshot=tk_now,
+                )
+                if isinstance(state, dict):
+                    state["timekeeper"] = tk_now
+                    state["jobs_finished"] = before["jobs_finished"]
+                return jsonify(
+                    {"ok": True, "reason": "ok", "state": state, "timekeeper": tk_now, **before, "replayed": True}
+                )
             conn.close()
             conn = None
             error_tk_slice = result.get("timekeeper")
@@ -5151,15 +5192,23 @@ def _lottery_action_response(
     return jsonify(payload), (status if not ok else 200)
 
 
-def _run_lottery_mutation(user_id: int, mut_fn, *, finish_source: str):
+def _run_lottery_mutation(user_id: int, mut_fn, *, finish_source: str, once: Optional[ActionOnce] = None):
     conn = db()
+    replayed = False
     try:
         begin_write_transaction(conn)
-        ok, reason, lottery_state = mut_fn(conn)
+        if once is not None and once.sent_before(conn) is not None:
+            ok, reason, lottery_state = False, "already_done", None
+        else:
+            ok, reason, lottery_state = mut_fn(conn)
+            if ok and once is not None and not once.keep(conn, {}):
+                ok, reason, lottery_state = False, "already_done", None
         if ok:
             commit(conn)
         else:
             rollback(conn)
+            if once is not None and once.sent_before(conn) is not None:
+                ok, reason, replayed = True, "ok", True
     except Exception:
         try:
             rollback(conn)
@@ -5175,6 +5224,7 @@ def _run_lottery_mutation(user_id: int, mut_fn, *, finish_source: str):
         lottery_state=lottery_state,
         finish_source=finish_source,
         status=400 if not ok else 200,
+        extra={"replayed": True} if replayed else None,
     )
 
 
@@ -5248,7 +5298,7 @@ def api_space_lottery_tombola_buy():
         return buy_tombola_tickets(user_id, count, conn=conn, request_id=request_id)
 
     try:
-        return _run_lottery_mutation(user_id, _mut, finish_source="space_lottery_tombola")
+        return _run_lottery_mutation(user_id, _mut, finish_source="space_lottery_tombola", once=ActionOnce(user_id, "tombola_buy", request_id))
     except Exception:
         return _lottery_action_response(
             user_id, ok=False, reason="lottery_unavailable", finish_source="space_lottery", status=500
@@ -12758,6 +12808,7 @@ def _action_json_response(
     finish_source: str = "action",
     include_panel: bool = True,
     panel_delta_keys: Optional[List[str]] = None,
+    replayed: bool = False,
 ) -> Any:
     """Immer frischen Spielzustand liefern – auch bei Fehlern (ein Refresh nach Mutation)."""
     use_panel_delta = bool(panel_delta_keys)
@@ -12780,6 +12831,8 @@ def _action_json_response(
         resp["payload"] = payload
     if ok and job is not None:
         resp["job"] = job
+    if replayed:
+        resp["replayed"] = True
     from game.live_state import finish_action_perf, is_action_perf_debug_enabled
 
     out = jsonify(resp)
@@ -12969,6 +13022,7 @@ def api_exchange():
         state, _ = _build_game_state_payload(include_panel=True, finish_source="api_exchange")
         return jsonify({"ok": False, "reason": "exchange_unavailable", "state": state}), 503
 
+    once = ActionOnce(user_id, "exchange", data.get("request_id"))
     conn = db()
     try:
         planet = get_context_planet(user_id, conn=conn)
@@ -12980,9 +13034,13 @@ def api_exchange():
             direction=direction,
             amount=amount,
             conn=conn,
+            once=once,
         )
     finally:
         conn.close()
+    before = None if ok else once.answer()
+    if before is not None:
+        ok, reason, result = True, "ok", before
 
     return _action_json_response(
         ok,
@@ -12990,6 +13048,7 @@ def api_exchange():
         payload=result if not ok else None,
         job=result if ok else None,
         finish_source="api_exchange",
+        replayed=before is not None,
     )
 
 
@@ -13010,6 +13069,7 @@ def api_scrapyard_recycle():
         amount = 0
     ship_key = str(data.get("ship_key") or "").strip()
 
+    once = ActionOnce(user_id, "scrapyard", data.get("request_id"))
     conn = db()
     try:
         planet = get_context_planet(user_id, conn=conn)
@@ -13019,7 +13079,13 @@ def api_scrapyard_recycle():
             ship_key=ship_key,
             amount=amount,
             conn=conn,
+            once=once,
         )
+        before = None if ok else once.sent_before(conn)
+        if before is not None:
+            from game.fleet import get_planet_ships
+
+            ok, reason, result = True, "", {**before, "ships": get_planet_ships(int(planet["id"]), conn=conn)}
     finally:
         conn.close()
 
@@ -13029,6 +13095,7 @@ def api_scrapyard_recycle():
         payload=result if not ok else None,
         job=result if ok else None,
         finish_source="api_scrapyard",
+        replayed=before is not None,
     )
 
 
@@ -13409,6 +13476,8 @@ def api_fleet_send():
         speed_percent = int(data.get("speed_percent") or 100)
     except (TypeError, ValueError):
         speed_percent = 100
+    # Only the number in the order itself counts: a proxy may set the X-Request-Id header.
+    send_number = str(data.get("request_id") or "").strip()
 
     def _send(conn):
         dom_raw = request.headers.get("X-GC-Dom-Planet-Id") or data.get("dom_planet_id")
@@ -13419,6 +13488,12 @@ def api_fleet_send():
             conn=conn,
             dom_planet_id=dom_planet_id,
         )
+        if send_number:
+            # Same first lock as send_fleet: the second request with this number waits here for the first.
+            lock_planet_for_update(conn, int(origin_id))
+            sent_before = find_action_in_tx(conn, user_id, "fleet_send", send_number)
+            if sent_before is not None:
+                return False, "fleet_already_sent", sent_before
         target_req = parse_fleet_target_request(data)
         send_ships = ships
         send_resources = data.get("resources") or {}
@@ -13507,10 +13582,7 @@ def api_fleet_send():
             return True, reason, merged
         return ok, reason, result
 
-    ok, reason, result = _fleet_write_transaction(_send)
-
-    if ok and result:
-        state = _fleet_mutation_game_state("api_fleet_send")
+    def _live(result):
         live = {
             "fleet": result.get("fleet"),
             "updated_ships": result.get("updated_ships"),
@@ -13518,14 +13590,41 @@ def api_fleet_send():
             "active_slots": result.get("active_slots"),
             "fuel_cost": result.get("fuel_cost"),
         }
-        if result.get("galaxy_quick_spy"):
-            live["galaxy_quick_spy"] = result["galaxy_quick_spy"]
-        if result.get("galaxy_quick_attack"):
-            live["galaxy_quick_attack"] = result["galaxy_quick_attack"]
-        if result.get("world_boss_auto_attack"):
-            live["world_boss_auto_attack"] = result["world_boss_auto_attack"]
-        body = fleet_ok(live, message_key="fleet_send_success")
+        for key in ("galaxy_quick_spy", "galaxy_quick_attack", "world_boss_auto_attack"):
+            if result.get(key):
+                live[key] = result[key]
+        return live
+
+    def _send_once(conn):
+        ok, reason, result = _send(conn)
+        if ok and result and send_number:
+            # Last statement of the launch: only a launched fleet keeps the number, a refusal rolls back.
+            if not claim_action_in_tx(
+                conn, user_id, "fleet_send", send_number, _live(result), remember_sec=FLEET_SEND_REMEMBER_SEC
+            ):
+                return False, "fleet_already_sent", None
+        return ok, reason, result
+
+    ok, reason, result = _fleet_write_transaction(_send_once)
+    if not ok and send_number and not (reason == "fleet_already_sent" and result):
+        # A parallel launch with this number may have been first and committed now. It is also the likely cause of
+        # a refusal: it took the last fleet slot, the ships or the fuel.
+        conn = db()
+        try:
+            sent_before = find_action_in_tx(conn, user_id, "fleet_send", send_number)
+        finally:
+            conn.close()
+        if sent_before is not None:
+            reason, result = "fleet_already_sent", sent_before
+        elif reason == "fleet_already_sent":
+            reason, result = "lock_busy", {"retry": True}
+
+    if (ok or reason == "fleet_already_sent") and result:
+        state = _fleet_mutation_game_state("api_fleet_send")
+        body = fleet_ok(_live(result), message_key="fleet_send_success")
         body["state"] = state
+        if not ok:
+            body["replayed"] = True
         return jsonify(body)
 
     state = _fleet_mutation_game_state("api_fleet_send")
@@ -14150,12 +14249,8 @@ def api_defense_build():
             status=400,
         )
 
-    request_id = _extract_request_id(data)
-    if request_id:
-        cached = get_idempotent_action(user_id, request_id)
-        if cached is not None:
-            return jsonify(cached)
-
+    once = ActionOnce(user_id, "defense_build", _extract_request_id(data))
+    replayed = False
     finish_source = defense_finish_source("build")
     conn = db()
     try:
@@ -14171,16 +14266,35 @@ def api_defense_build():
         planet_id, err = resolve_context_planet_id(user_id, req_pid, conn=conn)
         if err:
             return _defense_json_response(False, err, finish_source=finish_source, status=404)
-        ok, reason, _result = build_defense(
-            player_id=user_id,
-            planet_id=int(planet_id),
-            defense_key=defense_key,
-            amount=amount,
-            conn=conn,
-        )
+        begin_write_transaction(conn)
+        if once.number:
+            # Same first lock as build_defense: a second request with this number waits here.
+            lock_planet_for_update(conn, int(planet_id))
+        if once.sent_before(conn) is not None:
+            ok, reason = False, "already_done"
+        else:
+            ok, reason, _result = build_defense(
+                player_id=user_id,
+                planet_id=int(planet_id),
+                defense_key=defense_key,
+                amount=amount,
+                conn=conn,
+            )
+            if ok and not once.keep(conn, {"planet_id": int(planet_id)}):
+                ok, reason = False, "already_done"
+        if ok:
+            commit(conn)
+        else:
+            rollback(conn)
+            before = once.sent_before(conn)
+            if before is not None:
+                ok, replayed, planet_id = True, True, int(before["planet_id"])
         if not ok:
             return _defense_json_response(False, reason or "generic", finish_source=finish_source, status=400)
         queue, defenses = fetch_defense_slices(user_id, int(planet_id), conn=conn)
+    except Exception:
+        rollback(conn)
+        raise
     finally:
         conn.close()
 
@@ -14191,9 +14305,8 @@ def api_defense_build():
         defenses=defenses,
         finish_source=finish_source,
     )
-    response_obj = resp[0].get_json() if isinstance(resp, tuple) else resp.get_json()
-    if request_id and isinstance(response_obj, dict):
-        save_idempotent_action(user_id, request_id, response_obj)
+    if replayed:
+        return jsonify({**resp[0].get_json(), "replayed": True})
     return resp
 
 
@@ -14743,7 +14856,7 @@ def api_troops_cancel():
 def api_shipyard_build():
     from game.fleet import fleet_schema_ready
     from game.fleet_api import fleet_err, fleet_ok
-    from game.shipyard import build_ship
+    from game.shipyard import build_ship, build_shipyard_api_payload
 
     user_id = int(session.get("user_id") or 0)
     if not user_id:
@@ -14754,6 +14867,9 @@ def api_shipyard_build():
     from game.number_format import parse_int_number
 
     amount = parse_int_number(data.get("amount") or 1, default=0)
+
+    once = ActionOnce(user_id, "shipyard_build", data.get("request_id"))
+    before = None
 
     # PostgreSQL: even the ownership/schema SELECTs below start an implicit
     # transaction. The HTTP route therefore owns the whole short mutation.
@@ -14772,17 +14888,31 @@ def api_shipyard_build():
         if err:
             rollback(conn)
             return jsonify(fleet_err(err)), 404
-        ok, reason, result = build_ship(
-            player_id=user_id,
-            planet_id=int(planet_id),
-            ship_key=ship_key,
-            amount=amount,
-            conn=conn,
-        )
+        if once.number:
+            # Same first lock as build_ships: a second request with this number waits here.
+            lock_planet_for_update(conn, int(planet_id))
+        if once.sent_before(conn) is not None:
+            ok, reason, result = False, "already_done", None
+        else:
+            ok, reason, result = build_ship(
+                player_id=user_id,
+                planet_id=int(planet_id),
+                ship_key=ship_key,
+                amount=amount,
+                conn=conn,
+            )
+            if ok and not once.keep(
+                conn, {"planet_id": int(planet_id), **{k: result.get(k) for k in ("ship_key", "amount", "job_id", "cost")}}
+            ):
+                ok, reason, result = False, "already_done", None
         if ok:
             commit(conn)
         else:
             rollback(conn)
+            before = once.sent_before(conn)
+            if before is not None:
+                ok, result = True, {**build_shipyard_api_payload(user_id, int(before["planet_id"]), conn=conn), **before}
+                rollback(conn)
     except Exception:
         rollback(conn)
         raise
@@ -14795,6 +14925,8 @@ def api_shipyard_build():
         state, _ = _build_game_state_payload(include_panel=True, finish_source="api_shipyard_build")
         body = fleet_ok(result, message_key="shipyard_build_ok")
         body["state"] = state
+        if before is not None:
+            body["replayed"] = True
         return jsonify(body)
     return jsonify(fleet_err(reason)), 400
 

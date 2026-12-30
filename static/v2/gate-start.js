@@ -12,7 +12,7 @@
   if (rail) { const on = () => { const w = where(); [...rail.children].forEach((e, i) => e.classList.toggle('on', i === w.i)); const s = STOPS[w.i]; body.dataset.side = s.dataset.shot === 'colony' && w.in > .5 ? 'right' : s.dataset.side || 'left'; }; addEventListener('scroll', on, { passive: true }); addEventListener('resize', on); on(); }
   if (typeof THREE === 'undefined') return;
   try {
-    await Mesh.load(cfg.meshes.ships); World.init(cv, {}); World.gate(cfg.worlds); Gate.warm(1); Mesh.load(cfg.meshes.titan).then(ok => ok && Gate.beast());
+    await Mesh.load(cfg.meshes.ships); World.init(cv, {}); World.gate(cfg.worlds); Gate.warm(1); Mesh.load(cfg.meshes.titan, titanFits('ancient_leviathan')).then(ok => ok && Gate.beast());
   } catch (e) { console.warn('V2 gate', e); return; }
   body.classList.add('live'); let pull = 0; GateUI.onWarp(v => { pull = v; });
   if (!STOPS.length) { Gate.go('dock', 'dock', 1); const f = () => { Gate.jump(pull); requestAnimationFrame(f); }; return f(); }

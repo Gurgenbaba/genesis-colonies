@@ -45,11 +45,11 @@ const some=o=>Object.fromEntries(Object.entries(o).filter(e=>e[1]>0)),bare=c=>St
 const cls=()=>({add(){},remove(){},contains:()=>false});
 const field=data=>({dataset:data,value:'',classList:cls()}),
  F={res:RES.map(([k])=>field({res:k})),ship:['atlas_hauler','mule_courier','deep_vault_ark'].map(k=>field({shipN:k}))};
-const sendButton={disabled:false},pre={classList:cls()};
+const sendButton={disabled:false,classList:cls()},pre={classList:cls()};
 const $$=s=>s.includes('data-res')?F.res:F.ship;
 const $=s=>s.includes('data-send')?sendButton:s.includes('.pre')?pre:F.res.find(e=>s.includes('='+e.dataset.res));
 const readPop=()=>{F.res.forEach(e=>{pop.res[e.dataset.res]=num(e.value)});F.ship.forEach(e=>{pop.n[e.dataset.shipN]=num(e.value)})};
-const order=()=>({mission_type:pop.mis,ships:some(pop.n),resources:some(pop.res)});
+const order=()=>({mission_type:pop.mis,target_galaxy:1,target_system:2,target_position:3,ships:some(pop.n),resources:some(pop.res)});
 const drawPop=()=>calls.push('draw'),preview=()=>calls.push('preview'),toast=(m,bad)=>told.push([m,!!bad]);
 const say=o=>console.log(JSON.stringify(o));
 """
@@ -152,6 +152,7 @@ def test_three_quick_presses_on_max_lose_none():
 def sending(answer: str, between_calls: str):
     return run_js(page(
         "const other={L:[1],mis:'attack',n:{},res:{}},LAST='last',past=()=>({});let sent=0;const api=async(u,b)=>{sent++;await null;" + between_calls + f"return {answer}}};"
+        "const SEND='/api/fleet/send',unsure=new Map(),keyOf=(u,o)=>u+JSON.stringify(o),fresh=u=>!!u,keepOpen=()=>{};let flew=new Map(),asks=0,moving=null,trip=0;const now=()=>1000,take=()=>{},loadSys=async()=>false,sysList=()=>[],missions=()=>[],draw=()=>{};globalThis.setTimeout=f=>(queueMicrotask(f),0);"
         "const closePop=()=>{pop=null;calls.push('close')},fleetState=async()=>calls.push('ships'),refresh=async()=>calls.push('refresh');",
         SEND,
         "pop={L:[1],mis:'spy',n:{},res:{}};F.ship[0].value='2';"
@@ -218,7 +219,7 @@ def post(i: int, fleet_id, read=False, created=200, **meta):
 def reports(steps: str, inbox: dict):
     """steps may use land([ids..]) = these fleets are now on their way back, and round() = one look for reports."""
     return run_js(page(
-        f"const inbox={json.dumps(inbox)},asked=[];let broken=0;"
+        f"const inbox={json.dumps(inbox)},asked=[];let broken=0;const late=()=>null,planets=async()=>null,draw=()=>null;"
         "const api=async u=>{asked.push(u);if(broken>0){broken--;return{ok:false}}const list=u.match(/category=(\\w+)/);"
         "if(list)return{ok:true,data:{messages:(inbox[list[1]]||[]).map(({metadata,...q})=>q)}};"
         "return{ok:true,data:{message:Object.values(inbox).flat().find(q=>q.id===Number(u.match(/messages\\/(\\d+)/)[1]))}}};",
@@ -471,7 +472,7 @@ def test_every_unit_that_falls_in_the_film_fell_in_the_report():
 
 def test_film_starts_alone_only_for_players_who_like_motion_and_opens_for_every_report():
     raid = between("async function raid(q) {", "// Eigene Kolonie")
-    code = page("let room=null,boss=null;const spot=()=>'',Decks={},Pages={},War={play:d=>calls.push(d)};const document={visibilityState:'visible'};let report=async()=>({id:1}),defended=()=>({planet_id:1}),api=async()=>({data:{messages:[{id:1,created_at:9}]}}),still=STILL;G.view='colony';G.gs.active_planet_id=1;globalThis.setTimeout=f=>f();",
+    code = page("const now=()=>9;let room=null,boss=null;const spot=()=>'',Decks={},Pages={},War={play:async d=>calls.push(d)};const document={visibilityState:'visible'};let report=async()=>({id:1}),defended=()=>({planet_id:1}),api=async()=>({data:{messages:[{id:1,created_at:9}]}}),still=STILL;G.view='colony';G.gs.active_planet_id=1;globalThis.setTimeout=f=>f();",
                 raid.replace("$('#menu').hidden", "true"), "await raid({at:9});say(calls)")
     assert run_js(code.replace("STILL", "true")) == [] and run_js(code.replace("STILL", "false")) == [{"id": 1}]
     filmed = between("const filmed = d =>", "let reel = 0;")
@@ -492,7 +493,7 @@ def stage_code() -> str:
 
 
 STAGE = r"""
-const F={films:0,wiped:0,busy:[],toast:[],opened:[],asked:[]},real=setTimeout,sleep=n=>new Promise(f=>real(f,n));const gate=n=>F.hold===n?new Promise(f=>{F.go=f;F.hold=null;F.held()}):sleep(0),held=n=>{F.hold=n;return new Promise(f=>{F.held=f})};let TIMES=1;globalThis.setTimeout=(f,n,...a)=>real(f,n/TIMES,...a);
+const F={films:0,wiped:0,busy:[],toast:[],opened:[],asked:[]},real=setTimeout,sleep=n=>new Promise(f=>real(f,n));const gate=n=>F.hold===n?new Promise(f=>{F.go=f;F.hold=null;F.held()}):sleep(0),held=n=>{F.hold=n;return new Promise(f=>{F.held=f})};let TIMES=1,T0=100;const now=()=>T0;globalThis.setTimeout=(f,n,...a)=>real(f,n/TIMES,...a);
 globalThis.addEventListener=(k,f)=>{(F.on??={})[k]=f};
 class V3{constructor(){}makeScale(){return this}add(){}remove(){}}const T=new Proxy({},{get:()=>V3}),Q={l:1,by:(a,b)=>b};
 const names=()=>{const s=new Set();return {add:(...k)=>k.forEach(q=>s.add(q)),remove:(...k)=>k.forEach(q=>s.delete(q)),contains:k=>s.has(k),toggle:(k,v)=>v?s.add(k):s.delete(k),get list(){return [...s]}}};
@@ -505,7 +506,7 @@ let gear='ok',have=false;const Gear={ready:()=>have,need:async()=>{if(gear==='ha
 const G={gs:{active_planet_id:1},view:'colony',planets:[{planet_id:1,coordinates_formatted:'[1:1:1]'},{planet_id:2,coordinates_formatted:'[1:1:2]'}]},BOOT={player_id:2,alarm:0},bare=c=>String(c||'').replace(/[\[\]]/g,'');
 let room=null,pop=null,boss=null;const Pages={on:false},Sheet={on:false},Duel={on:false},Ride={on:false},Decks={on:false,key:null,open(k,o){F.opened.push([k,o?.tab]);Decks.on=true;Decks.key=k},close(){Decks.on=false;Decks.key=null}};
 const draw=()=>{view=G.view},toast=m=>F.toast.push(m),t=k=>k+(k==='v2_war_winner'||k==='v2_war_loot'?' {name}':k==='v2_war_of'?' {n}/{all}':''),esc=String,fmt=String;
-let letter=null;const api=async u=>{F.asked.push(u.includes('peek')?'letter':'list');await gate(u.includes('peek')?'letter':'list');return {data:u.includes('peek')?{message:{metadata:letter}}:{messages:[{id:5,created_at:F.at??100}]}}};
+let letter=null;const api=async u=>{F.asked.push(u.includes('peek')?'letter':'list');await gate(u.includes('peek')?'letter':'list');return {data:u.includes('peek')?{message:{metadata:F.box?F.box.find(m=>u.includes('/'+m.id+'?')).d:letter}}:{messages:F.box?.map(m=>({id:m.id,created_at:m.at}))??[{id:5,created_at:F.at??100}]}}};
 const toPlanet=async id=>{Decks.close();G.gs.active_planet_id=id;await gate('hop')};
 const REPORT={attacker_id:9,defender_id:2,attacker_name:'Rot',defender_name:'Blau',target_coords:'[1:1:1]',attacking_ships:{falcon_interceptor:50},defending_ships:{falcon_interceptor:4},defending_defense:{slug_launcher:30},attacker_losses:{falcon_interceptor:7},defender_losses:{slug_launcher:30,falcon_interceptor:4},winner:'attacker',rounds:[{attacker_losses:{falcon_interceptor:5},defender_losses:{slug_launcher:20}},{attacker_losses:{falcon_interceptor:1},defender_losses:{}}],loot:{metal:111},debris:{crystal:222}};
 const press=(k,b=node())=>{document.film.listeners.click({target:{closest:s=>s==='button'?b:{dataset:{war:k}}}});return b};
@@ -644,3 +645,257 @@ def test_small_pictures_are_painted_beside_the_scene():
                  + small + "(async()=>{const a=[small('p','ice'),small('p','ice'),small('p','bad')].map(v=>v===BLANK);await new Promise(f=>setTimeout(f,5));console.log(JSON.stringify([a,log.filter(q=>q.startsWith('soon')),small('p','ice'),small('p','bad'),n]))})()")
     assert got == [[True, True, True], ["soonice", "soonbad"], "pic", "late", 2]
     assert "World.thumb(" not in between("function jobs()", "const shipKeys")
+
+
+# ---------- round 4: several hits, lost answers, many fleets ----------
+BOX = """const A={...REPORT,fleet_id:71,attacker_name:'Erster',attacking_ships:{falcon_interceptor:50}},Z={...REPORT,fleet_id:72,attacker_name:'Zweiter',attacking_ships:{falcon_interceptor:9}};
+F.box=[{id:6,at:104,d:Z},{id:5,at:100,d:A}];TIMES=200;const who=()=>document.film?.innerHTML.includes('Zweiter')?'Zweiter':document.film?.innerHTML.includes('Erster')?'Erster':null;
+const wait=async f=>{for(let i=0;i<300&&!f();i++)await sleep(5)},end=()=>{War._b().t=9;for(let i=0;i<4;i++)War.tick(0,.01)};"""
+
+
+def test_two_hits_in_a_row_each_get_their_own_film_one_after_the_other():
+    for order_ in ("raid({id:71,at:100});raid({id:72,at:104})", "raid({id:72,at:104});raid({id:71,at:100})", "raid({id:71,at:100});await wait(who);raid({id:72,at:104})"):
+        got = film(BOX + order_ + ";await wait(who);const a=who();end();const more=document.film.querySelector('.fin').innerHTML.includes('v2_war_more');press('off');await wait(()=>who()&&who()!==a);const b=who();end();const last=document.film.querySelector('.fin').innerHTML.includes('v2_war_more');press('off');await sleep(60);return [a,b,more,last,F.films,who()]")
+        assert got == ["Erster", "Zweiter", True, False, 2, None], order_
+
+
+def test_the_same_hit_is_never_shown_twice():
+    assert film(BOX + "raid({id:71,at:100});raid({id:71,at:100});await wait(who);end();press('off');await sleep(40);raid({id:71,at:100});await sleep(80);return F.films") == 1
+
+
+def test_a_hit_without_its_report_shows_no_film_of_another_hit():
+    assert film(BOX + "F.box=[F.box[0]];await raid({id:71,at:100});await sleep(60);return F.films") == 0
+
+
+def test_hits_wait_while_nobody_is_looking_and_play_on_return():
+    got = film(BOX + "document.visibilityState='hidden';raid({id:71,at:100});raid({id:72,at:104});await sleep(60);const a=[F.films,raids.length];document.visibilityState='visible';backHere();await wait(who);const b=who();end();press('off');await wait(()=>who()&&who()!==b);return [a,b,who()]")
+    assert got == [[0, 2], "Erster", "Zweiter"]
+    assert film(BOX + "document.visibilityState='hidden';raid({id:71,at:100});await sleep(40);T0=400;document.visibilityState='visible';backHere();await sleep(80);return [F.films,raids.length]") == [0, 0]
+
+
+def test_the_cross_ends_the_whole_series():
+    got = film(BOX + "raid({id:71,at:100});raid({id:72,at:104});await wait(who);document.film.listeners.click({target:{closest:s=>s==='button'?node():s.includes('.fin')?null:{dataset:{war:'off'}}}});await sleep(100);return [F.films,raids.length]")
+    assert got == [1, 0]
+
+
+def test_closing_the_film_ends_the_wave_even_for_hits_reported_later():
+    off = "document.film.listeners.click({target:{closest:s=>s==='button'?node():s.includes('.fin')?null:{dataset:{war:'off'}}}});"
+    assert film(BOX + "raid({id:71,at:100});await wait(who);" + off + "await sleep(50);T0=106;raid({id:72,at:104});await sleep(150);return [F.films,raids.length]") == [1, 0]
+    # The next wave, or another colony, has its film again.
+    assert film(BOX + "raid({id:71,at:100});await wait(who);" + off + "await sleep(50);T0=230;F.box[0].at=228;raid({id:72,at:228});await wait(who);return [F.films,who()]") == [2, "Zweiter"]
+
+
+def test_moving_on_between_two_films_ends_the_series():
+    assert film(BOX + "raid({id:71,at:100});raid({id:72,at:104});await wait(who);end();press('off');G.view='orbit';await sleep(100);return [F.films,raids.length]") == [1, 0]
+
+
+def test_every_hit_of_one_answer_counts_and_old_ones_stay_reports():
+    code = between("function landedHits()", "\n")
+    got = run_js("const QUIET=120,now=()=>1000,G={gs:{active_planet_id:1,fleet_alerts:{incoming_attacks:[{movement_id:4}]}}};"
+                 "const Hud={foes:()=>[{id:1,kind:'attack',at:990},{id:2,kind:'attack',at:990},{id:3,kind:'spy',at:990},{id:4,kind:'attack',at:1000},{id:5,kind:'attack',at:700},{id:6,kind:'attack',at:1200}]};"
+                 + code + ";console.log(JSON.stringify(landedHits().map(q=>q.id)))")
+    assert got == [1, 2]
+
+
+FLEW = "{movement_id:9,mission:'%s',target_coords:'[1:2:3]',departure_at:%d,ships_breakdown:[{ship_key:'atlas_hauler',count:2}]}"
+
+
+def lost(state: str):
+    return sending("u.includes('game-state')?(asks++," + state + "):{ok:false,reason:'v2_offline',lost:true}", "")
+
+
+def test_lost_answer_never_sends_twice_and_tells_what_happened():
+    there = "{ok:true,active_fleets:{items:[" + FLEW % ("spy", 1000) + "]}}"
+    told, calls, store, sent, _ = lost(there)
+    assert told == [["v2_send_check", False], ["v2_sent", False]] and "close" in calls and "last" in store
+    told, calls, store, sent, mission = lost("{ok:true,active_fleets:{items:[]}}")
+    assert told == [["v2_send_check", False], ["v2_send_lost", True]] and "close" not in calls and store == {} and mission == "spy"
+
+
+@pytest.mark.parametrize("other", [FLEW % ("attack", 1000), FLEW % ("spy", 900), (FLEW % ("spy", 1000)).replace("count:2", "count:3"), (FLEW % ("spy", 1000)).replace("2:3]", "2:4]")])
+def test_another_fleet_is_not_taken_for_the_lost_one(other):
+    assert lost("{ok:true,active_fleets:{items:[" + other + "]}}")[0][-1] == ["v2_send_lost", True]
+
+
+def test_no_network_is_no_answer():
+    told = lost("asks<4?{ok:false,reason:'v2_offline'}:{ok:true,active_fleets:{items:[" + FLEW % ("spy", 1000) + "]}}")[0]
+    assert told[-1] == ["v2_sent", False]
+
+
+def test_many_fleets_fly_as_convoys_and_none_is_lost():
+    code = between("function convoys(L) {", "function draw() {").split("function draw")[0]
+    got = run_js("let flown;" + code + ";const f=(id,to,end,o)=>({id,from:'p1',to,act:'attack',end,start:0,ships:{a:id},...o});const few=Array.from({length:8},(_,i)=>f(i,'p2',9-i));"
+                 "const many=[...Array.from({length:30},(_,i)=>f(i+1,'p2',99-i)),f(50,'p3',5),f(52,'p2',8,{hold:true})];"
+                 "console.log(JSON.stringify([convoys(few).length,convoys(many).map(q=>[q.id,q.n??1,q.ships.a,q.end])]))")
+    assert got[0] == 8
+    assert sorted(map(str, got[1])) == sorted(map(str, [["zug30", 30, 465, 70], [50, 1, 50, 5], [52, 1, 52, 8]]))
+    assert "id.startsWith('zug') ? Decks.open('fleet', { tab: 'fly' })" in LIVE
+
+
+# The real api() with a fake network: which number goes out, and what the player is told
+NUMBERS = between("const WAIT = 30000;", "const SAY = ")
+NET = """const BOOT={player_id:7,csrf:''},G={gs:{active_planet_id:2}},store=globalThis.box??={},HOP='/hop',location={},called=new Set(),toast=()=>{},t=k=>k;let moving=null,era=0,offline=false;
+globalThis.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}};
+const out=[],plan=[];globalThis.fetch=async(u,o)=>{out.push(o.body?JSON.parse(o.body).request_id:null);const p=plan.shift();if(p==='gone')throw new TypeError('x');if(p==='hang')return new Promise((_,x)=>o.signal.addEventListener('abort',()=>x(new Error('a'))));const [status,body]=p;return {status,url:'',json:async()=>{if(body==null)throw new Error('html');return body}}};
+const real=setTimeout;globalThis.setTimeout=(f,ms)=>real(f,ms/1000);const ask=(b,u='/api/x')=>api(u,{...b,request_id:rid()});"""
+
+
+def numbers(body: str):
+    return run_js(NET + NUMBERS + ";(async()=>{" + body + "})().then(v=>{console.log(JSON.stringify(v));process.exit(0)},e=>{console.error(e);process.exit(1)})")
+
+
+@pytest.mark.parametrize("fail, unclear", [("'gone'", True), ("'hang'", True), ("[502,null]", True), ("[500,{ok:false,reason:'server_error'}]", True), ("[503,{ok:false,reason:'db_busy',retry:true}]", False), ("[400,{ok:false,reason:'x'}]", False), ("[400,null]", False)])
+def test_an_unanswered_order_keeps_its_number_until_it_is_answered(fail, unclear):
+    first, again, same, after, other = numbers(
+        f"plan.push({fail},[200,{{ok:true}}],[200,{{ok:true}}],[200,{{ok:true}}]);const r=await ask({{a:1,b:{{c:1,d:2}}}});await ask({{a:2}});"
+        "const q=await ask({b:{d:2,c:1},a:1});await ask({a:1,b:{c:1,d:2}});return [[!!r.lost,!!r.unsure],q.ok,out[0]===out[2],out[2]===out[3],out[0]===out[1]]")
+    assert first == [unclear, unclear] and again is True
+    assert same is unclear, "the same order goes out with the same number"
+    assert after is False, "once answered, a new wanted order gets a new number"
+    assert other is False
+
+
+def test_a_refusal_after_an_unclear_order_does_not_free_the_number():
+    assert numbers("plan.push('gone',[400,{ok:false,reason:'x'}],[200,{ok:true}]);await ask({a:1});await ask({a:1});await ask({a:1});return out[0]===out[1]&&out[1]===out[2]") is True
+
+
+def test_numbers_that_are_no_order_numbers_stay_untouched():
+    assert numbers("plan.push('gone',[200,{ok:true}],'gone');const r=await api('/api/x',{request_id:5});await api('/api/x',{request_id:6});const q=await api('/api/x');return [out,!!r.unsure,!!q.unsure]") == [[5, 6, None], True, False]
+
+
+def test_orders_the_server_knows_by_number_always_carry_one():
+    got = numbers("plan.push([200,{ok:true}],'gone',[200,{ok:true}],[200,{ok:true}],[200,{ok:true}]);const u='/api/timekeeper/apply',b={domain:'build',mode:'max'};"
+                  "await api(u,b);const r=await api(u,b);await api(u,b);await api(u,b);await api('/api/timekeeper/other',b);return [!!r.unsure,out.map(q=>out.indexOf(q)),out.at(-1),b.request_id||0]")
+    assert got == [True, [0, 1, 1, 3, 4], None, 0], "each wanted boost has its own number, only the unanswered one is repeated"
+    assert "/\\/(tombola\\/buy|timekeeper\\/apply|shipyard\\/build|defense\\/build|api\\/exchange|trader\\/scrapyard|alliance\\/donate)$/" in LIVE
+
+
+def test_after_the_memory_of_the_server_an_unclear_order_asks_first_instead_of_buying_twice():
+    clock = "let T=1e6;Date.now=()=>T;let fresh_=0;globalThis.refresh=()=>{fresh_++};"
+    got = numbers(clock + "plan.push('gone',[200,{ok:true}]);await ask({a:1});T+=101000;const r=await ask({a:1}),n=out.length;await new Promise(f=>setTimeout(f,5000));await ask({a:1});"
+                  "return [r.ok,r.unsure,r.reason,n,fresh_,out.length,out[0]===out[1]]")
+    assert got == [False, True, "v2_unsure", 1, 1, 2, False]
+    assert numbers(clock + "plan.push('gone',[200,{ok:true}]);await ask({a:1});T+=99000;await ask({a:1});return out[0]===out[1]") is True
+    # The memory counts from the first attempt, not from the moment it was given up.
+    assert numbers(clock + "globalThis.fetch=async(u,o)=>{out.push(1);T+=30000;throw 0};await ask({a:1});T+=71000;await ask({a:1});return out.length") == 1
+    assert numbers(clock + "plan.push('gone',[200,{ok:true}]);await ask({a:1});T+=700000;const r=await ask({a:1});return [r.ok,out[0]===out[1]]") == [True, False]
+
+
+def test_an_unclear_purchase_never_invites_to_buy_again():
+    assert "if (r.unsure) return t('v2_unsure')" in LIVE
+    for lang in LANGS:
+        assert json.loads((ROOT / f"locales/{lang}.json").read_text(encoding="utf-8"))["v2_unsure"], lang
+
+
+# Sending with the real numbers, the real check and a fake server
+def launch(body: str):
+    page_ = PAGE.replace("const BOOT={player_id:7},", "const ").replace("store={},", "").replace("globalThis.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}};", "").replace("const G={ships:{},gs:{},view:'system'},", "G.view='system';const ")
+    page_ = page_.replace(",t=k=>", ",t0=k=>").replace(",rid=()=>'r',why=r=>r.reason", ",why=r=>r.reason").replace(",toast=(m,bad)=>", ",toast0=(m,bad)=>")
+    net = NET.replace("toast=()=>{}", "toast=(m,b)=>m==='v2_offline'||told.push(m)")
+    code = page_ + "const LAST='last',past=()=>({}),loadSys=async()=>false,sysList=()=>[],missions=()=>[],draw=()=>{},now=()=>1000,closePop=()=>{pop=null},fleetState=async()=>{},refresh=async()=>{};let trip=0,flew=new Map();const take=r=>{const L=r.active_fleets?.items;if(L){flew=new Map(L.map(m=>[m.movement_id,m]));late(L)}},open=()=>{pop={L:[1],mis:'spy',n:{},res:{}};F.ship[0].value='2'};"
+    return run_js(net + NUMBERS + SEND.replace("async function send()", "async function send()") + code + ";(async()=>{" + body + "})().then(v=>{console.log(JSON.stringify(v));process.exit(0)},e=>{console.error(e);process.exit(1)})")
+
+
+STATE = "[200,{ok:true,active_fleets:{items:[%s]}}]"
+
+
+def test_unclear_launch_is_called_unclear_and_goes_out_again_with_the_same_number():
+    none = STATE % ""
+    got = launch(f"open();plan.push('gone',{none},{none},[200,{{ok:true,replayed:true,data:{{fleet:{{id:9}}}}}}],[200,{{ok:true,data:{{fleet:{{id:10}}}}}}]);await send();const a=[...told];await send();const b=told.at(-1);open();await send();const n=out.filter(Boolean);return [a,b,told.at(-1),n[0]===n[1],n[1]===n[2],Object.values(store).some(v=>v.includes('spy')&&v.includes(n[0]))]")
+    assert got == [["v2_send_check", "v2_send_lost"], "v2_sent_before", "v2_sent", True, False, False]
+
+
+def test_fleet_that_turns_up_late_is_reported_and_frees_the_number():
+    none = STATE % ""
+    fleet_ = FLEW % ("spy", 1000)
+    got = launch(f"open();plan.push('gone',{none},{none},[200,{{ok:true,data:{{fleet:{{id:10}}}}}}]);await send();take({{active_fleets:{{items:[{fleet_}]}}}});const a=[told.at(-1),!!pop,unsure.size];open();await send();const n=out.filter(Boolean);return [a,n[0]===n[1]]")
+    assert got == [["v2_sent", False, 0], False]
+    assert "late(L); if (!had) return;" in LIVE, "every state of the server is looked through, the first one after a reload too"
+
+
+def test_the_number_survives_a_reload():
+    none = STATE % ""
+    got = launch(f"open();plan.push('gone',{none},{none});await send();const [k,u]=JSON.parse(store['gc_v2_open_7'])[0];return [k===keyOf('/api/fleet/send',order()),u.id===out[0],JSON.parse(localStorage.getItem('gc_v2_open_7')).length]")
+    assert got == [True, True, 1]
+    load = "globalThis.box={gc_v2_open_7:JSON.stringify([['k',{id:'old',at:Date.now(),o:{}}],['x',{id:'stale',at:Date.now()-3600000,o:{}}]])};"
+    assert run_js(load + NET + NUMBERS + ";console.log(JSON.stringify([...unsure.keys()]))") == ["k"]
+
+
+def test_the_fleet_launched_before_is_not_taken_for_the_next_one():
+    fleet_ = FLEW % ("spy", 1000)
+    one = STATE % fleet_
+    got = launch(f"open();plan.push([200,{{ok:true,data:{{fleet:{{id:9}}}}}}],'gone',{one},{one});await send();open();await send();return told")
+    assert got == ["v2_sent", "v2_send_check", "v2_send_lost"]
+
+
+def test_a_vanished_target_closes_the_window_instead_of_changing_the_order():
+    code = between("let sysT; function resys()", "// eigene Flotte unterwegs.")
+    run = ("let pop={L:['recycle'],mis:'recycle',id:'p12'},moving=null,trip=0,left=%s;const out=[],G={at:[1,1],view:'system'},loadSys=async()=>true,sysList=()=>[{id:'p12'}],missions=()=>left,"
+           "closePop=()=>{out.push('close');pop=null},readPop=()=>{},drawPop=()=>out.push('redraw'),draw=()=>{};" + code + ";resys();setTimeout(()=>console.log(JSON.stringify([out,pop&&pop.mis])),200)")
+    assert run_js(run % "['colonize']") == [["close"], None]
+    assert run_js(run % "['recycle','attack']") == [["redraw"], "recycle"]
+
+
+def test_phone_on_its_side_sees_the_whole_system_and_keeps_a_moved_view():
+    code = between("function seat() {", "function draw() {")
+    got = run_js("const H=[0,0,13,188,.15,.7],c={home:H.slice(),to:H.slice()},World={cams:{system:c}},out=[];let innerWidth,innerHeight;const size=(w,h)=>{innerWidth=w;innerHeight=h;seat();out.push([c.home[3],c.to[3]])};"
+                 + code + ";size(390,664);size(844,390);size(1280,800);c.to[3]=300;size(844,390);console.log(JSON.stringify(out))")
+    assert got == [[188, 188], [228, 228], [188, 188], [228, 300]]
+    assert "home: [0, 0, 13, 188, .15, .7]" in (ROOT / "static/v2/world.js").read_text(encoding="utf-8"), "seat() must know the usual view"
+
+
+def test_enemy_fleets_always_have_their_own_label_inside_the_picture():
+    code = between("function seatOf(", "function tags() {")
+    got = run_js("let out=[];const W=390,H=664,wall=[[0,0,390,160],[0,195,54,300],[60,205,143,250],[245,205,390,340],[63,566,328,632],[38,404,133,436],[180,276,244,306]];" + code
+                 + ";for(const [x,y] of [[-300,-90],[86,390],[86,390],[86,390],[500,300],[86,390]]){const [a,b]=seatOf(x,y,170,30,wall,W,H);out.push([a-85>=0&&a+85<=W&&b-15>=0&&b+15<=H,!wall.some(r=>a-85<r[2]&&a+85>r[0]&&b-15<r[3]&&b+15>r[1])]);wall.push([a-85,b-15,a+85,b+15])}console.log(JSON.stringify(out))")
+    assert got == [[True, True]] * 6
+    assert ".filter(f => f.from !== f.to)).concat(foeFlights(here))" in LIVE, "only own fleets fly as convoys"
+    assert "foeTags(flown.filter(f => f.foe))" in LIVE and "flown.filter(f => !f.foe).sort(" in LIVE
+
+
+def test_the_page_without_3d_offers_a_reload_and_the_classic_view():
+    line = next(q for q in LIVE.splitlines() if "stop = m =>" in q)
+    assert "t('v2_reload')" in line and 'class="go" href=""' in line and "/overview?classic=1" in line
+    for lang in LANGS:
+        d = json.loads((ROOT / f"locales/{lang}.json").read_text(encoding="utf-8"))
+        assert d["v2_reload"] == d["pe_reload"], lang
+    assert "WebGL2RenderingContext" not in (ROOT / "static/v2/space.js").read_text(encoding="utf-8"), "missing on phones without WebGL2"
+
+
+def test_a_new_colony_shows_up_right_after_the_landing():
+    assert "if (m.mission === 'colonize') planets().then(draw);" in LIVE
+
+
+def test_new_texts_exist_in_every_language():
+    for lang in LANGS:
+        words = json.loads((ROOT / f"locales/{lang}.json").read_text(encoding="utf-8"))
+        assert "{n}" in words["v2_war_more"] and words["v2_send_check"] and words["v2_send_lost"], lang
+
+
+# ---------- rooms: the way to what is missing, and when the resources are enough ----------
+ROOMS = """const words=k=>k,t=(k,d)=>BOOT.text[k]??d??k,esc=String,dur=s=>Math.round(s)+'s',now=()=>1000,bName=k=>k,RES=[['metal'],['crystal'],['fuel_cells']];
+const BOOT={text:{building_academy:'Akademie',v2_enough_in:'in {time}'}},G={view:'orbit',rows:{academy:{}},gs:{production_per_hour:{metal_mine:3600,crystal_mine:0},storage:{metal:1000,crystal:1000,fuel_cells:1000}}};
+const stock={metal:100,crystal:50,fuel_cells:0},have=k=>stock[k],went=[],Sheet={close(){}},Duel={close(){}},go=async v=>{went.push(v)},openRoom=(...a)=>went.push(a);World={moving:false},aim=()=>{};let room={key:'academy'};"""
+
+
+def rooms(body: str):
+    code = between("const needs = L =>", "function drawRoom() {")
+    return run_js(ROOMS + code + ";(async()=>{" + body + "})().then(v=>console.log(JSON.stringify(v)))")
+
+
+def test_what_is_missing_leads_to_its_building_or_the_laboratory():
+    html, went = rooms("const h=needs([{name:'Akademie',key:'academy',n:3},{name:'Laser',key:'laser',n:2},{name:'x'}]);await toNeed('academy');await toNeed('laser');await toNeed('orbital_shipyard');return [h,went]")
+    assert 'data-need="academy">Akademie 3<' in html and 'data-need="laser">Laser 2<' in html and "<span>x " in html
+    assert went[:4] == ["colony", ["academy"], "colony", ["research_lab", "laser"]] and "colony" not in went[4:]
+    assert LIVE.count("${needs(need)}") == 1 and "else if (d.need) toNeed(d.need)" in LIVE
+
+
+def test_when_the_resources_are_enough_comes_from_loaded_values_only():
+    got = rooms("return [waiting({metal:700}),waiting({metal:200},4),waiting({metal:700,crystal:60}),waiting({metal:5000}),waiting({metal:50}),(room.key='metal_storage',waiting({metal:5000}))]")
+    assert "in 600s" in got[0] and "in 700s" in got[1]
+    assert got[2] == "", "no output, no promise"
+    assert 'data-need="metal_storage"' in got[3], "the store is too small: more waiting would not help"
+    assert got[4] == got[5] == ""
+    assert "api(" not in between("function soon(cost", "function drawRoom() {")
+    for lang in LANGS:
+        assert "{time}" in json.loads((ROOT / f"locales/{lang}.json").read_text(encoding="utf-8"))["v2_enough_in"], lang

@@ -197,13 +197,16 @@ def _start_eligible_arcs(player_id: int, *, conn, now: float) -> int:
             progress = 0
             if first and str(first.get("type")) == "objective":
                 target = max(1, int(first.get("target") or 1))
-            conn.execute(
+            # Two actions of a new player at the same moment both get here. On PostgreSQL a duplicate key would
+            # abort the whole action around it (a launched fleet, a started building).
+            cur = conn.execute(
                 """
                 INSERT INTO player_story_arcs (
                     player_id, pack_id, arc_id, status,
                     chapter_index, beat_index, progress_value, target_value,
                     started_at, updated_at
-                ) VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, ?);
+                ) VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, ?)
+                ON CONFLICT(player_id, pack_id, arc_id) DO NOTHING;
                 """,
                 (
                     int(player_id),
@@ -217,7 +220,7 @@ def _start_eligible_arcs(player_id: int, *, conn, now: float) -> int:
                 ),
             )
             existing.add(key)
-            started += 1
+            started += 1 if int(cur.rowcount or 0) > 0 else 0
     return started
 
 

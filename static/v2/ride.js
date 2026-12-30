@@ -53,7 +53,7 @@ const Ride = (() => {
     else { const s = SHIP[f.k]; o = craft(s); const m = big[s] ??= (() => { const b = new T.Box3().setFromObject(o).getSize(new T.Vector3()); return Math.max(b.x, b.y, b.z * .55); })(); o.scale.setScalar(size / m); o.rotation.y = f.k === 'wreck' ? spread(6) : Math.PI; if (f.k === 'wreck') g.userData.spin = [.3, .5]; }
     g.add(o); g.userData.o = o; if (!k.rock) { const h = halo(f.k === 'wreck' ? '#ffb52e' : f.k === 'freighter' ? '#ffd070' : '#ff3a3a', size * 1.15, .16); h.position.z = -1; g.add(h); } R.g.add(g); return g;
   }
-  const gone = g => { R.g.remove(g); g.traverse(e => { if (e.isSprite || e.isLineSegments) e.material.dispose(); if (e.isLineSegments) e.geometry.dispose(); }); };
+  const gone = g => { R.g.remove(g); freeTitans(g); g.traverse(e => { if (e.isSprite || e.isLineSegments) e.material.dispose(); if (e.isLineSegments) e.geometry.dispose(); }); };
 
   // ---------- Ereignisse aus der Rechnung ----------
   const mine = o => R.mods.gun ? Fit.muzzle(R.me, R.shots++, o) : o.copy(R.me.position).add(W.set(spread(1.2), .4, -2.4));
@@ -107,7 +107,7 @@ const Ride = (() => {
     if (r.state === 'fly') { r.acc += dt; while (r.acc >= STEP && r.state === 'fly') { r.acc -= STEP; step(); } if (!R) return; }
     const a = r.state === 'fly' ? r.acc / STEP : 1; r.t += dt; r.dust.material.uniforms.d.value += dt * (r.state === 'fly' ? sim.dash ? 210 : 95 : 26); r.dust.material.uniforms.l.value = sim.dash ? 12 : 4; r.pl.rotation.y = t * .01; pass(dt, r.state === 'fly' ? sim.dash ? 150 : 72 : 20);
     // Titan
-    const x = mix(r.ox, sim.x, a) / 100, y = mix(r.oy, sim.y, a) / 100, vx = (sim.x - r.ox) / 100, vy = (sim.y - r.oy) / 100, k = 1 - Math.pow(.002, dt); r.bx += (vx - r.bx) * k; r.by2 += (vy - r.by2) * k; r.roll = Math.max(0, r.roll - dt * 2.2); const po = me.userData.pose, top = sim.c.spd / 100; po.vx = clamp(r.bx / top, -1, 1); po.vy = clamp(r.by2 / top, -1, 1); po.dash = Math.sin(Math.min(1, r.roll * 1.4) * Math.PI / 2); po.fire = Math.max(0, po.fire - dt * 7); po.cut = Math.max(0, po.cut - dt * 2.4); po.pow += ((sim.abt ? 1 : 0) - po.pow) * Math.min(1, dt * 6); po.spin += dt * (po.dash * 9 + po.pow * 5); r.kick = Math.max(0, r.kick - dt * 2.5); const m = me.userData.mood; m.hit = Math.max(0, m.hit - dt * 3); m.rage = Math.max(sim.abt ? 1 : 0, m.rage - dt); if (r.fall) m.dead = Math.min(1, m.dead + dt * .5);
+    const x = mix(r.ox, sim.x, a) / 100, y = mix(r.oy, sim.y, a) / 100, vx = (sim.x - r.ox) / 100, vy = (sim.y - r.oy) / 100, k = 1 - Math.pow(.002, dt); r.bx += (vx - r.bx) * k; r.by2 += (vy - r.by2) * k; r.roll = Math.max(0, r.roll - dt * 2.2); const po = me.userData.pose, top = sim.c.spd / 100; po.swim = 1; po.vx = clamp(r.bx / top, -1, 1); po.vy = clamp(r.by2 / top, -1, 1); po.dash = Math.sin(Math.min(1, r.roll * 1.4) * Math.PI / 2); po.fire = Math.max(0, po.fire - dt * 7); po.cut = Math.max(0, po.cut - dt * 2.4); po.pow += ((sim.abt ? 1 : 0) - po.pow) * Math.min(1, dt * 6); po.spin += dt * (po.dash * 9 + po.pow * 5); r.kick = Math.max(0, r.kick - dt * 2.5); const m = me.userData.mood; m.hit = Math.max(0, m.hit - dt * 3); m.rage = Math.max(sim.abt ? 1 : 0, m.rage - dt); if (r.fall) m.dead = Math.min(1, m.dead + dt * .5);
     const whirl = (1 - (1 - r.roll) ** 2) * TAU * r.turn * (r.roll > 0 ? 1 : 0); me.position.set(x, y + Math.sin(t * 1.3) * .12, po.fire * .22 - po.dash * 1.2); /* Tiere rollen, die Maschine kreiselt, der Riese wirft sich zur Seite */ me.rotation.set(r.lean + r.by2 * .32 - (r.key === 'void_titan' ? po.dash * .35 : 0), -r.bx * .22 + (r.key === 'rogue_ai_nexus' ? whirl : 0), -r.bx * .5 - (r.lean ? po.dash * .5 * r.turn : whirl)); me.userData.tick(r.t); me.userData.wear?.(r.t, Math.min(1, Math.abs(vx) + (sim.dash ? 1 : 0)));
     me.visible = !(sim.inv > 0 && !sim.dash && Math.floor(t * 22) % 2 && m.hit > .1); r.guard = Math.max(0, r.guard - dt * 2.5); r.dome.position.copy(me.position); r.dome.material.uniforms.k.value = (sim.sh > 0 ? .05 + sim.sh / 100 / Math.max(1, sim.c.shield) * .09 : 0) + r.guard * 2.4; r.dome.visible = sim.c.shield > 0 && !r.fall;
     // Gegner
@@ -163,7 +163,7 @@ const Ride = (() => {
   }
   // ---------- Nichts geht verloren ----------
   const BORN = 40 * 60000; // danach nimmt der Server den Lauf nicht mehr an
-  function save() { const r = R; if (r.sim.t && !r.sim.over) keep('sessionStorage', BOX, { a: r.a, foeKey: r.foeKey, log: r.log, t: r.sim.t, at: r.born }); }
+  function save() { const r = R; if (!r.sim.over) keep('sessionStorage', BOX, { a: r.a, foeKey: r.foeKey, log: r.log, t: r.sim.t, at: r.born }); }
   let settling = null; const settle = first => settling ??= (async () => { // ein fertiger Flug, dessen Ergebnis noch nicht beim Server ankam
     const b = had('localStorage', BOX); if (!b?.id || b.id === unknown) return; if (Date.now() - b.at > BORN) return keep('localStorage', BOX, null); const a = await post(b.id, b.log); if (a.ok) { await first?.(); C.toast([t('titan_points'), a.points, a.grade].join(' · ')); C.took({ ok: true }); }
   })().finally(() => { settling = null; });
@@ -175,12 +175,12 @@ const Ride = (() => {
   const supply = (a, foeKey) => Promise.all([needTitan(a.boss_key), a.mission === 'rift' && needTitan(foeKey), Fit.need(a.mods), Gear.need(['fragment_alien', 'relic_container'])]);
   function begin(a, foeKey) {
     R = { a, born: Date.now(), past: [], told: {}, hint: null, tapped: null, hurts: 0, kick: 0, soft: false, id: a.run_id, key: a.boss_key, mission: a.mission, tier: a.tier, mods: a.mods || {}, foeKey, sim: new TitanSim.Sim(a.config), log: [], want: { x: 0, y: 0 }, btn: { dash: 0, power: 0 }, px: null, py: null, pb: null, by: '', state: 'count', wait: 3, acc: 0, t: 0, ox: 0, oy: 0, bx: 0, by2: 0, roll: 0, turn: 1, shake: 0, red: 0, guard: 0, slow: 0, beat: 0, shots: 0, ui: {}, L: new Map() };
-    if (Decks.on) Decks.close(true); keys.clear(); World.arena({ build, tick, view }); frame();
+    if (Decks.on) Decks.close(true); keys.clear(); World.arena({ build, tick, view }); frame(); save(); // schon der Countdown gehoert zum Flug
   }
-  function clean() { const r = R; if (!r) return; R = null; for (const g of r.L.values()) { r.g.remove(g); } War.back(); r.g.traverse(e => { if (e.isSprite || e.isInstancedMesh || e.isLineSegments) e.material.dispose(); if (e.isLineSegments) e.geometry.dispose(); if (e.isInstancedMesh) { e.geometry.dispose(); e.dispose(); } }); for (const m of r.deco.M) { m.geometry.dispose(); m.dispose(); } r.glow?.forEach(h => h.material.dispose()); r.dust.geometry.dispose(); r.dust.material.dispose(); r.pl.geometry.dispose(); r.pl.material.dispose(); r.dome.geometry.dispose(); r.dome.material.dispose(); World.arena(null); $('#ride')?.remove(); document.body.classList.remove('ride'); }
+  function clean() { const r = R; if (!r) return; R = null; freeTitans(r.g); for (const g of r.L.values()) { r.g.remove(g); } War.back(); r.g.traverse(e => { if (e.isSprite || e.isInstancedMesh || e.isLineSegments) e.material.dispose(); if (e.isLineSegments) e.geometry.dispose(); if (e.isInstancedMesh) { e.geometry.dispose(); e.dispose(); } }); for (const m of r.deco.M) { m.geometry.dispose(); m.dispose(); } r.glow?.forEach(h => h.material.dispose()); r.dust.geometry.dispose(); r.dust.material.dispose(); r.pl.geometry.dispose(); r.pl.material.dispose(); r.dome.geometry.dispose(); r.dome.material.dispose(); World.arena(null); $('#ride')?.remove(); document.body.classList.remove('ride'); }
   function leave() { const m = R?.mission, done = R?.done; keep('sessionStorage', BOX, null); clean(); if (done) C.took({ ok: true }); Decks.open('hangar', { tab: 'fly', focus: m }); }
   function again() { const { key, mission, tier } = R; clean(); start(key, mission, tier).then(ok => { if (!ok) Decks.open('hangar', { tab: 'fly' }); }); }
   addEventListener('keydown', down, true); addEventListener('keyup', upKey, true); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); }); addEventListener('blur', () => { keys.clear(); pause(true); });
   matchMedia('(orientation:portrait)').addEventListener?.('change', () => { if (R && finger()) pause(true); }); /* beim Drehen haelt der Flug an */ addEventListener('online', () => { if (R?.state === 'end') send(); else if (!R && had('localStorage', BOX)) settle(); });
-  return { init, start, get on() { return !!R; }, _r: () => R };
+  return { init, start, halt() { if (R) pause(true); }, get on() { return !!R; }, _r: () => R };
 })();

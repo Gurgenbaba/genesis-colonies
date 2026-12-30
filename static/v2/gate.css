@@ -87,7 +87,7 @@ body::after{content:"";position:fixed;inset:0;background:#dff6ff;opacity:0;point
 .auth-form .gc-btn,.gc-auth-result-actions .gc-btn,.auth-welcome-actions .gc-btn{width:100%;min-height:54px;font-size:18px;margin-top:4px}
 .auth-inline-link a{display:inline-block;padding:6px 0}
 .auth-hint{font-size:15px;color:var(--dim)}small.auth-hint{display:block}
-.auth-check{display:grid;grid-template-columns:24px 1fr;gap:12px;font-size:16px;line-height:1.45;cursor:pointer}
+.auth-check{display:grid;grid-template-columns:24px 1fr;gap:12px;min-height:44px;align-content:center;font-size:16px;line-height:1.45;cursor:pointer}
 .auth-check input{width:24px;height:24px;margin:0;accent-color:var(--gold)}
 .auth-error,.note{background:#3a0b16;border-left:4px solid var(--bad);padding:11px 14px;margin-bottom:12px}
 .note{width:min(470px,100%);margin:0 0 0 auto;background:var(--panel);border-color:var(--cy)}.note-error{border-color:var(--bad)}.note-success{border-color:var(--ok)}

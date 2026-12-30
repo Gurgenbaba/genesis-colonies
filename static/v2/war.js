@@ -205,7 +205,7 @@ const War = (() => {
   function card() {
     const m = B.m, e = $('#film .fin'); if (!e) return; const img = { metal: 'Ferronit', crystal: 'Crytite', fuel_cells: 'Brennzellen' }, goods = o => Object.keys(img).map(q => [q, Number(o?.[q]) || 0]).filter(q => q[1] > 0).map(([q, v]) => `<span><img src="/static/img/res/${img[q]}.webp" alt="${said(q)}">${C.fmt(v)}</span>`).join(''), loot = goods(m.loot), left = goods(m.debris), [k, title] = verdict(B.me, m.winner, !!loot); e.className = 'fin ' + k;
     const half = q => `<div class="${side(q)}">${role(q)}<p>${said('v2_losses')}: <b>${said('v2_war_of', { n: C.fmt(B.n[q].lost), all: C.fmt(B.n[q].all) })}</b></p></div>`;
-    e.innerHTML = `<h2>${said(title)}</h2>${k === 'draw' ? '' : `<p>${said('v2_war_winner', { name: nameOf(B.lost ? 'foe' : 'own') })}</p>`}<div class="both">${half('foe')}${half('own')}</div>${loot ? `<p class="loot">${said('v2_war_loot', { name: nameOf('foe') })}: ${loot}</p>` : ''}${left ? `<p class="loot">${said('v2_debris')}: ${left}</p>` : ''}<div class="keys"><button data-war="again">${said('v2_war_again')}</button><button class="go" data-war="off">${said('v2_ok')}</button></div>`;
+    e.innerHTML = `<h2>${said(title)}</h2>${k === 'draw' ? '' : `<p>${said('v2_war_winner', { name: nameOf(B.lost ? 'foe' : 'own') })}</p>`}<div class="both">${half('foe')}${half('own')}</div>${loot ? `<p class="loot">${said('v2_war_loot', { name: nameOf('foe') })}: ${loot}</p>` : ''}${left ? `<p class="loot">${said('v2_debris')}: ${left}</p>` : ''}${C.more?.() ? `<p>${said('v2_war_more', { n: C.more() })}</p>` : ''}<div class="keys"><button data-war="again">${said('v2_war_again')}</button><button class="go" data-war="off">${said('v2_ok')}</button></div>`;
   }
   // far = Buehne im Raum; after laeuft, wenn der Spieler den Film schliesst
   let turn = 0, busy = 0; const LIMIT = 20000;
@@ -219,7 +219,7 @@ const War = (() => {
     const at = C.spot(), free = () => !B && (far || World.info().view === 'colony'); if (!m?.attacking_ships || !share(m.attacking_ships, 1, k => CRAFT[k]).length || !free()) return false; const my = ++turn, ok = await load(m); if (my !== turn || B || C.spot() !== at) return null; if (!ok || !free()) return false;
     if (far) World.arena({ build: s => build(m, space(s, m)), tick, view: film }); else build(m, { ...World.stage(), dig: 7 }); B.after = after; document.body.classList.remove('film-end'); document.body.classList.add('film');
     $('#film')?.remove(); const e = document.createElement('div'), team = q => `<div class="team ${q} ${side(q)}">${role(q)}<b></b><em><i></i></em></div>`; e.after = after; e.id = 'film'; e.className = 'wait'; e.innerHTML = `<i class="lid"></i><i class="lid"></i><div class="when"><b></b><span>${B.fought > 1 ? '<i></i>'.repeat(B.fought) : ''}</span></div><button class="x" data-war="off" aria-label="${said('v2_dig_close')}">&#x2715;</button>${team('foe')}${team('own')}<h3>${said('v2_war_head', { a: nameOf('foe'), b: m.target_planet_name || nameOf('own') })}<small>${C.esc(m.target_coords || '')}</small></h3><button class="skip" data-war="skip">${said('v2_war_skip')}</button><div class="fin"></div>`; document.body.append(e);
-    e.addEventListener('click', q => { const k = q.target.closest('[data-war]')?.dataset.war; if (k === 'off') quit(); else if (k === 'again') { if (!B) return; /* zweiter Tipp */ q.target.closest('button').disabled = true; stop(true); e.classList.add('wait'); play(m, far, after).then(ok => { if (!ok && e.isConnected) { close(); if (ok === false) after?.(); } }); } else if (k === 'skip') skip(); });
+    e.addEventListener('click', q => { const k = q.target.closest('[data-war]')?.dataset.war; if (k === 'off') quit(!!q.target.closest('.fin')); else if (k === 'again') { if (!B) return; /* zweiter Tipp */ q.target.closest('button').disabled = true; stop(true); e.classList.add('wait'); play(m, far, after).then(ok => { if (!ok && e.isConnected) { close(); if (ok === false) after?.(); } }); } else if (k === 'skip') skip(); });
     if (!far) World.film(film); hud(); return true;
   }
   // Ans Ende springen: wer laut Bericht faellt, ist gefallen, ohne dass alles auf einmal explodiert
@@ -234,9 +234,9 @@ const War = (() => {
   function back() { if (!B?.lent) return; const b = B; B = null; wipe(b); }
   const close = () => { $('#film')?.remove(); document.body.classList.remove('film', 'film-end'); };
   // Schliessen geht auch in dem Augenblick, in dem "Noch einmal" gerade neu anfaengt
-  function quit() { turn++; if (B) return stop(); const e = $('#film'); if (!e) return; close(); e.after?.(); }
-  function stop(keep) {
-    if (!B || B.lent) return; const b = B; B = null; b.S.quiet(false); b.S.s.remove(b.g); if (b.S.far) World.arena(null); else World.film(null); wipe(b); if (!keep) { close(); b.after?.(); }
+  function quit(on) { turn++; if (B) return stop(false, on); const e = $('#film'); if (!e) return; close(); e.after?.(on); }
+  function stop(keep, on) { // on: der Spieler hat "Weiter" gedrueckt, sonst Kreuz, Esc oder eine andere Ansicht
+    if (!B || B.lent) return; const b = B; B = null; b.S.quiet(false); b.S.s.remove(b.g); if (b.S.far) World.arena(null); else World.film(null); wipe(b); if (!keep) { close(); b.after?.(on); }
   }
   return { init, load, play, stop, tick, lend, back, get on() { return !!B && !B.lent; }, get far() { return !!B?.S.far; }, _b: () => B, _film: film };
 })();

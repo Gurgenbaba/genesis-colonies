@@ -604,6 +604,7 @@ def execute_exchange(
     to_resource: Optional[str] = None,
     direction: str = "",
     conn=None,
+    once=None,
 ) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
     give_resource, receive_resource = _normalize_route(from_resource, to_resource, direction)
     if not give_resource or not receive_resource:
@@ -670,6 +671,9 @@ def execute_exchange(
         begin_write_transaction(conn)
         lock_planet_for_update(conn, int(planet_id))
         lock_player_for_update(conn, int(player_id))
+        if once is not None and once.sent_before(conn) is not None:
+            rollback(conn)
+            return False, "already_done", None
 
         cur = conn.cursor()
         cur.execute(
@@ -791,8 +795,7 @@ def execute_exchange(
             ),
         )
 
-        commit(conn)
-        return True, "ok", {
+        result = {
             "from": give_resource,
             "to": receive_resource,
             "give_amount": give_amount,
@@ -805,6 +808,11 @@ def execute_exchange(
                 "fuel_cells": max(0, int(new_fuel)),
             },
         }
+        if once is not None and not once.keep(conn, result):
+            rollback(conn)
+            return False, "already_done", None
+        commit(conn)
+        return True, "ok", result
     except Exception:
         if own:
             rollback(conn)

@@ -762,6 +762,7 @@ def _ensure_player_row(player_id: int, season_id: int, *, conn, now: float) -> D
             conn=conn,
             season_id=None,
         )
+    # Two first actions at the same moment: a duplicate key would abort the whole action on PostgreSQL.
     conn.execute(
         """
         INSERT INTO player_battle_pass (
