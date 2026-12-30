@@ -70,10 +70,14 @@ jobs:
       - name: Parallel queue finish - no deadlock, no lost or doubled delivery
         run: python -m pytest -q --tb=short tests/test_gc_pg_190_queue_finish_deadlock.py
       - name: First entry of a player - two actions at once, none aborted
+        if: ${{ !cancelled() }}
         run: python -m pytest -q --tb=short tests/test_first_entry_once.py
       - name: Fleet launch - one number, one fleet, also with parallel requests
+        if: ${{ !cancelled() }}
         run: python -m pytest -q --tb=short tests/test_fleet_send_once.py
       - name: Building, boosting and trading - one number, one order, also with parallel requests
+        if: ${{ !cancelled() }}
         run: python -m pytest -q --tb=short tests/test_action_once.py
       - name: Lottery - one draw and one payout, also with parallel requests
+        if: ${{ !cancelled() }}
         run: python -m pytest -q --tb=short tests/test_lottery_once.py

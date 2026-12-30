@@ -94,3 +94,15 @@ def test_the_second_first_action_goes_on(game, kind):  # noqa: F811
     finally:
         conn.rollback()
         conn.close()
+
+
+def test_nothing_changed_is_reported_as_zero(game):  # noqa: F811
+    """The PostgreSQL cursor said -1, and code that asks for 0 took "nothing happened" for a success."""
+    p, conn = game.player(), db()
+    try:
+        assert conn.execute("UPDATE planets SET metal = metal WHERE id = ?;", (-5,)).rowcount == 0
+        assert conn.execute("DELETE FROM planets WHERE id = ?;", (-5,)).rowcount == 0
+        assert conn.execute("UPDATE planets SET metal = metal WHERE id = ?;", (p.home,)).rowcount == 1
+    finally:
+        conn.rollback()
+        conn.close()

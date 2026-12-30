@@ -128,3 +128,8 @@ def test_postgres_schema_bulk_warm_serves_many_tables_with_two_total_queries():
     assert len(column_queries) == 1
     assert "table_name = ?" not in table_queries[0]
     assert "table_name = ?" not in column_queries[0]
+
+
+def test_row_count_keeps_zero_apart_from_unknown():
+    count = lambda **raw: db_pg._row_count(type("Raw", (), raw)())
+    assert (count(rowcount=0), count(rowcount=3), count(rowcount=-1), count(rowcount=None), count()) == (0, 3, -1, -1, -1)
