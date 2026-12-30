@@ -309,8 +309,8 @@ const World = (() => {
   }
   // Im Regal am Handy steht ein Titan klein da: aufgeschlagen fuellt er den Platz, den Leiste und Tafel frei lassen
   function near(e, to) {
-    let o = null; e.g.traverse(q => { if (q.userData.mood) o = q; }); if (!o) return; const low = cam.aspect < 1 && H < 760; e.g.updateWorldMatrix(true, true); const k = e.g.scale.x || 1, b = new T.Box3().setFromObject(o.userData.body || o), m = b.getSize(new T.Vector3()), R = m.length() / 2 / k * (o.userData.key !== 'void_titan' ? 1 : low ? 1.74 : 1.28), /* er steht aufrecht und braucht mehr Hoehe, auf kurzen Schirmen noch mehr */ y = (o.getWorldPosition(V).y - e.g.position.y) / k, d = R * (cam.aspect > 1 ? NEAR[0] : NEAR[1]);
-    if (!(R > 0) || d >= to[3]) return; to[1] = e.g.position.y + y + d * (cam.aspect > 1 ? .13 : low && o.userData.key === 'void_titan' ? .08 : .05); to[3] = d;
+    let o = null; e.g.traverse(q => { if (q.userData.mood) o = q; }); if (!o) return; const low = cam.aspect < 1 && H < 760, flat = cam.aspect > 1 && H < 520; e.g.updateWorldMatrix(true, true); const k = e.g.scale.x || 1, b = new T.Box3().setFromObject(o.userData.body || o), m = b.getSize(new T.Vector3()), R = m.length() / 2 / k * (o.userData.key !== 'void_titan' ? 1 : low ? 1.74 : flat ? 1.36 : 1.28), /* er steht aufrecht und braucht mehr Hoehe, auf kurzen Schirmen noch mehr */ y = (o.getWorldPosition(V).y - e.g.position.y) / k, d = R * (cam.aspect > 1 ? NEAR[0] : NEAR[1]);
+    if (!(R > 0) || d >= to[3]) return; to[1] = e.g.position.y + y + d * (cam.aspect > 1 ? flat && o.userData.key === 'void_titan' ? .23 : .13 : /* quer liegen die Reiter tiefer als sein Kopf */ low && o.userData.key === 'void_titan' ? .08 : .05); to[3] = d;
   }
   const NEAR = [2.1, 2.7];
   const lim = () => { const c = CAM[view], h = c.home; c.to[0] = clamp(c.to[0], h[0] - c.pan[0], h[0] + c.pan[0]); c.to[2] = clamp(c.to[2], h[2] - c.pan[1], h[2] + c.pan[1]); c.to[4] = clamp(c.to[4], h[4] - c.az, h[4] + c.az); c.to[5] = clamp(c.to[5], c.pol[0], c.pol[1]); };
