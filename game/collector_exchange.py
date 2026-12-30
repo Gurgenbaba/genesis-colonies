@@ -482,10 +482,13 @@ def redeem_collector_offer(
             """
             INSERT INTO collector_exchange_redemptions (
                 user_id, offer_key, request_id, input_key, input_amount, rewards_json, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?);
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, request_id) DO NOTHING;
             """,
             (int(user_id), okey, rid, input_key, input_amount, rewards_json, now),
         )
+        if int(cur.rowcount or 0) < 1:
+            return False, "already_done", None
 
     return True, "collector_redeem_ok", {
         "offer_key": okey,

@@ -368,7 +368,15 @@ def test_request_id_does_not_bypass_resource_validation(security_db, monkeypatch
     conn.execute('UPDATE planets SET metal = ?, crystal = ? WHERE id = ?;', (cost_m + 5000, cost_c + 5000, pid))
     conn.commit()
     conn.close()
-    cached = client.post('/api/buildings/upgrade', json=payload)
-    assert cached.get_json()['ok'] is False
-    fresh = client.post('/api/buildings/upgrade', json={'building_type': 'metal_mine', 'request_id': 'tamper-idempotent-2'})
-    assert fresh.get_json()['ok'] is True
+    # A refusal does not burn the number, but the second try pays the full price like any other order.
+    paid = client.post('/api/buildings/upgrade', json=payload)
+    assert paid.get_json()['ok'] is True
+    conn = db()
+    left = conn.execute('SELECT metal FROM planets WHERE id = ?;', (pid,)).fetchone()
+    conn.close()
+    assert int(left['metal']) < cost_m + 5000
+    again = client.post('/api/buildings/upgrade', json=payload).get_json()
+    assert again['ok'] is True and again['replayed'] is True
+    conn = db()
+    assert conn.execute('SELECT COUNT(*) AS n FROM build_queue WHERE planet_id = ?;', (pid,)).fetchone()['n'] == 1
+    conn.close()

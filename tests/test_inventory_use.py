@@ -464,7 +464,10 @@ def test_use_item_idempotency_via_api(inventory_use_db, monkeypatch):
     assert r1.status_code == 200
     assert r2.status_code == 200
     assert r1.get_json()["ok"] is True
-    assert r2.get_json() == r1.get_json()
+    first, again = r1.get_json(), r2.get_json()
+    assert again.pop("replayed") is True and "replayed" not in first
+    first.pop("state"), again.pop("state")  # the state is always the present one
+    assert again == first
 
     conn = db()
     row = conn.execute(
@@ -765,7 +768,10 @@ def test_inventory_exchange_idempotency(inventory_use_db, monkeypatch):
     assert r1.status_code == 200
     assert r2.status_code == 200
     assert r1.get_json()["ok"] is True
-    assert r2.get_json() == r1.get_json()
+    first, again = r1.get_json(), r2.get_json()
+    assert again.pop("replayed") is True and "replayed" not in first
+    first.pop("state"), again.pop("state")  # the state is always the present one
+    assert again == first
 
     conn = db()
     rare = conn.execute(

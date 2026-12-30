@@ -794,6 +794,8 @@ def queue_build(
     building_type: str,
     *,
     queue_mode: str = "single",
+    levels: int = 0,
+    once: Any = None,
 ) -> Tuple[bool, str, Any]:
     """
     Komfortfunktion für app.py (Upgrade-Route).
@@ -819,6 +821,8 @@ def queue_build(
         building_type=building_type,
         user_id=user_id,
         queue_mode=queue_mode,
+        levels=levels,
+        once=once,
     )
 
     if not ok:
@@ -856,14 +860,14 @@ def cancel_build(player: dict, job_id: int) -> Tuple[bool, str, Any]:
 # ============================================================================ #
 # RESEARCH
 # ============================================================================ #
-def queue_research(player: dict, tech_key: str, *, queue_mode: str = "single"):
+def queue_research(player: dict, tech_key: str, *, queue_mode: str = "single", levels: int = 0, once: Any = None):
     """
     Thin-Wrapper um game.research.queue_research.
 
     Erwartete Signatur in research.py:
         queue_research(player, tech_key, user_id=None)
     """
-    return _queue_research(player, tech_key, queue_mode=queue_mode)
+    return _queue_research(player, tech_key, queue_mode=queue_mode, levels=levels, once=once)
 
 
 def cancel_research(player: dict, job_id: int):

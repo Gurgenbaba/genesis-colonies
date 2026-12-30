@@ -26,7 +26,7 @@ from .inventory_catalog import (
     item_catalog_entry,
 )
 from . import inventory_loot
-from .db import begin_write_transaction, column_exists, commit, db, lock_planet_for_update, rollback, table_exists
+from .db import begin_write_transaction, column_exists, commit, db, lock_planet_for_update, lock_player_inventory, rollback, table_exists
 from .models import resource_db_param
 
 LootEntry = Dict[str, Any]
@@ -543,23 +543,14 @@ def grant_inventory_item(
     cur = conn.cursor()
     cur.execute(
         """
-        SELECT id, amount FROM player_inventory_items
-        WHERE user_id = ? AND item_key = ? AND planet_id IS NULL
-        LIMIT 1;
+        UPDATE player_inventory_items
+        SET amount = amount + ?, updated_at = ?
+        WHERE user_id = ? AND item_key = ? AND planet_id IS NULL;
         """,
-        (int(user_id), key),
+        (amt, now, int(user_id), key),
     )
-    row = cur.fetchone()
-    if row:
-        cur.execute(
-            """
-            UPDATE player_inventory_items
-            SET amount = amount + ?, updated_at = ?
-            WHERE id = ?;
-            """,
-            (amt, now, int(row["id"])),
-        )
-    else:
+    # No row, or its last piece was just spent by a parallel order: the grant must not get lost.
+    if int(cur.rowcount or 0) < 1:
         cur.execute(
             """
             INSERT INTO player_inventory_items (
@@ -612,30 +603,26 @@ def consume_inventory_item(user_id: int, item_key: str, amount: int, *, conn) ->
 
 
 def _debit_inventory_item(user_id: int, item_key: str, amount: int, *, conn) -> bool:
-    owned = _inventory_amount(user_id, item_key, conn=conn)
+    """The database itself checks and subtracts: a parallel order cannot spend the same piece."""
     amt = int(amount)
-    if amt <= 0 or owned < amt:
+    if amt <= 0:
         return False
-    now = float(time.time())
-    new_amt = owned - amt
+    where = (int(user_id), str(item_key))
     cur = conn.cursor()
-    if new_amt <= 0:
-        cur.execute(
-            """
-            DELETE FROM player_inventory_items
-            WHERE user_id = ? AND item_key = ? AND planet_id IS NULL;
-            """,
-            (int(user_id), str(item_key)),
-        )
-    else:
-        cur.execute(
-            """
-            UPDATE player_inventory_items
-            SET amount = ?, updated_at = ?
-            WHERE user_id = ? AND item_key = ? AND planet_id IS NULL;
-            """,
-            (new_amt, now, int(user_id), str(item_key)),
-        )
+    cur.execute(
+        """
+        UPDATE player_inventory_items
+        SET amount = amount - ?, updated_at = ?
+        WHERE user_id = ? AND item_key = ? AND planet_id IS NULL AND amount >= ?;
+        """,
+        (amt, float(time.time()), *where, amt),
+    )
+    if int(cur.rowcount or 0) < 1:
+        return False
+    cur.execute(
+        "DELETE FROM player_inventory_items WHERE user_id = ? AND item_key = ? AND planet_id IS NULL AND amount <= 0;",
+        where,
+    )
     return True
 
 
@@ -708,6 +695,7 @@ def _reward_display_meta(rtype: str, rkey: str) -> Dict[str, Any]:
             "name_key": meta["name_key"],
             "rarity": meta["rarity"],
             "icon": meta["icon"],
+            **({"image": meta["image"]} if meta.get("image") else {}),
         }
     if rtype == "resource":
         icons = {"metal": "⚙️", "crystal": "💎", "fuel_cells": "🔋"}
@@ -1057,20 +1045,36 @@ def open_containers(
 
 def run_inventory_mutation(
     mutation_fn: Callable[[Any], MutationResult],
+    *,
+    user_id: Optional[int] = None,
+    once: Any = None,
 ) -> MutationResult:
     """
     Run one inventory write mutation in a single transaction.
+
+    ``user_id``: orders of this player run one after the other. ``once`` (``ActionOnce``): the same number
+    is carried out once, later requests get the first result with ``replayed``.
 
     Callers must build ``state`` / ``inventory`` only after this returns (conn closed).
     """
     conn = db()
     try:
         begin_write_transaction(conn)
-        ok, reason, result = mutation_fn(conn)
+        player = once.user_id if once is not None else user_id
+        if player:
+            lock_player_inventory(conn, int(player))
+        before = once.sent_before(conn) if once is not None else None
+        ok, reason, result = (False, "already_done", None) if before else mutation_fn(conn)
+        if ok and once is not None and not once.keep(conn, {"reason": reason, "result": result or {}}):
+            ok, reason, result = False, "already_done", None
         if ok:
             commit(conn)
-        else:
-            rollback(conn)
+            return ok, reason, result
+        rollback(conn)
+        if once is not None:
+            before = before or once.sent_before(conn)
+            if before:
+                return True, str(before["reason"]), {**before["result"], "replayed": True}
         return ok, reason, result
     except Exception:
         rollback(conn)

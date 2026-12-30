@@ -9441,6 +9441,7 @@
   "v2_construct": "Build",
   "v2_research": "Research",
   "v2_train": "Train",
+  "v2_levels": "Levels",
   "v2_max": "Max",
   "v2_owned": "owned",
   "v2_no_resources": "Not enough resources",

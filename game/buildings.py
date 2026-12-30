@@ -2321,6 +2321,7 @@ def summarize_max_queueable_build_jobs(
     total_m = 0
     total_c = 0
     total_sec = 0
+    steps: List[List[int]] = []
     for i in range(jobs):
         eff = from_level + i
         cost_m, cost_c = get_upgrade_cost(building_type, eff)
@@ -2353,8 +2354,10 @@ def summarize_max_queueable_build_jobs(
             rebuild_time_bps,
             minimum=building_progress_floor_seconds(building_type, target),
         )
+        steps.append([int(total_m), int(total_c), int(total_sec)])
     return {
         "jobs": int(jobs),
+        "steps": steps,  # what 1, 2, 3 ... levels cost and take together
         "from_level": from_level,
         "to_level": from_level + int(jobs),
         "cost_metal": int(total_m),
@@ -2619,6 +2622,8 @@ def queue_build_for_planet(
     reservation: Optional[Dict[str, Any]] = None,
     lock_mode: str = "wait",
     dry_run: bool = False,
+    levels: int = 0,
+    once: Any = None,
 ) -> Tuple[bool, str, Dict[str, Any]]:
     """Queue one (or, with ``queue_mode="max"``, several) build jobs, paid up front.
 
@@ -2632,6 +2637,9 @@ def queue_build_for_planet(
     * ``lock_mode="skip"``: background callers never wait behind a planet a request owns (``lock_busy``).
     * ``dry_run=True``: runs every check, writes nothing and returns ``(True, "would_start", ...)`` when the
       build could start right now. Callers that pass none of these get the historical behaviour.
+
+    ``levels=n`` queues exactly n levels, each with its own cost, time and queue slot, or nothing at all.
+    ``once`` (``game.models.ActionOnce``): the same order number is carried out once (``already_done``).
     """
     if building_type not in BASE_COST:
         return False, "invalid", {"msg": "Unknown building type"}
@@ -2653,6 +2661,7 @@ def queue_build_for_planet(
         and reservation is None
         and not dry_run
     )
+    exact = max(0, int(levels or 0)) if reservation is None and not dry_run and not want_max else 0
 
     # GC-PERF-ACTION-009: context planet + vacation + queue mutation share one
     # checkout. The old route loaded player/planet/buildings on separate
@@ -2682,6 +2691,9 @@ def queue_build_for_planet(
                 return False, "lock_busy", {}
         else:
             lock_planet_for_update(conn, planet_id)
+        if once is not None and once.sent_before(conn) is not None:
+            rollback(conn)
+            return False, "already_done", {}
         now = time.time()
 
         from .queue_engine import finish_due_work
@@ -2733,7 +2745,7 @@ def queue_build_for_planet(
         last_payload: Dict[str, Any] = {}
         last_reason = "invalid"
         last_fail: Dict[str, Any] = {}
-        max_attempts = 1
+        max_attempts = max(1, exact)
 
         buildings = get_planet_buildings(planet_id, conn=conn)
         research_levels = get_research_levels(user_id=user_id, conn=conn)
@@ -2976,14 +2988,22 @@ def queue_build_for_planet(
             planet_metal -= int(cost_metal)
             planet_crystal -= int(cost_crystal)
 
-            if not want_max:
+            if not want_max and jobs_queued >= max_attempts:
                 break
 
-        if jobs_queued <= 0:
+        # An order for n levels is carried out in full or not at all: the rollback takes back debit and jobs.
+        if jobs_queued <= 0 or jobs_queued < exact:
             _record_mutate_perf()
             rollback(conn)
             return False, last_reason, last_fail
 
+        last_payload["jobs_queued"] = int(jobs_queued)
+        if len(job_ids) > 1:
+            last_payload["job_ids"] = job_ids
+        if once is not None and not once.keep(conn, last_payload):
+            _record_mutate_perf()
+            rollback(conn)
+            return False, "already_done", {}
         commit(conn)
 
         if queued_spends:
@@ -3010,9 +3030,6 @@ def queue_build_for_planet(
         if finished_any:
             invalidate_player_score_cache(user_id)
 
-        last_payload["jobs_queued"] = int(jobs_queued)
-        if len(job_ids) > 1:
-            last_payload["job_ids"] = job_ids
         _record_mutate_perf()
         return True, "ok", last_payload
 
