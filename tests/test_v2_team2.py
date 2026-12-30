@@ -502,3 +502,19 @@ def test_container_contents_are_shown_with_pictures():
     drops = data["loot_drops"][0]["drops"]
     assert [bool(d.get("image")) for d in drops] == [True, True, False, False]
     _picture_drops({})
+
+
+def test_the_order_list_folds_on_phones_when_the_view_changes():
+    """Open, it covered the planets of the next view; a level at the end of a long name must stay readable."""
+    hud = cut("hud.js", "const slim = ", "\n") + "\n" + cut("hud.js", "function toggle(v)", "\n") + "\n" + cut("hud.js", "function fold()", "\n")
+    script = "const C={hall:()=>false},KEY='k',saved=[],put=(k,v)=>saved.push(v);let inHall=false,wide=true;" + hud + """
+const out={};globalThis.innerWidth=360;globalThis.innerHeight=640;toggle(true);fold();out.phone=wide;out.saved=saved.length;
+innerWidth=844;innerHeight=390;toggle(true);fold();out.low=wide;
+innerWidth=1280;innerHeight=800;toggle(true);fold();out.desk=wide;out.kept=saved;console.log(JSON.stringify(out))"""
+    got = run_js(script)
+    assert got == {"phone": False, "saved": 0, "low": False, "desk": True, "kept": ["1"]}
+    assert "if (v !== G.view) Hud.fold();" in cut("live.js", "async function go(v)", "\n")
+    css = css_text()
+    assert re.search(r"#jobs\.open \[data-job\] span\{[^}]*white-space:normal", css)
+    assert re.search(r"#deck \.bar h2\{flex:1 0[^}]*white-space:normal", css), "a long title takes two lines, it is not cut"
+    assert "#deck .foot .go{flex:0 1 auto;max-width:100%;white-space:normal}" in css

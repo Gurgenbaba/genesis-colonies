@@ -184,7 +184,7 @@
   "admin_combat_bots_live_disabled": "Live bots paused — run balance tests locally with pytest. Reserved for future bot players.",
   "admin_combat_bots_loading": "Loading bot status…",
   "admin_combat_bots_next": "Next",
-  "admin_combat_bots_no_results": "No bot battles yet.",
+  "admin_combat_bots_no_results": "Aún no hay batallas de bots.",
   "admin_combat_bots_off": "disabled",
   "admin_combat_bots_on": "enabled",
   "admin_combat_bots_pending": "in flight",
