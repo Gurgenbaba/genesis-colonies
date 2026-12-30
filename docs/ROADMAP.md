@@ -40,7 +40,7 @@ Status-Legende:
 | Docker + Gunicorn Deployment | ✅ |
 | DB-Abstraction (`game/db.py`) | ✅ |
 | Bootstrap & Migration Guard | ✅ |
-| pytest-Suite (**6200+** Tests) | ✅ |
+| pytest-Suite (**7100+** Tests) | ✅ |
 
 ---
 

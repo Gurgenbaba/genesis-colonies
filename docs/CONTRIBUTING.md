@@ -156,7 +156,7 @@ pip install pytest
 python -m pytest tests/ -v
 ```
 
-Erwartung: **alle Tests grün** (aktuell **6200+** Tests — `python -m pytest --collect-only -q`).
+Erwartung: **alle Tests grün** (aktuell **7100+** Tests — `python -m pytest --collect-only -q`).
 
 ### Wann welcher Test
 
