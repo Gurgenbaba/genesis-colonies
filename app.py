@@ -40,7 +40,11 @@ from game.models import (
     get_planet_buildings,
     get_player_rank,
     get_ranking_rows,
+    FLEET_SEND_REMEMBER_SEC,
+    claim_action_in_tx,
+    find_action_in_tx,
     get_idempotent_action,
+    lock_planet_for_update,
     save_idempotent_action,
 )
 from game.db import begin_write_transaction, commit, rollback
@@ -13409,6 +13413,8 @@ def api_fleet_send():
         speed_percent = int(data.get("speed_percent") or 100)
     except (TypeError, ValueError):
         speed_percent = 100
+    # Only the number in the order itself counts: a proxy may set the X-Request-Id header.
+    send_number = str(data.get("request_id") or "").strip()
 
     def _send(conn):
         dom_raw = request.headers.get("X-GC-Dom-Planet-Id") or data.get("dom_planet_id")
@@ -13419,6 +13425,12 @@ def api_fleet_send():
             conn=conn,
             dom_planet_id=dom_planet_id,
         )
+        if send_number:
+            # Same first lock as send_fleet: the second request with this number waits here for the first.
+            lock_planet_for_update(conn, int(origin_id))
+            sent_before = find_action_in_tx(conn, user_id, "fleet_send", send_number)
+            if sent_before is not None:
+                return False, "fleet_already_sent", sent_before
         target_req = parse_fleet_target_request(data)
         send_ships = ships
         send_resources = data.get("resources") or {}
@@ -13507,10 +13519,7 @@ def api_fleet_send():
             return True, reason, merged
         return ok, reason, result
 
-    ok, reason, result = _fleet_write_transaction(_send)
-
-    if ok and result:
-        state = _fleet_mutation_game_state("api_fleet_send")
+    def _live(result):
         live = {
             "fleet": result.get("fleet"),
             "updated_ships": result.get("updated_ships"),
@@ -13518,14 +13527,38 @@ def api_fleet_send():
             "active_slots": result.get("active_slots"),
             "fuel_cost": result.get("fuel_cost"),
         }
-        if result.get("galaxy_quick_spy"):
-            live["galaxy_quick_spy"] = result["galaxy_quick_spy"]
-        if result.get("galaxy_quick_attack"):
-            live["galaxy_quick_attack"] = result["galaxy_quick_attack"]
-        if result.get("world_boss_auto_attack"):
-            live["world_boss_auto_attack"] = result["world_boss_auto_attack"]
-        body = fleet_ok(live, message_key="fleet_send_success")
+        for key in ("galaxy_quick_spy", "galaxy_quick_attack", "world_boss_auto_attack"):
+            if result.get(key):
+                live[key] = result[key]
+        return live
+
+    def _send_once(conn):
+        ok, reason, result = _send(conn)
+        if ok and result and send_number:
+            # Last statement of the launch: only a launched fleet keeps the number, a refusal rolls back.
+            if not claim_action_in_tx(
+                conn, user_id, "fleet_send", send_number, _live(result), remember_sec=FLEET_SEND_REMEMBER_SEC
+            ):
+                return False, "fleet_already_sent", None
+        return ok, reason, result
+
+    ok, reason, result = _fleet_write_transaction(_send_once)
+    if not ok and reason == "fleet_already_sent" and result is None:
+        # The parallel launch came from another planet and was first; its answer is committed now.
+        conn = db()
+        try:
+            result = find_action_in_tx(conn, user_id, "fleet_send", send_number)
+        finally:
+            conn.close()
+        if result is None:
+            reason, result = "lock_busy", {"retry": True}
+
+    if (ok or reason == "fleet_already_sent") and result:
+        state = _fleet_mutation_game_state("api_fleet_send")
+        body = fleet_ok(_live(result), message_key="fleet_send_success")
         body["state"] = state
+        if not ok:
+            body["replayed"] = True
         return jsonify(body)
 
     state = _fleet_mutation_game_state("api_fleet_send")

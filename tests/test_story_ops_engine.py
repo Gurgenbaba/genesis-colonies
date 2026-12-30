@@ -301,3 +301,37 @@ def test_reward_notify_does_not_open_nested_db(story_db):
         assert any(a.get("kind") == "notify" for a in applied)
     finally:
         conn.close()
+
+
+def test_two_first_actions_at_once_start_the_story_and_the_introduction_once(story_db):
+    """The second action looked before the first had stored anything: a duplicate key would abort it on PostgreSQL."""
+    from game.initiation.engine import ensure_player_initiation
+    from game.story.engine import _start_eligible_arcs
+
+    class Blind:
+        """Sees no row of the watched tables, exactly like a parallel transaction."""
+
+        def __init__(self, conn):
+            self.conn = conn
+
+        def __getattr__(self, name):
+            return getattr(self.conn, name)
+
+        def execute(self, sql, params=()):
+            if sql.lstrip().upper().startswith("SELECT") and ("player_story_arcs" in sql or "FROM player_initiation" in sql):
+                return self.conn.execute("SELECT 1 AS n WHERE 1 = 0;")
+            return self.conn.execute(sql, params)
+
+    pid = _create_player()
+    conn = db()
+    try:
+        ensure_player_story(pid, conn=conn)
+        ensure_player_initiation(pid, conn=conn, credit=False)
+        count = lambda table: conn.execute(f"SELECT COUNT(*) AS n FROM {table} WHERE player_id = ?;", (pid,)).fetchone()["n"]
+        arcs = count("player_story_arcs")
+        assert arcs > 0 and count("player_initiation") == 1
+        assert _start_eligible_arcs(pid, conn=Blind(conn), now=1.0) == 0
+        assert ensure_player_initiation(pid, conn=Blind(conn), credit=False)["step_index"] == 0
+        assert count("player_story_arcs") == arcs and count("player_initiation") == 1
+    finally:
+        conn.close()
