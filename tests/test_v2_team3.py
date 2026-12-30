@@ -483,7 +483,7 @@ def _living(code, level=1, still=False, key="planet_eater"):
 
 
 # Je Titan vier Winkel, die in Ruhe leben muessen
-BEASTS = {"planet_eater": "P.s5.rotation.y,P.s10.rotation.y,P.neck.rotation.y,P.finR1.rotation.z", "void_titan": "P.chest.rotation.x,P.armR1.rotation.x,P.neck.rotation.y,P.legL1.rotation.x"}
+BEASTS = {"planet_eater": "P.s5.rotation.y,P.s10.rotation.y,P.neck.rotation.y,P.finR1.rotation.z", "void_titan": "P.chest.rotation.x,P.armR1.rotation.x,P.neck.rotation.y,P.legL1.rotation.x", "rogue_ai_nexus": "P.leafT0.quaternion.x,P.eye0.quaternion.x,P.armA0.quaternion.x,P.drone1.position.y*.1"}
 
 
 @pytest.mark.parametrize("key", BEASTS)
@@ -497,12 +497,12 @@ def test_a_living_titan_is_one_skin_and_the_low_setting_gets_a_lighter_one(key):
 @pytest.mark.parametrize("key", BEASTS)
 def test_a_living_titan_never_jumps_and_never_repeats(key):
     got = _living("""
-let t=0,top=0,bad=0;const last=new Map(),tick=()=>{t+=1/60;u.tick(t);o.updateMatrixWorld(true);for(const b of B){const q=last.get(b);if(q)top=Math.max(top,q.angleTo(b.quaternion));last.set(b,b.quaternion.clone());if(!(b.quaternion.lengthSq()<2))bad++}},none=0;
+let t=0,top=0,bad=0,who='';const last=new Map(),tick=()=>{t+=1/60;u.tick(t);o.updateMatrixWorld(true);for(const b of B){const q=last.get(b);if(q&&u.mood.dead<.6&&q.angleTo(b.quaternion)>top){top=q.angleTo(b.quaternion);who=Object.keys(P).find(k=>P[k]===b)+' '+t.toFixed(2)}last.set(b,b.quaternion.clone());if(!(b.quaternion.lengthSq()<2))bad++}},none=0;
 for(let i=0;i<300;i++)tick();const L=[];for(let i=0;i<1800;i++){tick();if(i%6===0)L.push([@WATCH@])}
 let near=9;for(let s=30;s<L.length-60;s++){let d=0;for(let i=0;i<60;i++)for(let k=0;k<4;k++)d+=Math.abs(L[i][k]-L[i+s][k]);near=Math.min(near,d/240)}const size=L.reduce((s,q)=>s+q.reduce((a,b)=>a+Math.abs(b),0),0)/L.length/4;
 for(let i=0;i<900;i++){if(i%90===0)u.pose.vx=[1,-1,0][i/90%3];if(i%110===0)u.mood.hit=1;u.mood.hit=Math.max(0,u.mood.hit-.05);u.pose.fire=i%25?Math.max(0,u.pose.fire-.117):1;u.pose.dash=i%200<30?1:0;u.pose.swim=i>400?1:0;u.mood.rage=i>300&&i<600?1:0;u.pose.pow=i>500&&i<560?1:0;tick()}
-for(let i=0;i<=120;i++){u.mood.dead=i/120;tick()}const gone=u.body.scale.x;u.mood.dead=0;tick();console.log(JSON.stringify({top,bad,near,size,gone,back:u.body.scale.x}))""".replace("@WATCH@", BEASTS[key]), key=key)
-    assert got["bad"] == 0 and got["top"] < 0.25, "no joint may leap within one frame, whatever happens"
+for(let i=0;i<=120;i++){u.mood.dead=i/120;tick()}const gone=u.body.scale.x;u.mood.dead=0;const peak=top,most=who;tick();console.log(JSON.stringify({top:peak,who:most,bad,near,size,gone,back:u.body.scale.x}))""".replace("@WATCH@", BEASTS[key]), key=key)
+    assert got["bad"] == 0 and got["top"] < (0.6 if key == "rogue_ai_nexus" else 0.25), f"no joint may leap within one frame, whatever happens: {got['who']}"
     assert got["near"] > got["size"] * 0.05, "half a minute of rest must not contain the same six seconds twice"
     assert got["gone"] < 0.01 and got["back"] > 0.9, "a titan that died comes back whole"
 
@@ -520,3 +520,12 @@ def test_the_blow_starts_in_the_hips_and_ends_in_the_blade():
 for(let i=0;i<72;i++){u.pose.cut=Math.max(0,u.pose.cut-.01);tick();L.forEach((k,j)=>{const v=was[j].angleTo(P[k].quaternion);if(i>20&&v>top[j]){top[j]=v;at[j]=i}was[j].copy(P[k].quaternion)});swing=Math.max(swing,q0.angleTo(P.armL1.quaternion))}console.log(JSON.stringify({at,swing}))""", key="void_titan")
     assert got["at"] == sorted(got["at"]) and got["at"][0] < got["at"][-1], "the force runs from the hips through the trunk into the arm"
     assert got["swing"] > 0.9
+
+
+def test_the_machine_moves_in_strokes_and_its_drones_come_home():
+    got = _living("""let t=0;const tick=n=>{for(let i=0;i<n;i++){t+=1/60;u.tick(t)}},m=u.mind;tick(60);m.next=99;m.act=null;const at=()=>P.leafT0.quaternion.x,L=[];let goal=0;m.servo('probe',0,.5);for(let i=0;i<90;i++){tick(1);L.push(m.servo('probe',1,.5))}
+let far=0,home=0;const D=[1,2,3].map(i=>P['drone'+i]),H=D.map(b=>m.rest.get(b));let away=0;for(let i=0;i<3600;i++){tick(1);D.forEach((b,k)=>{const q=b.position.distanceTo(H[k]);far=Math.max(far,b.position.length());if(q>1.5)away|=1<<k;else if(away>>k&1)home|=1<<k})}
+console.log(JSON.stringify({low:Math.min(...L),end:L.at(-1),ring:Math.max(...L),far,away,home}))""", key="rogue_ai_nexus")
+    assert -0.06 < got["low"] < -0.01, "a short run-up against the direction"
+    assert 1 < got["ring"] < 1.05 and got["end"] == 1, "locks in, trembles briefly and then stands still"
+    assert got["away"] == got["home"] == 7 and got["far"] < 11

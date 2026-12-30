@@ -399,120 +399,238 @@ def lens(m, r):
 
 
 def rogue_ai_nexus(m):
-    r = m.r
+    """Maschine: jedes Stueck haengt starr an genau einem Gelenk. Zwoelf Blaetter der Huelle klappen am Aequator auf."""
+    from mathutils import Matrix
+    r, g = m.r, Rig(m)
     R = 4.6
     eyes = [((-0.62, -0.02, -1), 1.35), ((0.75, 0.42, -0.75), 1.65), ((0.25, -0.72, -0.8), 0.72), ((-0.9, 0.3, 0.7), 1.2), ((0.5, -0.1, 1), 1.4)]
     dirs = [(V(d).normalized(), q) for d, q in eyes]
-    m.ball("blk", R, 48)
-    # Panzerfelder in Baendern, um die Augen frei
-    bands = [(-80, -58, 8), (-55, -34, 14), (-31, -8, 20), (-3, 20, 22), (23, 44, 17), (47, 66, 11)]
     P = lambda a, b, q: V((math.cos(b) * math.sin(a) * q, math.sin(b) * q, -math.cos(b) * math.cos(a) * q))  # noqa: E731
-    for b0, b1, n in bands:
-        for i in range(n):
-            a0, a1 = (i + 0.03) / n * TAU, (i + 0.97) / n * TAU
-            c = P((a0 + a1) / 2, math.radians((b0 + b1) / 2), 1)
-            if any(c.dot(d) > math.cos(q / R * 1.12) for d, q in dirs):
-                continue
-            up = 0.05 + r.choice((0, 0.06, 0.13))
-            grid = [[(P(a0 + (a1 - a0) * k / 2, math.radians(b0 + (b1 - b0) * j / 2), R), P(a0 + (a1 - a0) * k / 2, math.radians(b0 + (b1 - b0) * j / 2), 1)) for k in range(3)] for j in range(3)]
-            scale_plate(m, r.choice(("gun", "gun", "plate", "blk")), grid, 0.08 + up, 0, 0)
-            q = [grid[0][0][0], grid[0][2][0], grid[2][2][0], grid[2][0][0]]
-            q = [p + p.normalized() * (0.09 + up) for p in q]
-            if (q[2] - q[0]).cross(q[3] - q[1]).dot(c) < 0:
-                q = [q[1], q[0], q[3], q[2]]
-            z = [p.lerp(sum(q, V()) / 4, 0.12) for p in q]
-            m.clad(z, "gun", 0.8, 0.05, 0.04, 0.75, ("blk", 0.3), "red" if r.random() < 0.5 else "vein", 0.14, 0.22)
-    for b in (-56.5, -32.5, -5.5, 21.5, 45.5):
-        a = math.radians(b)
-        with m.at(0, math.sin(a) * R):
-            m.torus("met", math.cos(a) * R + 0.02, 0.09, 72, 6)
-    for i in range(6):  # Spanten von Pol zu Pol
+    free = lambda c, k: not any(c.dot(d) > math.cos(q / R * k) for d, q in dirs)  # noqa: E731
+    on = lambda n: m.bound(g.one(n), True)  # noqa: E731
+    HIP = math.radians(-5.5)
+    g.bone("core", None, (0, 0, 0))
+    m.wt = (g.one("core"), True)
+    # Innenleben: dunkler Kern mit Lichtgitter, zu sehen, sobald die Huelle aufgeht
+    m.ball("blk", R * 0.84, 32)
+    for i in range(12):
+        a = (i + 0.5) / 12 * TAU
+        m.tube("vein", [P(a, math.radians(-70 + k * 17.5), R * 0.85) for k in range(9)], 0.12 if i % 2 else 0.05, 4)
+        with m.level(1):
+            for k in range(4):
+                b = math.radians(-52 + k * 32)
+                m.beam("gun", P(a + 0.26, b, R * 0.82), P(a + 0.26, b + 0.34, R * 0.88), 0.7, 0.35, 0.05)
+    for b in (-48, -25, 25, 48):
+        with m.at(0, math.sin(math.radians(b)) * R * 0.85):
+            m.torus("vein", math.cos(math.radians(b)) * R * 0.85, 0.09, 48, 4)
+    with m.at(0, math.sin(HIP) * R):
+        m.torus("met", math.cos(HIP) * R + 0.04, 0.13, 72, 6)
+    # Huelle: sechs Segel oben, sechs unten; Scharnier am Aequator
+    for i in range(6):
+        for up in (1, 0):
+            n = "leaf%s%d" % ("T" if up else "B", i)
+            mid = i / 6 * TAU
+            g.bone(n, "core", P(mid, HIP, R * 0.98))
+            with on(n):
+                a0, a1 = (i - 0.48) / 6 * TAU, (i + 0.48) / 6 * TAU
+                b0, b1 = (-3, 66) if up else (-80, -8)
+                nb, na = 12, 9  # Traegerschale mit Aussparung fuer die Augen
+                vs, fs = [], []
+                for lay in (R, R * 0.93):
+                    for j in range(nb + 1):
+                        for k in range(na + 1):
+                            vs.append(P(a0 + (a1 - a0) * k / na, math.radians(b0 + (b1 - b0) * j / nb), lay))
+                w, off = na + 1, (nb + 1) * (na + 1)
+                keep = {(j, k) for j in range(nb) for k in range(na) if free(P(a0 + (a1 - a0) * (k + 0.5) / na, math.radians(b0 + (b1 - b0) * (j + 0.5) / nb), 1), 1.0)}
+                for j, k in keep:
+                    q = (j * w + k, j * w + k + 1, (j + 1) * w + k + 1, (j + 1) * w + k)
+                    fs += [q, tuple(off + e for e in q[::-1])]
+                    for (dj, dk), (e0, e1) in zip(((-1, 0), (0, 1), (1, 0), (0, -1)), ((q[1], q[0]), (q[2], q[1]), (q[3], q[2]), (q[0], q[3]))):
+                        if (j + dj, k + dk) not in keep:
+                            fs.append((e0, e1, off + e1, off + e0))
+                if fs and (vs[fs[0][1]] - vs[fs[0][0]]).cross(vs[fs[0][2]] - vs[fs[0][0]]).dot(vs[fs[0][0]]) < 0:
+                    fs = [f[::-1] for f in fs]
+                m.emit("blk", vs, fs, thr=40)
+                for lo, hi, cnt in (((-3, 20, 4), (23, 44, 3), (47, 66, 2)) if up else ((-80, -58, 1), (-55, -34, 2), (-31, -8, 3))):
+                    for k in range(cnt):
+                        c0, c1 = a0 + (a1 - a0) * (k + 0.02) / cnt, a0 + (a1 - a0) * (k + 0.98) / cnt
+                        c = P((c0 + c1) / 2, math.radians((lo + hi) / 2), 1)
+                        if not free(c, 1.14):
+                            continue
+                        h = 0.13 + r.choice((0, 0.06, 0.13))
+                        grid = [[(P(c0 + (c1 - c0) * x / 2, math.radians(lo + (hi - lo) * y / 2), R), P(c0 + (c1 - c0) * x / 2, math.radians(lo + (hi - lo) * y / 2), 1)) for x in range(3)] for y in range(3)]
+                        scale_plate(m, r.choice(("gun", "gun", "plate", "plate2")), grid, h, 0, 0)
+                        q = [grid[0][0][0], grid[0][2][0], grid[2][2][0], grid[2][0][0]]
+                        q = [p + p.normalized() * (h + 0.01) for p in q]
+                        if (q[2] - q[0]).cross(q[3] - q[1]).dot(c) < 0:
+                            q = [q[1], q[0], q[3], q[2]]
+                        with m.level(1):
+                            m.clad([p.lerp(sum(q, V()) / 4, 0.12) for p in q], "gun", 0.85, 0.05, 0.04, 0.75, ("plate2", 0.3), "red" if r.random() < 0.45 else "vein", 0.16, 0.2)
+                for b in ((21.5, 45.5) if up else (-56.5, -32.5)):  # Zierreif laeuft mit dem Blatt
+                    e = math.radians(b)
+                    with m.at(0, math.sin(e) * R):
+                        m.torus("met", math.cos(e) * R + 0.02, 0.09, 10, 5, a1 - a0, a0 - X90)
+                for k in range(3):  # Leuchtnaht in der Mitte des Blattes
+                    b = [math.radians(x) for x in ((4, 16), (27, 40), (50, 62))[k]] if up else [math.radians(x) for x in ((-12, -27), (-37, -51), (-60, -74))[k]]
+                    c = [P(mid, b[0] + (b[1] - b[0]) * x / 3, R + 0.34) for x in range(4)]
+                    if all(free(q.normalized(), 1.25) for q in c):
+                        m.tube("vein", c, 0.06, 4)
+    for i in range(6):  # Spanten von Pol zu Pol, sie bleiben stehen
         a = (i + 0.5) / 6 * TAU
         c = [P(a, math.radians(-66 + k * 7.5), R + 0.16) for k in range(18)]
         for k in range(17):
             mid = (c[k] + c[k + 1]).normalized()
-            if not any(mid.dot(d) > math.cos(q / R * 1.35) for d, q in dirs):
+            if free(mid, 1.35):
                 m.beam("blk", c[k], c[k + 1], 0.42, 0.2, 0.04)
                 if k % 3 == 1:
                     m.beam("red", c[k] + mid * 0.12, c[k + 1] + mid * 0.12, 0.05, 0.05, 0)
-    for d, q in dirs:
-        old = m.m
-        from mathutils import Matrix
-        m.m = old @ Matrix.Translation(d * (R * math.cos(q / R) + 0.32)) @ d.to_track_quat("Y", "Z").to_matrix().to_4x4()
-        lens(m, q)
+    # Augen: Fassung am Kern, Linse im Kugelgelenk, drei Augen mit klappbaren Lamellen
+    for i, (d, q) in enumerate(dirs):
+        c = d * (R * math.cos(q / R) + 0.32)
+        g.bone("eye%d" % i, "core", c)
+        old, m.m = m.m, facing(m, c, d)
+        with m.at(0, -q * 0.9):
+            m.tubeh("gun", q * 1.5, q * 1.2, q * 0.72, 30, 0.06)
+        for _ in m.around(10, q * 1.42, y=-q * 0.25):
+            m.box("plate2", q * 0.5, q * 0.24, q * 0.2, 0.03)
+        with on("eye%d" % i):
+            lens(m, q)
+            with m.at(0, -q * 0.8):
+                m.cyl("blk", q * 0.9, q * 1.1, q * 0.5, 20, 0.05)
         m.m = old
-    for s in (1, -1):  # Polkappen
+        if i in (0, 1, 4):
+            z = V((0, 1, 0)).cross(d).normalized()
+            w = d.cross(z).normalized()
+            for k in range(6):
+                a = k / 6 * TAU
+                e, f = z * math.cos(a) + w * math.sin(a), w * math.cos(a) - z * math.sin(a)
+                h = c + e * q * 1.22 + d * q * 0.16
+                g.bone("lid%d%d" % (i, k), "eye%d" % i, h)
+                with on("lid%d%d" % (i, k)):
+                    n = [[(h + f * q * 0.62 * x * (1 - v * 0.86) + d * q * 1.12 * v + e * 0.1 * math.sin(v * 3) * q, e) for x in (-1, 0, 1)] for v in (0, 0.5, 1)]
+                    scale_plate(m, "plate2" if k % 2 else "plate", n, 0.1, 0, 0)
+                    m.tube("vein", [n[0][1][0] - e * 0.08 + d * 0.2, n[2][1][0] - e * 0.08 - d * 0.1], 0.045, 4)
+                    m.rod("met", h - f * q * 0.4, h + f * q * 0.4, 0.1, 6)
+    for s, n in ((1, "capT"), (-1, "capB")):  # Polkappen
+        g.bone(n, "core", (0, s * R * 0.9, 0))
         with m.at(0, s * R * 0.9, 0, 0 if s > 0 else math.pi):
-            m.lathe("gun", [(2.0, 0), (1.95, 0.35), (1.55, 0.6), (1.4, 0.6), (1.35, 0.45), (0, 0.45)], 28, thr=30)
-            with m.at(0, 0.52):
-                m.torus("vein", 1.2, 0.07, 36, 5)
-                m.torus("vein", 0.7, 0.04, 28, 5)
-            for _ in m.around(14, 1.75):
-                m.box("blk", 0.4, 0.62, 0.3, 0.05)
-    for i in range(16):  # Greifarme an der Kugel
-        d = P(r.uniform(0, TAU), r.uniform(-0.9, 1.0), 1)
-        if any(d.dot(e) > math.cos(q / R * 1.4) for e, q in dirs):
+            m.cyl("blk", 1.5, 1.5, 0.3, 24, 0.05)
+            with on(n):
+                m.lathe("gun", [(2.0, 0), (1.95, 0.35), (1.55, 0.6), (1.4, 0.6), (1.35, 0.45), (0, 0.45)], 28, thr=30)
+                with m.at(0, -1.0):
+                    m.cyl("met", 0.7, 0.7, 1.0, 14, 0.05)
+                with m.at(0, 0.52):
+                    m.torus("vein", 1.2, 0.07, 36, 5)
+                    m.torus("vein", 0.7, 0.04, 28, 5)
+                for i in m.around(14, 1.75):
+                    m.box("plate2" if i % 2 else "blk", 0.4, 0.62, 0.3, 0.05)
+    k = 0
+    for i in range(40):  # Greifarme: zwei Gelenke, Zange am Ende
+        d = P(r.uniform(0, TAU), r.uniform(-0.8, 0.8), 1)
+        if k == 10 or not free(d, 1.75) or any(d.dot(e) > 0.8 for e in ([] if not k else took)):
             continue
-        a = d * R
-        b = a + (d + V((r.uniform(-0.4, 0.4), r.uniform(-0.2, 0.5), r.uniform(-0.4, 0.4)))) * 0.85
-        c = b + (d * 0.4 + V((r.uniform(-0.9, 0.9), r.uniform(-0.6, 0.9), r.uniform(-0.9, 0.9)))) * 0.8
-        m.beam("met", a, b, 0.13, 0.13, 0.02)
-        m.beam("blk", b, c, 0.1, 0.1, 0.02)
-        for k in (-1, 1):
-            m.rod("met", c, c + (c - b).normalized() * 0.3 + V((0.1 * k, 0.08 * k, 0)), 0.03, 4)
+        took = ([] if not k else took) + [d]
+        a = d * (R + 0.05)
+        t = V((0, 1, 0)).cross(d).normalized()
+        b = a + (d + t * r.choice((-0.35, 0.35)) + V((0, 0.25, 0))) * 0.95
+        c = b + (d * 0.75 - t * r.uniform(-0.6, 0.6) + V((0, r.uniform(-0.5, 0.7), 0))) * 0.95
+        g.bone("armA%d" % k, "core", a)
+        g.bone("armB%d" % k, "armA%d" % k, b)
+        m.beam("gun", d * (R - 0.3), a + d * 0.1, 0.45, 0.45, 0.06)
+        with on("armA%d" % k):
+            m.beam("met", a, b, 0.19, 0.19, 0.03)
+        with on("armB%d" % k):
+            with m.at(*b):
+                m.ball("blk", 0.17, 8)
+            m.beam("plate2", b, c, 0.15, 0.15, 0.03)
+            for q in (-1, 1):
+                blade(m, "met", c, c + (c - b).normalized() * 0.55 + t * 0.2 * q, 0.1, 0.06, t)
+        k += 1
 
-    def ring():
-        R2 = 9.2
-        m.tubeh("blk", R2 + 0.85, R2 - 0.85, 0.55, 72, 0.1)
-        n = 36
-        for i in m.around(n, R2):
-            w = TAU * R2 / n
-            for s in (1, -1):
-                with m.at(0, 0.55 if s > 0 else 0, 0, 0 if s > 0 else math.pi):
-                    m.clad([(-w * 0.52, 0, 0.8), (w * 0.52, 0, 0.8), (w * 0.44, 0, -0.8), (-w * 0.44, 0, -0.8)], "gun", 0.9, 0.09, 0.04, 0.85, ("plate", 0.35), "vein", 0.12, 0.3)
-            for s in (1, -1):
-                with m.at(0, 0.06, s * 0.82):
-                    m.box("gun" if i % 3 else "blk", w * 0.8, 0.42, 0.24, 0.05)
-                    if i % 2:
-                        with m.at(0, 0.16, s * 0.12):
-                            m.box("red" if i % 6 == 1 else "vein", w * 0.5, 0.07, 0.04, 0)
-            if i % 4 == 0:
-                with m.at(0, 0.5):
-                    m.armor(1.2, 0.6 + (i % 3) * 0.3, 1.1, t=0.8, size=0.6, lit="vein", p=0.3, tech=0.3, b=0.05, ph=0.05)
-                m.rod("met", (0.3, 1, 0), (0.3, 1.9 + (i % 5) * 0.2, 0), 0.03, 4)
-            elif i % 4 == 2:
-                m.gun(0, 0.55, 0.2, 0.9, "vein")
-        for i in m.around(3, R2 + 0.6, 0.55):  # drei Werfer nach aussen
-            with m.at(0, -0.35, 0.2):
-                m.armor(1.5, 1.2, 3.6, t=0.85, u=0.95, size=0.8, lit="vein", p=0.25, tech=0.25, b=0.08, ph=0.06)
-            with m.at(0, 0.25, 1.9, X90):
-                m.tubeh("met", 0.5, 0.36, 1.0, 14, 0.05)
-                m.lathe("vein", [(0.35, 0.4), (0.15, 0.6), (0, 0.65)], 12)
-        for i in m.around(3, R2 - 1.2, 0.55):  # Traeger nach innen, halten die Kugel
-            m.beam("gun", (0, 0.25, 0.6), (0, 0.25, -3.1), 0.7, 0.4, 0.06)
-            m.beam("vein", (0, 0.5, 0.4), (0, 0.5, -2.9), 0.12, 0.05, 0)
-    with m.at(0, -1.1, 0, 0.0):
-        with m.moving("ring", 0, 0, 0):
-            ring()
+    # Ring: zwoelf Glieder, die sich loesen, drehen und wieder einrasten
+    R2, H = 9.2, V((0, -1.1, 0))
+    g.bone("ring", None, H)
+    with m.at(*H):
+        with on("ring"):
+            for i in range(3):  # Traeger nach innen, halten den Abstand zur Kugel
+                with m.at(0, 0, 0, 0, (i + 0.5) / 3 * TAU):
+                    with m.at(0, 0, R2 - 1.2):
+                        m.beam("gun", (0, 0.25, 0.3), (0, 0.25, -3.0), 0.7, 0.4, 0.06)
+                        m.beam("vein", (0, 0.5, 0.2), (0, 0.5, -2.8), 0.12, 0.05, 0)
+                        m.beam("plate2", (0, 0.25, -2.7), (0, 0.25, -3.3), 1.0, 0.65, 0.08)
+            m.torus("met", R2, 0.2, 72, 6)  # Schiene, auf der die Glieder laufen
+            m.torus("vein", R2 - 0.62, 0.05, 72, 4)
+        w = TAU * R2 / 36
+        for s12 in range(12):
+            n = "link%d" % s12
+            am = (s12 + 0.5) / 12 * TAU
+            g.bone(n, "ring", H + V((math.sin(am) * R2, 0.28, math.cos(am) * R2)))
+            with on(n):
+                a0, a1 = s12 / 12 * TAU + 0.012, (s12 + 1) / 12 * TAU - 0.012
+                q4 = [(R2 - 0.8, 0.0), (R2 + 0.8, 0.0), (R2 + 0.85, 0.08), (R2 + 0.85, 0.48), (R2 + 0.8, 0.55), (R2 - 0.8, 0.55), (R2 - 0.85, 0.48), (R2 - 0.85, 0.08)]
+                vs, fs, N = [], [], 6
+                for j in range(N + 1):
+                    a = a0 + (a1 - a0) * j / N
+                    vs += [V((math.sin(a) * x, y, math.cos(a) * x)) for x, y in q4]
+                for j in range(N):
+                    fs += [(j * 8 + e, (j + 1) * 8 + e, (j + 1) * 8 + (e + 1) % 8, j * 8 + (e + 1) % 8) for e in range(8)]
+                fs += [tuple(range(8)), tuple(range(N * 8 + 7, N * 8 - 1, -1))]
+                if (vs[fs[0][1]] - vs[fs[0][0]]).cross(vs[fs[0][2]] - vs[fs[0][0]]).y > 0:  # Flaeche 0 ist der Boden
+                    fs = [f[::-1] for f in fs]
+                m.emit("blk", vs, fs, thr=30)
+                for i in range(s12 * 3, s12 * 3 + 3):
+                    with m.at(0, 0, 0, 0, (i + 0.5) / 36 * TAU):
+                        with m.at(0, 0, R2):
+                            for s in (1, -1):
+                                with m.at(0, 0.55 if s > 0 else 0, 0, 0 if s > 0 else math.pi):
+                                    with m.level(0 if s > 0 else 1):
+                                        m.clad([(-w * 0.47, 0, 0.8), (w * 0.47, 0, 0.8), (w * 0.42, 0, -0.8), (-w * 0.42, 0, -0.8)], "gun", 0.9, 0.09, 0.04, 0.85, ("plate2", 0.35), "vein", 0.12, 0.25)
+                                with m.at(0, 0.06, s * 0.82):
+                                    m.box("gun" if i % 3 else "plate", w * 0.8, 0.42, 0.24, 0.05)
+                                    if i % 2:
+                                        with m.at(0, 0.16, s * 0.12):
+                                            m.box("red" if i % 6 == 1 else "vein", w * 0.5, 0.09, 0.05, 0)
+                            if i % 4 == 0:
+                                with m.at(0, 0.5):
+                                    m.armor(1.2, 0.6 + (i % 3) * 0.3, 1.1, t=0.8, size=0.6, lit="vein", p=0.3, tech=0.2, b=0.05, ph=0.05)
+                                m.rod("met", (0.3, 1, 0), (0.3, 1.9 + (i % 5) * 0.2, 0), 0.03, 4)
+                            elif i % 4 == 2:
+                                m.gun(0, 0.55, 0.2, 0.9, "vein")
+                            if i % 12 == 1:  # Werfer nach aussen
+                                with m.at(0, -0.35, 0.8):
+                                    m.armor(1.4, 1.2, 3.2, t=0.85, u=0.95, size=0.8, lit="vein", p=0.25, tech=0.2, b=0.08, ph=0.06)
+                                with m.at(0, 0.25, 2.3, X90):
+                                    m.tubeh("met", 0.5, 0.36, 1.0, 14, 0.05)
+                                    m.lathe("vein", [(0.35, 0.4), (0.15, 0.6), (0, 0.65)], 12)
 
-    def drone(k):
-        with m.at(0, 0, 0, X90):
-            lens(m, 0.95)
-            with m.at(0, -1.0):
-                m.cyl("gun", 0.75, 1.15, 0.8, 18, 0.06)
-                for _ in m.around(8, 1.02):
-                    m.box("blk", 0.3, 1.1, 0.3, 0.05)
-            with m.at(0, -2.1):
-                m.armor(0.9, 1.2, 0.7, size=0.5, lit="vein", p=0.3, b=0.05)
-            with m.at(0, -3.0):
-                m.cyl("blk", 0.2, 0.32, 1.0, 10)
-            for q in (0, 1, 2):
-                a = q / 3 * TAU
-                m.beam("met", (math.cos(a) * 0.9, -0.6, math.sin(a) * 0.9), (math.cos(a) * 1.9, -1.4 - 0.3 * q, math.sin(a) * 1.9), 0.14, 0.1, 0.02)
-                m.beam("gun", (math.cos(a) * 1.9, -1.4 - 0.3 * q, math.sin(a) * 1.9), (math.cos(a) * 2.1, -2.8, math.sin(a) * 2.1), 0.22, 0.12, 0.03)
-    for i, p in enumerate(((-8.2, 4.6, -1.5), (8.6, 5.6, 1.0), (1.5, -7.2, -4.2))):
-        with m.moving("drone%d" % (i + 1), *p):
-            drone(i)
+    # Drohnen: Auge voraus, drei Ausleger falten sich im Flug an
+    for k, p in enumerate(((-8.2, 4.6, -1.5), (8.6, 5.6, 1.0), (1.5, -7.2, -4.2))):
+        n = "drone%d" % (k + 1)
+        g.bone(n, None, p)
+        with m.at(*p):
+            with m.at(0, 0, 0, -X90):  # schaut nach -z
+                with on(n):
+                    lens(m, 0.95)
+                    with m.at(0, -1.0):
+                        m.cyl("gun", 0.75, 1.15, 0.8, 18, 0.06)
+                        for i in m.around(8, 1.02):
+                            m.box("plate2" if i % 2 else "blk", 0.3, 1.1, 0.3, 0.05)
+                    with m.at(0, -2.1):
+                        m.armor(0.9, 1.2, 0.7, size=0.5, lit="vein", p=0.3, b=0.05)
+                    with m.at(0, -2.75):
+                        m.cyl("blk", 0.42, 0.3, 0.7, 12, 0.04)
+                        with m.at(0, -0.02, 0, math.pi):
+                            m.lathe("vein", [(0.34, 0), (0.2, 0.08), (0, 0.1)], 12, thr=80)
+                for q in range(3):
+                    a = q / 3 * TAU + X90
+                    x, z = math.cos(a), math.sin(a)
+                    at0 = m.m @ V((x * 0.95, -1.3, z * 0.95))
+                    g.bone("%sfin%d" % (n, q), n, at0)
+                    with on("%sfin%d" % (n, q)):
+                        m.beam("met", (x * 0.9, -1.3, z * 0.9), (x * 2.0, -1.55, z * 2.0), 0.18, 0.14, 0.02)
+                        blade(m, "plate2", (x * 1.75, -0.4, z * 1.75), (x * 2.3, -3.2, z * 2.3), 0.42, 0.12, (-z, 0, x), 0, 4, "vein", 0.05)
+                        m.beam("gun", (x * 1.9, -0.9, z * 1.9), (x * 2.0, -2.0, z * 2.0), 0.3, 0.26, 0.04)
+    m.wt = None
 
 
 # ---------- Leerentitan: gepanzerter Riese mit Schwert, Schulterkanonen und zerrissenem Umhang ----------

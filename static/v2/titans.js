@@ -11,11 +11,12 @@ const beastTex = bump => tex(canvas(512, 512, (g, w) => {
 }), !bump, true);
 let beastMaps = null;
 const SKIN = { hide: ['#1a2328', .5, .15, .55], plate: ['#3a444c', .48, .4, .8], plate2: ['#525e68', .44, .4, .8], horn: ['#b9c0b8', .34, .05, .5], blk: ['#2a2f36', .5, .6, .3], met: ['#8d979f', .34, .9, .3] }; // Farbe, Rauheit, Metall, Saumlicht
-const COAT = { void_titan: { hide: ['#141a2c', .5, .2, .7], plate: ['#2a3850', .4, .5, 1.25], plate2: ['#596f92', .36, .5, 1.25], blk: ['#1d2333', .5, .6, .4], met: ['#c3d2e6', .26, .9, .5], cape: ['#2b2f86', .85, 0, 1.1] } }; // eigene Farben je Titan
-const LOOSE = { plate: 1, plate2: 1, horn: 1, blk: 1, met: 1 };
+const COAT = { void_titan: { hide: ['#141a2c', .5, .2, .7], plate: ['#2a3850', .4, .5, 1.25], plate2: ['#596f92', .36, .5, 1.25], blk: ['#1d2333', .5, .6, .4], met: ['#c3d2e6', .26, .9, .5], cape: ['#2b2f86', .85, 0, 1.1] },
+  rogue_ai_nexus: { gun: ['#566470', .42, .65, .7], plate: ['#7d8d9b', .36, .6, .8], plate2: ['#3c4a58', .4, .6, .7], blk: ['#1c2128', .5, .6, .4], met: ['#b4c0ca', .26, .9, .5] } }; // eigene Farben je Titan
+const LOOSE = { gun: 1, plate: 1, plate2: 1, horn: 1, blk: 1, met: 1 };
 function beastMat(name, U2, key) {
   beastMaps ??= [beastTex(false), beastTex(true)]; for (const m of beastMaps) m.repeat.set(3, 3);
-  const m = MAT[name].clone(), S = COAT[key]?.[name] || SKIN[name]; m.userData.of = name; if (S) { m.color.set(S[0]); m.map = beastMaps[0]; if (Q.l) { m.roughness = S[1]; m.metalness = S[2]; m.bumpMap = beastMaps[1]; m.bumpScale = name === 'hide' ? .12 : .08; } else m.color.multiplyScalar(1.25); }
+  const m = MAT[name].clone(), S = COAT[key]?.[name] || SKIN[name]; m.userData.of = name; if (S) { m.color.set(S[0]); const live = key !== 'rogue_ai_nexus'; /* Blech behaelt seine Tafeln, nur Gewachsenes bekommt Risse und Narben */ if (live) m.map = beastMaps[0]; if (Q.l) { m.roughness = S[1]; m.metalness = S[2]; if (live) { m.bumpMap = beastMaps[1]; m.bumpScale = name === 'hide' ? .12 : .08; } } else m.color.multiplyScalar(1.25); }
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U2, { uNoise: U.noise, uRim: { value: S ? S[3] : 0 }, uLoose: { value: LOOSE[name] ? 1 : 0 }, uLamp: { value: S ? 0 : 1 }, uGlow: { value: name === 'hide' ? .9 : name === 'blk' || name === 'met' ? .15 : .55 } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aO;varying vec4 vO;varying vec3 vB;uniform float uDead,uLoose;')
@@ -34,18 +35,20 @@ if(uDead>0.)totalEmissiveRadiance+=smoothstep(.09,0.,eat-gone)*vec3(.3,2.4,2.4);
   m.customProgramCacheKey = () => 'beast'; return m;
 }
 const minds = []; // Skelette, deren Koerper laengst weg ist, geben ihre Textur frei
-const SEAT = { void_titan: q => q.y < -.8 ? 'hips' : Math.abs(q.x) > 3 ? q.x > 0 ? 'padR' : 'padL' : 'chest' }; // wer aufrecht steht, traegt die Teile an Becken, Schulter und Brust
+const SEAT = { rogue_ai_nexus: () => 'core', void_titan: q => q.y < -.8 ? 'hips' : Math.abs(q.x) > 3 ? q.x > 0 ? 'padR' : 'padL' : 'chest' }; // wer aufrecht steht, traegt die Teile an Becken, Schulter und Brust
 function living(o, g, size, key) {
-  const now = performance.now(), U2 = { uDead: { value: 0 }, uBeat: { value: 0 }, uRage: { value: 0 }, uFire: { value: 0 }, uTone: { value: C3('#ff3c16') }, uFlow: { value: key === 'void_titan' ? new T.Vector3(0, -.45, .1) : new T.Vector3(0, 0, .55) }, uEdge: { value: key === 'void_titan' ? new T.Vector3(.3, .5, .78) : new T.Vector3(.2, .23, .24) } }, M = [];
+  const now = performance.now(), U2 = { uDead: { value: 0 }, uBeat: { value: 0 }, uRage: { value: 0 }, uFire: { value: 0 }, uTone: { value: C3('#ff3c16') }, uFlow: { value: key === 'void_titan' ? new T.Vector3(0, -.45, .1) : key === 'rogue_ai_nexus' ? new T.Vector3(.12, -.6, .12) : new T.Vector3(0, 0, .55) }, uEdge: { value: key === 'void_titan' ? new T.Vector3(.3, .5, .78) : new T.Vector3(.2, .23, .24) } }, M = [];
   for (let i = minds.length; i--;) { let e = minds[i].o; while (e.parent) e = e.parent; if (!e.isScene && now - minds[i].at > 5000) { minds[i].bones.dispose(); minds.splice(i, 1); } }
   const self = { o, at: now, bones: o.userData.bones }; minds.push(self);
   o.children.forEach(e => { if (e.isSkinnedMesh) M.push(e.material = beastMat(e.name, U2, key)); });
   const seed = Math.random() * 100, was = new T.Vector3(), turn = new T.Quaternion(), dq = new T.Quaternion(), dp = new T.Vector3(), amp = STILL ? .3 : 1; let fresh = true, seated = null, pads = [], old = 0;
   const m = {
-    o, U2, seed, amp, dt: 0, still: STILL, wave: 0, breath: seed, effort: 0, swim: 0, wx: 0, wy: 0, wz: 0, go: 0, hit: 0, pulses: [], act: null, next: 4 + Math.random() * 4, S: {},
+    o, U2, seed, amp, dt: 0, still: STILL, wave: 0, breath: seed, effort: 0, swim: 0, wx: 0, wy: 0, wz: 0, go: 0, hit: 0, pulses: [], V: {}, act: null, next: 4 + Math.random() * 4, S: {},
     wander: (f, n = 0) => (Math.sin(m.t * f * .37 + seed + n * 5.1) + Math.sin(m.t * f * .231 + seed * 1.7 + n * 3.3) * .8 + Math.sin(m.t * f * .613 + seed * .6 + n * 1.9) * .5) / 2.3, // laeuft nie sichtbar im Kreis
     // gedaempfte Feder: x folgt dem Ziel mit Masse, holt aus und schwingt nach
     to(key, goal, k, z) { const s = m.S[key] ??= [goal, 0]; if (m.jump) { s[0] = goal; s[1] = 0; return goal; } const n = Math.ceil(m.dt / .017) || 1, h = m.dt / n, c = 2 * z * Math.sqrt(k); for (let i = 0; i < n; i++) { s[1] += ((goal - s[0]) * k - s[1] * c) * h; s[0] += s[1] * h; } return s[0]; },
+    // Stellmotor: kurzer Anlauf gegen die Richtung, harte Fahrt, Einrasten mit feinem Nachzittern. Ein neues Ziel wartet, bis der Zug zu Ende ist
+    servo(key, goal, dur, shake = .03) { const s = m.V[key] ??= { a: goal, b: goal, u: 9, d: dur }; if (m.jump) { s.a = s.b = goal; s.u = 9; return goal; } s.u += m.dt / s.d; if (s.u >= 1 && Math.abs(goal - s.b) > 1e-3) { s.a = s.b; s.b = goal; s.u = 0; s.d = dur; } const w = s.b - s.a; if (s.u >= 1) { const q = (s.u - 1) * s.d; return q > .6 ? s.b : s.b + w * shake * Math.exp(-q * 9) * Math.sin(q * 52); } const q = (s.u - .14) / .86; return s.a + w * (q < 0 ? -.035 * Math.sin(s.u / .14 * Math.PI) : q * q * (2.1 - 1.1 * q)); },
     kick(key, v) { if (m.S[key]) m.S[key][1] += v; },
     ease: (v, goal, rate) => m.jump ? goal : v + (goal - v) * (1 - Math.exp(-rate * m.dt)),
     step(t, clock, dt, a, mood, w) {
@@ -61,7 +64,7 @@ function living(o, g, size, key) {
     pulse: (u, speed = 1.6, wide = .16) => m.pulses.reduce((s, q) => s + q.s * q.k * Math.exp(-(((m.t - q.at) * speed - u) ** 2) / wide ** 2) * Math.exp(-(m.t - q.at) * 1.2), 0), // laeuft vom Kopf bis in die Schwanzspitze
     // Angebaute Teile haengen am naechsten Glied statt starr in der Luft
     seat(fit) {
-      if (fit === seated) return; pads.forEach(e => e.removeFromParent()); pads = []; seated = fit; if (!fit) return; const P = o.userData.parts, by = {};
+      if (fit === seated) return; m.laden = !!fit; pads.forEach(e => e.removeFromParent()); pads = []; seated = fit; if (!fit) return; const P = o.userData.parts, by = {};
       for (const c of [...fit.children]) { const z = c.position.z, up = SEAT[key]; let n = up ? up(c.position) : z < -4.4 && P.head ? 'head' : 'chest'; if (!up && z > 1.3 && Math.hypot(c.position.x, c.position.y) < 4) for (let i = 1; P['s' + i]; i++) if (restZ(P['s' + i], o) <= z) n = 's' + i; const pad = by[n] ??= (() => { const e = new T.Group(); e.position.copy(restAt(P[n], o)).multiplyScalar(-1); P[n].add(e); pads.push(e); return e; })(); pad.add(c); }
     },
     paint: c => U2.uTone.value.copy(C3(c)),
@@ -73,6 +76,18 @@ const dqm = new T.Matrix4();
 // Fangarme: haengen, schleppen nach und tasten; jedes Glied folgt dem vorigen mit Verzug
 function arms(m, p, names, k, drag, side) {
   names.forEach((n, i) => { const f = 1 + (i % 5) * .13; let x = -(m.swim * (.25 + m.effort * .5)) + m.wx * .1 - drag * .1, z = -side * .5 - m.wy * .06; for (let j = 0; j < 3; j++) { const e = p[n + 'abc'[j]]; if (!e) break; const w = m.amp * (.1 + j * .07); e.rotation.x = m.to(n + j + 'x', x * (.5 + j * .28) + Math.sin(m.t * f * .9 + i * 2.1 - j * 1.1) * w + Math.sin(m.t * f * .37 + i) * w * .6, k - j * 9, .32); e.rotation.z = m.to(n + j + 'z', z * (.5 + j * .28) + Math.sin(m.t * f * .71 + i * 1.3 - j * 1.2) * w, k - j * 9, .32); } });
+}
+// Gelenke des Nexus: Achsen und Ruhelagen einmal aus dem Skelett gelesen
+const de0 = new T.Euler(0, 0, 0, 'YXZ'), aim = (v, q) => { de0.set(Math.atan2(v.y, Math.hypot(v.x, v.z)), Math.atan2(-v.x, -v.z), 0); return q.setFromEuler(de0); }, dq1 = new T.Quaternion(), dq0 = new T.Quaternion(), dv0 = new T.Vector3(), dv1 = new T.Vector3(), Z0 = new T.Vector3(0, 0, -1), Z1 = new T.Vector3(0, 0, 1);
+function nexusGear(p, m) {
+  const at = (n, base) => m.rest.get(p[n]).clone().sub(base ? m.rest.get(p[base]) : new T.Vector3()), Y = new T.Vector3(0, 1, 0), list = (n, f) => Array.from({ length: n }, (_, i) => f(i)), side = v => new T.Vector3().crossVectors(Y, v).normalize();
+  return {
+    leaf: ['T', 'B'].flatMap(k => list(6, i => { const n = 'leaf' + k + i, q = at(n), e = new T.Vector3(q.x, 0, q.z).normalize(); return { n, i, up: k === 'T', b: p[n], p: q, d: e, axis: side(e) }; })),
+    eyes: list(5, i => { const q = at('eye' + i), e = q.clone().normalize(), u = side(e); return { i, k: ['ex' + i, 'ey' + i, 'ez' + i], b: p['eye' + i], p: q, d: e, u, v: new T.Vector3().crossVectors(e, u), x: 0, y: 0, at: i * .4, shut: 0, lids: list(6, k => p['lid' + i + k]).filter(Boolean).map((b, k) => { const h = at('lid' + i + k, 'eye' + i), r = h.addScaledVector(e, -h.dot(e)).normalize(); return { b, k: 'l' + i + k, axis: new T.Vector3().crossVectors(e, r) }; }) }; }),
+    claws: list(10, i => p['armA' + i] && { i, a: p['armA' + i], b: p['armB' + i], k: ['ca' + i, 'cb' + i], axis: side(at('armA' + i).normalize()), x: 0, y: 0, at: i * .3 }).filter(Boolean),
+    link: list(12, i => { const q = at('link' + i, 'ring'), e = new T.Vector3(q.x, 0, q.z).normalize(); return { i, b: p['link' + i], p: q, d: e, k: ['o' + i, 'f' + i] }; }),
+    drone: list(3, k => { const i = k + 1, q = at('drone' + i), hr = q.length(), hd = q.clone().normalize(); return { i, k: ['dw', 'dd', 'dx', 'dy', 'dv', 'dr'].map(s => s + i), b: p['drone' + i], hd, hr, dir0: hd.clone(), dir1: hd.clone(), r0: hr, r1: hr, u: 1, len: 1, wait: 1 + k * 1.7, left: 0, home: true, head: new T.Quaternion(), rate: 0, fins: list(3, j => { const f = at('drone' + i + 'fin' + j, 'drone' + i); f.z = 0; f.normalize(); return { k: 'df' + i + j, b: p['drone' + i + 'fin' + j], axis: new T.Vector3().crossVectors(f, Z1) }; }) }; }),
+  };
 }
 const TITAN = {
   ancient_leviathan(p, t, a) { // Schwingen schlagen langsam, der Koerper folgt; beim Ausweichen legt er sie an
@@ -117,9 +132,49 @@ const TITAN = {
     arms(m, p, m.T1 ??= Array.from({ length: 16 }, (_, i) => 't' + 'RL'[i >> 3] + i % 8).filter(n => p[n + 'a']), 40, a.vy, a.vx); arms(m, p, m.T2 ??= Array.from({ length: 10 }, (_, i) => 'u' + 'RL'[i / 5 | 0] + i % 5).filter(n => p[n + 'a']), 34, a.vy, a.vx);
     const j = (m.hit ** 2 * .22 + m.rage * .02 + throe * .3 + roar * .05) * A; m.o.position.set(Math.sin(t * 61) * j, Math.sin(m.wave * .5) * .28 * A + Math.sin(t * 47) * j - limp * 2.4, m.to('oz', m.hit * 1.5 + coil * .9 - bite * 1.7, 60, .5)); m.o.rotation.set(m.to('ox', -m.hit * .12 + sw * (.36 - a.dash * .2), 60, .7), 0, m.to('or', limp * .8 + shove * .35, 30, .7));
   },
-  rogue_ai_nexus(p, t, a) { // Ring dreht, Drohnen schweben und schwaermen bei der Kraft aus
-    p.ring.rotation.y = t * .12 + a.spin; for (let i = 1; i < 4; i++) { const d = p['drone' + i]; const h = d.userData.home ??= d.position.clone(), f = 1 + a.pow * .45 - a.dash * .3; d.position.set(h.x * f - a.vx * .8, h.y * f + Math.sin(t * .8 + i * 2) * .35 - a.vy * .8, h.z); d.rotation.z = Math.sin(t * .5 + i) * .25 + a.spin * i * .3; }
-    return Math.sin(t * .4) * .2;
+  rogue_ai_nexus(p, t, a, m) { // Maschine: alles faehrt in Zuegen, mit Anlauf, Einrasten und kurzem Nachzittern; nichts wabert
+    const sw = m.swim, d = m.dead, A = m.amp, dt = m.dt, off = smooth(.1, .5, d), G = m.gear ??= nexusGear(p, m), roll = () => Math.random(); m.wave += dt;
+    if (!m.act && !m.still && !d) { m.next -= dt; if (m.next < 0) { const L = sw > .5 ? ['scan', 'index'] : ['scan', 'index', 'purge', 'gyro', 'scan']; m.act = { k: L[roll() * L.length | 0], t: 0, s: roll() < .5 ? -1 : 1 }; } }
+    const c = m.act; if (c && (c.t += dt) > ({ scan: 5.2, index: 3.6, purge: 3.4, gyro: 4.4, burst: 2.6 }[c.k])) { m.act = null; m.next = (m.rage > .5 ? .8 : 2) + roll() * 4; }
+    const on = k => c?.k === k ? c.t : -1, scan = on('scan'), index = on('index'), purge = on('purge'), gyro = on('gyro'), burst = on('burst'), wide = Math.max(a.pow, burst > 0 && burst < 1.9 ? 1 : 0), guard = a.dash > .2 || m.hit > .5, rattle = (m.hit ** 2 * .05 + m.rage * .004) * A;
+    if (m.struck) for (const q of G.eyes) q.at = Math.min(q.at, t + roll() * .3);
+    // Kern: Lage geregelt ohne Ueberschwingen; nur beim Kreiseltest und nach Treffern verlaesst er die Achse
+    const g = gyro > 0 ? gyro < 1.2 ? 1 : gyro < 2.4 ? -.6 : 0 : 0;
+    p.core.rotation.set(m.to('kx', -a.vy * .16 + m.hit * .12, 60, 1) + m.servo('gx', g * .34, .7) + off * .4, m.to('ky', -a.vx * .2, 60, 1) + m.servo('gy', g * .5 * (c?.s || 1), .8), m.to('kz', -a.vx * .12, 50, 1) + m.servo('gz', gyro > 1.2 && gyro < 3.2 ? .26 : 0, .6) + off * .3);
+    p.core.position.set(Math.sin(t * 71) * rattle * 2, Math.sin(t * 57) * rattle * 2, m.to('kw', a.fire * .22, 300, .7));
+    // Huelle: zwoelf Blaetter mit eigenem Takt; bei Gefahr schlagen sie zu
+    for (const q of G.leaf) {
+      const i = q.i, v = i * .13 + (q.up ? 0 : .4); let o = 0; if (scan > v && scan < v + 2.3) o = .2; if (purge > .15 + (i % 3) * .1 && purge < 1.5 + i * .14) o = .42; if (wide > .5) o = .5; else if (m.rage > .5) o = (Math.floor(t * 1.4) + i) % 3 ? .06 : .2; if (guard) o = 0; o *= m.laden ? .5 : 1; if (m.still) o *= .5;
+      const w = m.servo(q.n, o, guard ? .14 : wide > .5 ? .3 + i * .03 : .55, .05) + off * .55 + Math.sin(t * (63 + i * 5) + i) * rattle; q.b.quaternion.setFromAxisAngle(q.axis, w * (q.up ? 1 : -1)); q.b.position.copy(q.p).addScaledVector(q.d, w * .8);
+    }
+    // Augen: springen von Ziel zu Ziel, beim Schuss rucken sie zurueck; Lamellen blinzeln und schuetzen
+    for (const q of G.eyes) {
+      if (t > q.at && !d) { q.at = t + (sw > .5 ? .7 : 1.1) + roll() * 2.4; const k = m.still ? .08 : .3; q.x = (roll() - .5) * 2 * k; q.y = (roll() - .5) * 2 * k; if (roll() < .3) q.shut = t + .24; }
+      const lock = a.fire > .1 && q.i < 3 ? 0 : 1; q.b.quaternion.setFromAxisAngle(q.u, m.servo(q.k[0], q.x * lock, .2, .06)).multiply(dq0.setFromAxisAngle(q.v, m.servo(q.k[1], q.y * lock, .2, .06))); q.b.position.copy(q.p).addScaledVector(q.d, m.servo(q.k[2], wide > .5 ? .5 : scan > .4 + q.i * .2 && scan < 3.6 ? .32 : 0, .4) - (q.i < 3 ? a.fire * .4 : 0));
+      const shut = guard || t < q.shut || q.shut === undefined; q.lids.forEach((l, k) => { const w = m.servo(l.k, shut ? -1.42 : wide > .5 ? 1.05 : a.fire > .1 ? -.2 : .62, shut ? .12 : .26 + k * .025, .05) + off * .6; l.b.quaternion.setFromAxisAngle(l.axis, w); });
+    }
+    for (const [n, s] of [['capT', 1], ['capB', -1]]) { p[n].position.y = 4.14 * s + s * m.servo(n, wide > .5 ? .9 : purge > .3 && purge < 2.4 || scan > .2 && scan < 4 ? .5 : 0, .45); p[n].rotation.y = m.servo(n + 'r', m.act ? s * Math.floor(c.t * 1.1) * TAU / 12 : m.V[n + 'r']?.b || 0, .4, .06); }
+    // Greifer: greifen, halten, setzen ab
+    for (const q of G.claws) { if (t > q.at && !d) { q.at = t + 1 + roll() * 3.5; const k = m.still ? .25 : 1; q.x = (roll() - .5) * .9 * k; q.y = (roll() - .5) * 1.5 * k; } q.a.quaternion.setFromAxisAngle(q.axis, m.servo(q.k[0], sw > .5 ? q.x - .35 : q.x, .5) + off * .5); q.b.quaternion.setFromAxisAngle(q.axis, m.servo(q.k[1], q.y, .42) - off * .8); }
+    // Ring: laeuft gleichmaessig, haelt als Kreisel dagegen; beim Schalten heben die Glieder nacheinander ab, drehen sich halb und rasten ein
+    if (index >= 0 && !c.go) { c.go = 1; m.turns = (m.turns || 0) + c.s; } const spun = m.drift = (m.drift || 0) + dt * (.12 + m.rage * .35 + sw * .1) * (m.still ? .35 : 1) * (1 - off);
+    p.ring.rotation.set(m.to('rx', a.vy * .16 + Math.sin(t * .23) * .05 * A, 26, 1) + m.servo('rgx', gyro > .5 && gyro < 3 ? .3 : 0, .8) + off * .5, spun + a.spin + m.servo('rgy', (m.turns || 0) * TAU / 12, .9, .02), m.to('rz', a.vx * .22 + Math.cos(t * .19) * .05 * A, 26, 1) - off * .35);
+    p.ring.position.set(Math.sin(t * 67) * rattle, -1.1 + Math.sin(t * 59) * rattle, 0);
+    for (const q of G.link) {
+      const i = q.i, up = index > .1 + i * .09 && index < 1.5 + i * .09, o = m.servo(q.k[0], wide > .5 ? i % 2 ? 1.1 : .5 : up ? .85 : 0, wide > .5 ? .28 : .34, .05), f = index > .45 + i * .09 && c?.f !== undefined ? 1 : 0; if (index >= 0) { c.f ??= 1; if (f && !(q.done === c)) { q.done = c; q.flips = (q.flips || 0) + 1; } }
+      q.b.quaternion.setFromAxisAngle(q.d, m.servo(q.k[1], (q.flips || 0) * Math.PI, .5, .02) + off * d * (i % 2 ? 2 : -1.6)); q.b.position.copy(q.p).addScaledVector(q.d, o + d * d * (4 + i % 4 * 1.5) + m.hit * (i % 3) * .06); q.b.position.y += (wide > .5 || o > 1 ? (i % 2 ? .5 : -.4) * Math.min(1, o) : 0) + d * d * Math.sin(i * 2.3) * 5;
+    }
+    // Drohnen: jede hat ihren Auftrag, faehrt ihn in Etappen ab und kehrt an ihren Platz zurueck; im Gefecht sofort
+    const call = sw > .5 || a.dash > .1 || m.rage > .5 || m.still || d > 0;
+    for (const q of G.drone) {
+      q.u += dt / q.len; if (q.u >= 1) { q.dir0.copy(q.dir1); q.r0 = q.r1; if (q.wait > 0 && !(call && !q.home)) { q.wait -= dt; q.u = 1; } else if (call ? !q.home : true) { q.left = q.left > 0 && !call ? q.left - 1 : 0; if (q.left > 0) { q.dir1.set(roll() - .5, (roll() - .5) * .9, roll() - .5).normalize().multiplyScalar(.75).add(q.hd).normalize(); q.dir1.y = Math.sign(q.hd.y) * Math.max(.42, Math.abs(q.dir1.y)); q.dir1.normalize(); /* nie durch die Ringebene */ q.r1 = 7.6 + roll() * 2; q.home = false; q.wait = .3 + roll() * 1.4; } else if (!q.home) { q.dir1.copy(q.hd); q.r1 = q.hr; q.home = true; q.wait = 1.5 + roll() * 4; q.left = 0; } else q.left = 2 + (roll() * 3 | 0); q.len = Math.max(call ? .35 : .8, q.dir0.angleTo(q.dir1) * (call ? .5 : 1.25)); if (q.left || !q.home || q.r0 !== q.r1) q.u = 0; } }
+      const u = clamp(q.u), e = u * u * u * (u * (u * 6 - 15) + 10), v = 30 * u * u * (1 - u) * (1 - u) / 1.9 * (q.dir0.distanceTo(q.dir1) > .05 ? 1 : 0), r = mix(q.r0, q.r1, e) * (1 + m.to(q.k[0], wide > .5 ? .3 : 0, 30, 1) - m.to(q.k[1], a.dash > .2 ? .22 : 0, 60, 1)) + d * d * 7;
+      dv0.copy(q.dir0).lerp(q.dir1, e).normalize(); q.b.position.copy(dv0).multiplyScalar(r); q.b.position.x += m.to(q.k[2], -a.vx * 1.1, 24 + q.i * 7, .8); q.b.position.y += m.to(q.k[3], -a.vy * .9, 24 + q.i * 7, .8); q.b.position.z += sw * 1.2;
+      // Blick: unterwegs in Fahrtrichtung, am Platz auf das Ziel; gedreht wird mit begrenzter Drehzahl
+      if (v > .25 && !call) dv1.copy(q.dir1).sub(q.dir0).normalize(); else dv1.copy(dv0).multiplyScalar(.28).add(Z0); aim(dv1, dq1); q.rate = m.ease(q.rate, m.jump ? 1e3 : Math.min(5, q.head.angleTo(dq1) * 9), 14); q.head.rotateTowards(dq1, q.rate * Math.max(dt, .001)); q.b.quaternion.copy(q.head).multiply(dq0.setFromAxisAngle(Z0, a.spin * .6 + q.i + m.servo(q.k[5], q.home ? 0 : q.left * TAU / 3, .6, .03) + d * 5));
+      q.fins.forEach((f, k) => f.b.quaternion.setFromAxisAngle(f.axis, m.servo(f.k, v > .3 || a.dash > .1 ? -.5 : wide > .5 ? .7 : .22, .24 + k * .04, .06)));
+    }
+    m.o.position.set(0, m.to('oy', Math.sin(t * .4) * .14 * A, 20, 1) - off * 1.5, m.to('oz', m.hit * 1.2, 80, .8)); m.o.rotation.set(0, 0, 0);
   },
   void_titan(p, t, a, m) { // Riese aus Stahl: jede Bewegung beginnt im Becken und laeuft ueber Rumpf und Schulter in Arm und Klinge
     const sw = m.swim, e = m.effort, d = m.dead, A = m.amp, dt = m.dt, W = m.wander; m.wave += dt * (.7 + e * 1.5);
@@ -180,7 +235,7 @@ const TITAN = {
 const ARCS = {
   ancient_leviathan: ['R', 'L'].flatMap((k, i) => { const s = i ? -1 : 1, w = 'wing' + k; return [[w, 2, 1.2, .8, w, 9, 5.6, 5], [w, 5, 3, 1, w, 7, 3.4, 7], [w, 7, 4.6, 1.5, w, 10.5, 6.5, 6], ['', 1.8, 1.4, 1, w, 4, 2, 3]].map(q => q.map(v => v).map((v, j) => j === 1 || j === 5 ? v * s : v)); }),
   planet_eater: [['head', -1.2, .3, -3, 'jaw', -.9, -1.3, -2.6], ['head', 1.2, .3, -3.2, 'jaw', .9, -1.3, -2.8]],
-  rogue_ai_nexus: [['', -3.2, 1, -4, 'drone1', 0, 0, 0], ['', 3.4, 2, -3.2, 'drone2', 0, 0, 0], ['', 1, -3.2, -3.6, 'drone3', 0, 0, 0], ['', -3.2, 1, -4, 'drone1', 0, 0, 0], ['', 3.4, 2, -3.2, 'drone2', 0, 0, 0]],
+  rogue_ai_nexus: [['eye0', 0, 0, 0, 'drone1', 0, 0, 0], ['eye1', 0, 0, 0, 'drone2', 0, 0, 0], ['eye2', 0, 0, 0, 'drone3', 0, 0, 0], ['eye0', 0, 0, 0, 'drone1', 0, 0, 0], ['eye1', 0, 0, 0, 'drone2', 0, 0, 0]],
   void_titan: [['gunR', 0, .6, 1, 'chest', 1.6, 3.6, 1], ['gunL', 0, .6, 1, 'chest', -1.6, 3.6, 1], ['sword', .7, .95, -2.4, 'sword', .5, .7, -8.6], ['sword', -.7, -.95, -2.8, 'sword', -.45, -.6, -9.2]],
 };
 function arcs(o, p, key) {
@@ -188,7 +243,7 @@ function arcs(o, p, key) {
   const m = new T.LineSegments(g, new T.LineBasicMaterial({ color: C3(key === 'ancient_leviathan' || key === 'void_titan' ? '#58b8ff' : '#5cf6ff').multiplyScalar(5), transparent: true, blending: T.AdditiveBlending, depthWrite: false })); m.frustumCulled = false; o.add(m); let n = 0;
   const put = (v, k, x, y, z) => { v.set(x, y, z); for (let e = p[k]; e && e !== o; e = e.parent) { e.updateMatrix(); v.applyMatrix4(e.matrix); } return v; };
   const cool = m.material.color.clone(), hot = C3('#ff5a2a').multiplyScalar(7);
-  const run = (t, w = 0, hit = 0) => { m.material.color.copy(cool).lerp(hot, w).multiplyScalar(1 + hit * 2); const f = t * (14 + w * 10) | 0; if (f !== n) { n = f; for (let i = 0; i < J.length; i++) J[i] = (Math.random() - .5) * 2; } /* neu gezackt nur alle paar Bilder, aber immer am Koerper */ let i = 0; for (const [k, x, y, z, l, u, v, w] of L) { const on = Math.sin(f * 12.9 + i) > -.2; put(a, k, x, y, z); put(b, l, u, v, w); const d = a.distanceTo(b) * .05; q.copy(a); for (let j = 1; j <= N; j++) { r.copy(a).lerp(b, on ? j / N : 0); if (on && j < N) r.x += J[i / 2] * d, r.y += J[i / 2 + 1] * d, r.z += J[i / 2 + 2] * d; P.set([q.x, q.y, q.z, r.x, r.y, r.z], i); i += 6; q.copy(r); } } at.needsUpdate = true; }; run.hot = hot; return run;
+  const run = (t, w = 0, hit = 0) => { m.material.color.copy(cool).lerp(hot, w).multiplyScalar(1 + hit * 2); const f = t * (14 + w * 10) | 0; if (f !== n) { n = f; for (let i = 0; i < J.length; i++) J[i] = (Math.random() - .5) * 2; } /* neu gezackt nur alle paar Bilder, aber immer am Koerper */ let i = 0; for (const [k, x, y, z, l, u, v, w] of L) { const on = Math.sin(f * 12.9 + i) > -.2; put(a, k, x, y, z); put(b, l, u, v, w); const d = a.distanceTo(b) * .05; q.copy(a); for (let j = 1; j <= N; j++) { r.copy(a).lerp(b, on ? j / N : 0); if (on && j < N) r.x += J[i / 2] * d, r.y += J[i / 2 + 1] * d, r.z += J[i / 2 + 2] * d; P.set([q.x, q.y, q.z, r.x, r.y, r.z], i); i += 6; q.copy(r); } } at.needsUpdate = true; }; run.hot = hot; run.lines = m; return run;
 }
 const TITAN_R = { ancient_leviathan: 13, planet_eater: 12, rogue_ai_nexus: 11, void_titan: 11 };
 const TITAN_YAW = { ancient_leviathan: .85, planet_eater: 1.05, rogue_ai_nexus: .35, void_titan: .3 };
@@ -206,7 +261,7 @@ function titan(key, r = 10) { // r = halbe Groesse in der Szene
     // Stimmung: Treffer wirft den Koerper zurueck, Wut beschleunigt ihn und faerbt die Blitze, der Tod reisst ihn in seine Teile
     u.tick = t => {
       const dt = clamp(t - last, 0, .1); last = t; w += (mood.rage - w) * Math.min(1, dt * 2); clock = Math.abs(t - clock) > 1e3 || !w && !mood.dead ? t : clock + dt * (1 + w * 1.1); const h = mood.hit, d = mood.dead;
-      if (rig) { rig.step(t, clock, dt, pose, mood, w); TITAN[key](p, t, pose, rig); o.scale.setScalar(k * (1 - Math.pow(d, 9))); o.position.multiplyScalar(k); glow.scale.setScalar(r * (3.2 + d * 2)); glow.material.opacity = Math.max(d * .6 * (1 - Math.pow(d, 6)), w * (.2 + rig.wander(5) * .06)); rig.seat(u.fit); }
+      if (rig) { rig.step(t, clock, dt, pose, mood, w); TITAN[key](p, t, pose, rig); o.scale.setScalar(k * (1 - Math.pow(d, 9))); o.position.multiplyScalar(k); glow.scale.setScalar(r * (3.2 + d * 2)); glow.material.opacity = Math.max(d * .6 * (1 - Math.pow(d, 6)), w * (.2 + rig.wander(5) * .06)); rig.seat(u.fit); zap.lines.visible = d < .45; }
       else if (!d) {
         if (base) { for (const [e, q, r] of base) { e.position.copy(q); e.rotation.copy(r); } base = null; o.scale.setScalar(k); }
         const y = TITAN[key](p, clock, pose), j = h * h * .5 + w * .06; if (p.jaw) p.jaw.rotation.x -= w * .16 + h * .22; if (p.head) p.head.rotation.x += h * .3;
