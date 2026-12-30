@@ -813,6 +813,14 @@ def test_fleet_that_turns_up_late_is_reported_and_frees_the_number():
     assert "late(L); if (!had) return;" in LIVE, "every state of the server is looked through, the first one after a reload too"
 
 
+def test_another_load_for_the_same_target_asks_once_while_a_launch_is_open():
+    """The first launch may still arrive: sending a changed one without a word could send both."""
+    none = STATE % ""
+    ok = "[200,{ok:true,data:{fleet:{id:10}}}]"
+    got = launch(f"open();plan.push('gone',{none},{none},{ok});await send();const a=told.length,c=out.length;F.ship[0].value='3';await send();const b=[told.slice(a),out.length-c];await send();return [b,told.at(-1),out.filter(Boolean).length]")
+    assert got == [[["v2_unsure"], 0], "v2_sent", 2]
+
+
 def test_the_number_survives_a_reload():
     none = STATE % ""
     got = launch(f"open();plan.push('gone',{none},{none});await send();const [k,u]=JSON.parse(store['gc_v2_open_7'])[0];return [k===keyOf('/api/fleet/send',order()),u.id===out[0],JSON.parse(localStorage.getItem('gc_v2_open_7')).length]")
