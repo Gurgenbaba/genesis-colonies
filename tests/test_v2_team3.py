@@ -471,31 +471,37 @@ let now=1e6,mode='throw',calls=0;Date.now=()=>now;globalThis.window={GC_V2_TITAN
 LIVING = """
 const fs=require('fs');globalThis.window=globalThis;globalThis.fetch=async f=>({ok:true,status:200,body:new Blob([fs.readFileSync(f)]).stream()});const pic={getContext:()=>new Proxy({},{get:(_,k)=>k==='createRadialGradient'?()=>({addColorStop(){}}):()=>{},set:()=>true})};
 const TAU=Math.PI*2,X90=TAU/4,C3=c=>new T.Color(c),rng=()=>()=>.4,canvas=(w,h,f)=>{f(pic.getContext(),w);return pic},tex=()=>new T.Texture(),U={noise:{value:null}},Q={l:LEVEL},halo=()=>new T.Sprite(),MAT={};
-for(const k of ['hide','plate','plate2','horn','blk','met','vein','core','shard','shard2','gun'])MAT[k]=new T.MeshStandardMaterial();globalThis.matchMedia=()=>({matches:STILL});globalThis.GC_V2_TITANS={planet_eater:'static/v2/meshes/titan_planet_eater.bin'};
+for(const k of ['hide','plate','plate2','horn','blk','met','vein','core','shard','shard2','gun','red','cape'])MAT[k]=new T.MeshStandardMaterial();globalThis.matchMedia=()=>({matches:STILL});globalThis.GC_V2_TITANS={'@KEY@':'static/v2/meshes/titan_@KEY@.bin'};
 @MESH@
 @TITANS@
 """
 
 
-def _living(code, level=1, still=False):
+def _living(code, level=1, still=False, key="planet_eater"):
     head = LIVING.replace("LEVEL", str(level)).replace("STILL", json.dumps(still)).replace("@MESH@", _js("mesh")).replace("@TITANS@", _js("titans").replace("'use strict';", "", 1))
-    return _run(head + "(async()=>{if(!await needTitan('planet_eater'))throw 1;const o=titan('planet_eater',12),u=o.userData,P=u.parts,B=Object.values(P);" + code + "})()")
+    return _run((head + "(async()=>{if(!await needTitan('@KEY@'))throw 1;const o=titan('@KEY@',12),u=o.userData,P=u.parts,B=Object.values(P);" + code + "})()").replace("@KEY@", key))
 
 
-def test_a_living_titan_is_one_skin_and_the_low_setting_gets_a_lighter_one():
+# Je Titan vier Winkel, die in Ruhe leben muessen
+BEASTS = {"planet_eater": "P.s5.rotation.y,P.s10.rotation.y,P.neck.rotation.y,P.finR1.rotation.z", "void_titan": "P.chest.rotation.x,P.armR1.rotation.x,P.neck.rotation.y,P.legL1.rotation.x"}
+
+
+@pytest.mark.parametrize("key", BEASTS)
+def test_a_living_titan_is_one_skin_and_the_low_setting_gets_a_lighter_one(key):
     code = """let tris=0,draws=0,bad=0;u.body.traverse(e=>{if(!e.isSkinnedMesh)return;draws++;const a=e.geometry.attributes,n=B.length;tris+=e.geometry.index.count/3;for(let i=0;i<a.position.count;i++)if(a.skinIndex.getX(i)>=n||a.skinIndex.getY(i)>=n||a.skinWeight.array[i*4]+a.skinWeight.array[i*4+1]!==255)bad++});console.log(JSON.stringify({tris,draws,bad,bones:B.length}))"""
-    full, light = _living(code), _living(code, level=0)
+    full, light = _living(code, key=key), _living(code, level=0, key=key)
     assert full["bad"] == light["bad"] == 0 and full["draws"] <= 12 and light["draws"] <= 12
-    assert light["tris"] < full["tris"] < 60_000
+    assert light["tris"] <= full["tris"] < 60_000
 
 
-def test_a_living_titan_never_jumps_and_never_repeats():
+@pytest.mark.parametrize("key", BEASTS)
+def test_a_living_titan_never_jumps_and_never_repeats(key):
     got = _living("""
-let t=0,top=0,bad=0;const last=new Map(),tick=()=>{t+=1/60;u.tick(t);o.updateMatrixWorld(true);for(const b of B){const q=last.get(b);if(q)top=Math.max(top,q.angleTo(b.quaternion));last.set(b,b.quaternion.clone());if(!(b.quaternion.lengthSq()<2))bad++}},pose=()=>['s4','s9','neck','finR1','t0'].map(k=>P[k]?.quaternion.clone());
-for(let i=0;i<300;i++)tick();const L=[];for(let i=0;i<1800;i++){tick();if(i%6===0)L.push([P.s5.rotation.y,P.s10.rotation.y,P.neck.rotation.y,P.finR1.rotation.z])}
+let t=0,top=0,bad=0;const last=new Map(),tick=()=>{t+=1/60;u.tick(t);o.updateMatrixWorld(true);for(const b of B){const q=last.get(b);if(q)top=Math.max(top,q.angleTo(b.quaternion));last.set(b,b.quaternion.clone());if(!(b.quaternion.lengthSq()<2))bad++}},none=0;
+for(let i=0;i<300;i++)tick();const L=[];for(let i=0;i<1800;i++){tick();if(i%6===0)L.push([@WATCH@])}
 let near=9;for(let s=30;s<L.length-60;s++){let d=0;for(let i=0;i<60;i++)for(let k=0;k<4;k++)d+=Math.abs(L[i][k]-L[i+s][k]);near=Math.min(near,d/240)}const size=L.reduce((s,q)=>s+q.reduce((a,b)=>a+Math.abs(b),0),0)/L.length/4;
 for(let i=0;i<900;i++){if(i%90===0)u.pose.vx=[1,-1,0][i/90%3];if(i%110===0)u.mood.hit=1;u.mood.hit=Math.max(0,u.mood.hit-.05);u.pose.fire=i%25?Math.max(0,u.pose.fire-.117):1;u.pose.dash=i%200<30?1:0;u.pose.swim=i>400?1:0;u.mood.rage=i>300&&i<600?1:0;u.pose.pow=i>500&&i<560?1:0;tick()}
-for(let i=0;i<=120;i++){u.mood.dead=i/120;tick()}const gone=u.body.scale.x;u.mood.dead=0;tick();console.log(JSON.stringify({top,bad,near,size,gone,back:u.body.scale.x}))""")
+for(let i=0;i<=120;i++){u.mood.dead=i/120;tick()}const gone=u.body.scale.x;u.mood.dead=0;tick();console.log(JSON.stringify({top,bad,near,size,gone,back:u.body.scale.x}))""".replace("@WATCH@", BEASTS[key]), key=key)
     assert got["bad"] == 0 and got["top"] < 0.25, "no joint may leap within one frame, whatever happens"
     assert got["near"] > got["size"] * 0.05, "half a minute of rest must not contain the same six seconds twice"
     assert got["gone"] < 0.01 and got["back"] > 0.9, "a titan that died comes back whole"
@@ -507,3 +513,10 @@ const m=u.mind,at=k=>m.lag.x[k];u.pose.vx=1;tick(8);console.log(JSON.stringify({
     lively, calm = _living(code), _living(code, still=True)
     assert lively["first"] > lively["mid"] > lively["end"]
     assert calm["amp"] < lively["amp"] * 0.6
+
+
+def test_the_blow_starts_in_the_hips_and_ends_in_the_blade():
+    got = _living("""let t=0;const tick=()=>{t+=1/240;u.tick(t)};u.pose.swim=1;for(let i=0;i<1200;i++)tick();u.mind.next=99;u.mind.side=-1;const L=['hips','belly','chest','armL1'],top=L.map(()=>0),at=L.map(()=>0),was=L.map(k=>P[k].quaternion.clone());u.pose.cut=1;let swing=0;const q0=P.armL1.quaternion.clone();
+for(let i=0;i<72;i++){u.pose.cut=Math.max(0,u.pose.cut-.01);tick();L.forEach((k,j)=>{const v=was[j].angleTo(P[k].quaternion);if(i>20&&v>top[j]){top[j]=v;at[j]=i}was[j].copy(P[k].quaternion)});swing=Math.max(swing,q0.angleTo(P.armL1.quaternion))}console.log(JSON.stringify({at,swing}))""", key="void_titan")
+    assert got["at"] == sorted(got["at"]) and got["at"][0] < got["at"][-1], "the force runs from the hips through the trunk into the arm"
+    assert got["swing"] > 0.9

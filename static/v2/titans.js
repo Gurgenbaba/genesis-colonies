@@ -11,19 +11,20 @@ const beastTex = bump => tex(canvas(512, 512, (g, w) => {
 }), !bump, true);
 let beastMaps = null;
 const SKIN = { hide: ['#1a2328', .5, .15, .55], plate: ['#3a444c', .48, .4, .8], plate2: ['#525e68', .44, .4, .8], horn: ['#b9c0b8', .34, .05, .5], blk: ['#2a2f36', .5, .6, .3], met: ['#8d979f', .34, .9, .3] }; // Farbe, Rauheit, Metall, Saumlicht
+const COAT = { void_titan: { hide: ['#141a2c', .5, .2, .7], plate: ['#2a3850', .4, .5, 1.25], plate2: ['#596f92', .36, .5, 1.25], blk: ['#1d2333', .5, .6, .4], met: ['#c3d2e6', .26, .9, .5], cape: ['#2b2f86', .85, 0, 1.1] } }; // eigene Farben je Titan
 const LOOSE = { plate: 1, plate2: 1, horn: 1, blk: 1, met: 1 };
-function beastMat(name, U2) {
+function beastMat(name, U2, key) {
   beastMaps ??= [beastTex(false), beastTex(true)]; for (const m of beastMaps) m.repeat.set(3, 3);
-  const m = MAT[name].clone(), S = SKIN[name]; m.userData.of = name; if (S) { m.color.set(S[0]); m.map = beastMaps[0]; if (Q.l) { m.roughness = S[1]; m.metalness = S[2]; m.bumpMap = beastMaps[1]; m.bumpScale = name === 'hide' ? .12 : .08; } else m.color.multiplyScalar(1.25); }
+  const m = MAT[name].clone(), S = COAT[key]?.[name] || SKIN[name]; m.userData.of = name; if (S) { m.color.set(S[0]); m.map = beastMaps[0]; if (Q.l) { m.roughness = S[1]; m.metalness = S[2]; m.bumpMap = beastMaps[1]; m.bumpScale = name === 'hide' ? .12 : .08; } else m.color.multiplyScalar(1.25); }
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U2, { uNoise: U.noise, uRim: { value: S ? S[3] : 0 }, uLoose: { value: LOOSE[name] ? 1 : 0 }, uLamp: { value: S ? 0 : 1 }, uGlow: { value: name === 'hide' ? .9 : name === 'blk' || name === 'met' ? .15 : .55 } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aO;varying vec4 vO;varying vec3 vB;uniform float uDead,uLoose;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=aO;vB=position;{float q=max(0.,uDead*1.5-.25-aO.z*.45);vec3 d=normalize(vec3(position.x+sin(aO.z*71.)*1.6,position.y+cos(aO.z*113.)*1.6,sin(aO.z*197.)*1.4)+1e-3);transformed+=d*uLoose*q*q*5.5;}'); // Tod: Platten platzen einzeln ab
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vO;varying vec3 vB;uniform sampler2D uNoise;uniform float uGlow,uDead,uBeat,uRage,uFire,uRim,uLoose,uLamp;uniform vec3 uTone;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat bn=texture2D(uNoise,vB.yz*.09+vB.x*.07).r,bf=texture2D(uNoise,vB.xz*.31+vB.y*.23).g;float gone=smoothstep(.28,1.,uDead)*.95;float eat=bf*.6+bn*.4;if(uDead>0.&&eat<gone)discard;diffuseColor.rgb*=(1.-vO.x*.62)*(.72+.5*bn);diffuseColor.rgb+=vO.y*(1.-vO.x)*smoothstep(.25,.6,bf)*vec3(.2,.23,.24)*(1.-uLamp);')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vO;varying vec3 vB;uniform sampler2D uNoise;uniform float uGlow,uDead,uBeat,uRage,uFire,uRim,uLoose,uLamp;uniform vec3 uTone,uFlow,uEdge;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat bn=texture2D(uNoise,vB.yz*.09+vB.x*.07).r,bf=texture2D(uNoise,vB.xz*.31+vB.y*.23).g;float gone=smoothstep(.28,1.,uDead)*.95;float eat=bf*.6+bn*.4;if(uDead>0.&&eat<gone)discard;diffuseColor.rgb*=(1.-vO.x*.62)*(.72+.5*bn);diffuseColor.rgb+=vO.y*(1.-vO.x)*smoothstep(.25,.6,bf)*uEdge*(1.-uLamp);')
       .replace('#include <aomap_fragment>', 'float ao=1.-vO.x*.9;reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=ao*ao;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-float run=pow(.5+.5*sin(vB.z*.55-uBeat+bn*2.),4.),lit=.34+run*.85+uFire*1.6*smoothstep(4.,-6.,vB.z)+uRage*.5;vec3 tint=uTone*.95;
+float run=pow(.5+.5*sin(dot(vB,uFlow)-uBeat+bn*2.),4.),lit=.34+run*.85+uFire*1.6*smoothstep(4.,-6.,vB.z)+uRage*.5;vec3 tint=uTone*.95;
 totalEmissiveRadiance=mix(totalEmissiveRadiance,mix(totalEmissiveRadiance,tint*max(totalEmissiveRadiance.g,totalEmissiveRadiance.b),uRage*.8)*lit,uLamp);
 totalEmissiveRadiance+=(1.-uLamp)*vO.w*vO.w*vO.w*mix(vec3(.02,.42,.42),tint*.4,uRage*.8)*lit*uGlow;
 {float f=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),3.);totalEmissiveRadiance+=uRim*f*(1.-vO.x)*mix(vec3(.16,.3,.42),vec3(.6,.16,.06),uRage*.6);}
@@ -33,11 +34,12 @@ if(uDead>0.)totalEmissiveRadiance+=smoothstep(.09,0.,eat-gone)*vec3(.3,2.4,2.4);
   m.customProgramCacheKey = () => 'beast'; return m;
 }
 const minds = []; // Skelette, deren Koerper laengst weg ist, geben ihre Textur frei
-function living(o, g, size) {
-  const now = performance.now(), U2 = { uDead: { value: 0 }, uBeat: { value: 0 }, uRage: { value: 0 }, uFire: { value: 0 }, uTone: { value: C3('#ff3c16') } }, M = [];
+const SEAT = { void_titan: q => q.y < -.8 ? 'hips' : Math.abs(q.x) > 3 ? q.x > 0 ? 'padR' : 'padL' : 'chest' }; // wer aufrecht steht, traegt die Teile an Becken, Schulter und Brust
+function living(o, g, size, key) {
+  const now = performance.now(), U2 = { uDead: { value: 0 }, uBeat: { value: 0 }, uRage: { value: 0 }, uFire: { value: 0 }, uTone: { value: C3('#ff3c16') }, uFlow: { value: key === 'void_titan' ? new T.Vector3(0, -.45, .1) : new T.Vector3(0, 0, .55) }, uEdge: { value: key === 'void_titan' ? new T.Vector3(.3, .5, .78) : new T.Vector3(.2, .23, .24) } }, M = [];
   for (let i = minds.length; i--;) { let e = minds[i].o; while (e.parent) e = e.parent; if (!e.isScene && now - minds[i].at > 5000) { minds[i].bones.dispose(); minds.splice(i, 1); } }
   const self = { o, at: now, bones: o.userData.bones }; minds.push(self);
-  o.children.forEach(e => { if (e.isSkinnedMesh) M.push(e.material = beastMat(e.name, U2)); });
+  o.children.forEach(e => { if (e.isSkinnedMesh) M.push(e.material = beastMat(e.name, U2, key)); });
   const seed = Math.random() * 100, was = new T.Vector3(), turn = new T.Quaternion(), dq = new T.Quaternion(), dp = new T.Vector3(), amp = STILL ? .3 : 1; let fresh = true, seated = null, pads = [], old = 0;
   const m = {
     o, U2, seed, amp, dt: 0, still: STILL, wave: 0, breath: seed, effort: 0, swim: 0, wx: 0, wy: 0, wz: 0, go: 0, hit: 0, pulses: [], act: null, next: 4 + Math.random() * 4, S: {},
@@ -60,7 +62,7 @@ function living(o, g, size) {
     // Angebaute Teile haengen am naechsten Glied statt starr in der Luft
     seat(fit) {
       if (fit === seated) return; pads.forEach(e => e.removeFromParent()); pads = []; seated = fit; if (!fit) return; const P = o.userData.parts, by = {};
-      for (const c of [...fit.children]) { const z = c.position.z; let n = z < -4.4 && P.head ? 'head' : 'chest'; if (z > 1.3 && Math.hypot(c.position.x, c.position.y) < 4) for (let i = 1; P['s' + i]; i++) if (restZ(P['s' + i], o) <= z) n = 's' + i; const pad = by[n] ??= (() => { const e = new T.Group(); e.position.copy(restAt(P[n], o)).multiplyScalar(-1); P[n].add(e); pads.push(e); return e; })(); pad.add(c); }
+      for (const c of [...fit.children]) { const z = c.position.z, up = SEAT[key]; let n = up ? up(c.position) : z < -4.4 && P.head ? 'head' : 'chest'; if (!up && z > 1.3 && Math.hypot(c.position.x, c.position.y) < 4) for (let i = 1; P['s' + i]; i++) if (restZ(P['s' + i], o) <= z) n = 's' + i; const pad = by[n] ??= (() => { const e = new T.Group(); e.position.copy(restAt(P[n], o)).multiplyScalar(-1); P[n].add(e); pads.push(e); return e; })(); pad.add(c); }
     },
     paint: c => U2.uTone.value.copy(C3(c)),
   };
@@ -119,10 +121,59 @@ const TITAN = {
     p.ring.rotation.y = t * .12 + a.spin; for (let i = 1; i < 4; i++) { const d = p['drone' + i]; const h = d.userData.home ??= d.position.clone(), f = 1 + a.pow * .45 - a.dash * .3; d.position.set(h.x * f - a.vx * .8, h.y * f + Math.sin(t * .8 + i * 2) * .35 - a.vy * .8, h.z); d.rotation.z = Math.sin(t * .5 + i) * .25 + a.spin * i * .3; }
     return Math.sin(t * .4) * .2;
   },
-  void_titan(p, t, a) { // atmet, hebt das Schwert, Kanonen suchen Ziele, Truemmer kreisen; a.cut fuehrt den Hieb
-    const b = Math.sin(t * .9), c = Math.sin(a.cut * Math.PI); p.head.rotation.set(b * .04, Math.sin(t * .35) * .22, 0);
-    p.armL.rotation.set(-.1 - Math.pow(Math.max(0, Math.sin(t * .4)), 4) * .55 - c * 1.7 + a.dash * .5, c * .5, -.05 + b * .03 - c * .4); p.armR.rotation.set(Math.sin(t * .5) * .1 + a.dash * .7, 0, .05 - b * .03 + a.pow * .3); p.legL.rotation.set(-.06 + b * .03 + a.dash * .45 - a.vy * .2, 0, -.03 + a.vx * .16); p.legR.rotation.set(.1 - b * .03 + a.dash * .3 - a.vy * .28, 0, .03 + a.vx * .2);
-    p.gunL.rotation.set(Math.sin(t * .3) * .12 + a.fire * .14, Math.sin(t * .27) * .1, 0); p.gunR.rotation.set(Math.sin(t * .33 + 2) * .12 + a.fire * .14, Math.sin(t * .3 + 1) * .1, 0); p.orbit1.rotation.y = t * .1; p.orbit2.rotation.y = -t * .07; return b * .18;
+  void_titan(p, t, a, m) { // Riese aus Stahl: jede Bewegung beginnt im Becken und laeuft ueber Rumpf und Schulter in Arm und Klinge
+    const sw = m.swim, e = m.effort, d = m.dead, A = m.amp, dt = m.dt, W = m.wander; m.wave += dt * (.7 + e * 1.5);
+    const lx = m.to('lx', a.vx, 16, .8), ly = m.to('ly', a.vy, 16, .8), throe = d > 0 ? smooth(0, .1, d) * (1 - smooth(.3, .55, d)) : 0, limp = smooth(.25, .7, d), live = 1 - limp;
+    // Hieb: im Kampf kurz ausgeholt, in Ruhe schwer und langsam; jeder zweite kommt von unten zurueck
+    if (a.cut > (m.cut || 0) + .3) { m.side = -(m.side || -1); m.act = { k: 'blow', t: 0, s: m.side, q: 1 }; } m.cut = a.cut;
+    if (!m.act && !m.still && !d) { m.next -= dt; if (m.next < 0) { const L = sw > .5 ? ['look', 'look', 'roll'] : ['look', 'blow', 'roll', 'look', 'blow', 'flex']; m.act = { k: L[Math.random() * L.length | 0], t: 0, s: Math.random() < .5 ? -1 : 1 }; if (m.act.k === 'blow') m.act.s = 1; } }
+    const c = m.act; if (c && (c.t += dt) > (c.k === 'blow' ? c.q ? 1.2 : 3.4 : { look: 3.8, roll: 2.6, flex: 3.6 }[c.k])) { m.act = null; m.next = (m.rage > .5 ? 1 : 3) + Math.random() * 6; }
+    const on = k => c?.k === k ? c.t : -1, hump = (x, a, b, c, d) => x < 0 ? 0 : smooth(a, b, x) * (1 - smooth(c, d, x)), T4 = c?.q ? [0, .09, .11, .24, .5, 1.2] : [0, .95, 1.15, 1.45, 1.95, 3.4], lag = c?.q ? .5 : 1;
+    // Glied mit Verzug v: w = ausgeholt, k = durchgezogen
+    const blow = v => { const x = on('blow'); if (x < 0) return [0, 0]; const q = x - v * lag, env = smooth(T4[0], T4[1], q) * (1 - smooth(T4[4], T4[5], q)), k = smooth(T4[2], T4[3], q); return c.s > 0 ? [env * (1 - k), env * k] : [env * k, env * (1 - k)]; };
+    const [w0, k0] = blow(0), [w1, k1] = blow(.05), [w2, k2] = blow(.1), [w3, k3] = blow(.15), [w4, k4] = blow(.2), [w5, k5] = blow(.27), mid = 4 * w3 * k3, hard = c?.k === 'blow' ? c.q ? 5 : 2 : 1, tw = c?.q ? 1 : .65;
+    const look = hump(on('look'), 0, .9, 2.6, 3.8) * (c?.s || 0), roll = hump(on('roll'), 0, .7, 1.2, 2.4), flex = Math.max(hump(on('flex'), 0, 1, 2.2, 3.5), a.pow), shove = m.pulse(0, 1.6, .24), shove2 = m.pulse(.25, 1.6, .24), still = (1 - sw) * live;
+    // Atem und Standbein: das Becken wandert ueber ein Bein, die Schultern halten dagegen
+    const br = Math.sin(m.breath * .95), in1 = (br + .3 * Math.sin(m.breath * 1.9 + .5)) * live, sway = m.to('sway', W(.62) * 1.25, 3, .9) * A * still;
+    const hy = m.to('hy', w0 * .2 - k0 * tw * .28 + look * .1 - lx * .12 - m.wy * .03 + shove2 * .3 + W(.5, 3) * .05 * A, 60 * hard, .7), by = m.to('by', w1 * .22 - k1 * tw * .28 + look * .1 + shove * .3, 64 * hard, .62), cy = m.to('cy', w2 * .34 - k2 * tw * .38 + look * .16 - lx * .1 + shove * .4 - sway * .12, 66 * hard, .55);
+    p.hips.position.set(sway * .42 + k0 * .3, -1.5 - Math.abs(sway) * .12 - k0 * .35 - m.hit * .3, .1 + w0 * .4 - k0 * .5);
+    p.hips.rotation.set(m.to('hx', sw * -.06 - ly * .1 - k0 * .12 + m.hit * .16 + throe * .2, 46 * hard, .7), hy, m.to('hz', sway * .1 - lx * .1 - m.wz * .02, 40, .65));
+    p.belly.rotation.set(m.to('bx', w1 * .1 - k1 * .16 - flex * -.06 + m.hit * .1 - limp * .15 + in1 * .012 * A, 56 * hard, .6), by, m.to('bz', -sway * .09 + lx * .06 + shove * .1, 40, .55));
+    p.chest.rotation.set(m.to('cx', w2 * .16 - k2 * .26 + flex * .16 + a.fire * .09 + ly * .08 + in1 * .022 * A + m.hit * .14 - throe * .3 - limp * .3 - m.wx * .02, 60 * hard, .5), cy, m.to('cz', -sway * .13 + lx * .1 + w2 * .1 - k2 * .12 + shove * .16 + roll * (c?.s || 0) * .08, 44, .5)); p.chest.scale.setScalar(1 + in1 * .012 + flex * .02);
+    // Der Kopf bleibt am Ziel, waehrend der Rumpf arbeitet, und gibt erst spaet nach
+    p.neck.rotation.set(m.to('nx', -w2 * .1 + k2 * .18 + sw * .2 + ly * .12 + a.fire * -.05 - flex * .1 - limp * .4 + throe * .3 + m.hit * .24, 70, .5), m.to('ny', -(hy + by + cy) * .5 * live + look * .36 + W(.8) * .07 * A * live, 52, .55), m.to('nz', -lx * .1 + look * -.05 + shove * .3, 50, .5));
+    p.head.rotation.set(m.to('ex', sw * .16 + ly * .1 + W(1, 2) * .045 * A * live - in1 * .02 * A + flex * .16 - limp * .3 + m.hit * .2, 80, .45), m.to('ey', -(hy + by + cy) * .42 * live + look * .42 - lx * .12 + W(.9, 1) * .06 * A * live, 66, .5), m.to('ez', look * .06 + W(.7, 4) * .04 * A - lx * .06 + shove * .25, 60, .45));
+    for (const [K, s] of [['R', 1], ['L', -1]]) {
+      const L = s < 0, w = L ? 1 : 0, off = L ? 0 : 1.9, wv = m.wave * .8 + off, ch = m.S.cy[1], idle = Math.sin(m.wave * .9 + off) * .05 * A * live;
+      // Schulterguertel hebt sich mit dem Atem und geht dem Arm voraus
+      const pd = p['pad' + K]; pd.rotation.set(m.to('px' + K, w * (w2 * -.2 + k2 * .3) + a.fire * .1 + roll * .28, 70 * hard, .55), m.to('py' + K, w * (w2 * .15 - k2 * .3) - s * flex * .14, 70 * hard, .6), m.to('pz' + K, s * (in1 * .035 * A + flex * .16 + w * w2 * .34 + roll * .12 - m.hit * .1 - limp * .2), 60 * hard, .5)); pd.position.y = 2.6 + in1 * .05 * A;
+      // Arme: am Leib in Ruhe, im Flug nach hinten gelegt; der Gegenarm balanciert den Hieb
+      const x = w * (-w3 * .55 + k3 * .75 + mid * .7) + (1 - w) * (w2 * .5 - k2 * .75) + idle + sw * (-.28 - e * .14) - a.dash * .3 + flex * -.3 + ly * .22 - m.wx * .05 + throe * (.6 + .3 * Math.sin(t * 17 + off)) - m.hit * .25 + (L ? .06 : .12) * still, o = w * (w3 * 1.35 - k3 * .72) + (1 - w) * (k2 * .5 + w2 * .1) - .36 + sw * .12 - a.dash * .24 + flex * .62 + in1 * .03 * A + s * (lx * .2 - m.wz * .06) + m.hit * .2 + limp * .25, y = w * (w3 * -.2 + k3 * -.5) - ch * .03 + s * flex * .2;
+      p['arm' + K + '1'].rotation.set(m.to('a' + K, x, 74 * hard, .5), m.to('b' + K, y, 60 * hard, .5), s * m.to('c' + K, o, 70 * hard, .55));
+      const el = (L ? .34 : .42) + W(.7, off) * .07 * A * live + sw * .28 + a.dash * .7 + w * (w3 * .5 - k3 * .24) + (1 - w) * (w2 * .5 + k2 * .5) + flex * .5 + roll * .2 + Math.sin(wv - .8) * .04 * A - limp * .3;
+      p['arm' + K + '2'].rotation.set(m.to('d' + K, el, 80 * hard, .45), m.to('e' + K, -s * .1 - ch * .02, 60, .5), s * m.to('f' + K, w * (w4 * .95 - k4 * .1) + flex * .35, 70 * hard, .5));
+      p['hand' + K].rotation.set(m.to('g' + K, L ? -.42 + sw * -.2 + w5 * 1.15 - k5 * .1 + flex * .5 : -.12 + W(.9, 7) * .12 * A - k2 * .3, 70 * hard, .42), m.to('h' + K, L ? w5 * -.2 + sw * .1 : 0, 60 * hard, .45), m.to('i' + K, s * (W(.8, off + 2) * .06 * A) - ch * .02, 60, .45));
+      p['fist' + K].rotation.z = L ? 0 : -m.to('grip', .12 + .1 * W(1.1, 8) * A + flex * .75 + roll * .4 + m.rage * .3 - sw * .1 + throe * .5, 60, .6);
+      // Beine: Standbein gestreckt, Spielbein gebeugt; im Flug ziehen sie nach
+      const load = clamp(.5 + s * sway * .6), bend = still * (.12 + (1 - load) * .32) + sw * (.42 + (L ? .16 : 0)) + a.dash * (L ? .8 : .45) + k0 * (L ? .45 : .15) + m.hit * .4 + flex * .1 + throe * .5 + limp * .4 + Math.max(0, ly) * .1;
+      p['leg' + K + '1'].rotation.set(m.to('j' + K, bend * .52 - sw * (.24 + (L ? -.1 : .06)) + (L ? .06 : -.05) * still + k0 * (L ? .25 : -.35) - w0 * (L ? .2 : -.1) - ly * .26 + Math.sin(m.wave + off) * (.03 + sw * .05) * A * live - m.wx * .05, 34, .5), m.to('k' + K, -hy * .5 - s * .08, 40, .6), m.to('l' + K, s * (.02 + a.dash * -.04 + flex * .08 + k0 * .1) - sway * .13 + lx * .2 - m.wz * .05, 32, .5));
+      p['leg' + K + '2'].rotation.x = -m.to('m' + K, bend + Math.sin(m.wave + off - .9) * (.03 + sw * .07) * A * live, 38, .42); p['leg' + K + '2'].rotation.z = m.to('n' + K, lx * .1 - m.wz * .03, 30, .45);
+      p['foot' + K].rotation.set(m.to('o' + K, -.12 - sw * .5 + bend * .3 + Math.sin(m.wave + off - 1.6) * .05 * A, 44, .45), 0, -s * .04);
+      const G = p['gun' + K]; G.rotation.set(m.to('q' + K, W(.6, off + 3) * .12 * A + a.fire * .16 + ly * .1 - limp * .5, 90, .4), m.to('r' + K, W(.55, off + 5) * .14 * A - look * -.2 - cy * .4, 50, .55), 0); G.position.z = .8 + m.to('u' + K, a.fire * .75, 260, .5);
+    }
+    // Die Klinge ist schwer: sie bleibt beim Ausholen zurueck und zieht den Arm am Ende noch weiter
+    p.sword.rotation.set(m.to('sx', -.34 - sw * .5 + w5 * .5 - k5 * .1 - m.S.aL[1] * .05 + limp * -.4, 46 * hard, .4), m.to('sy', (.2 + sw * .15) + w5 * .3 - k5 * .55 - m.S.cy[1] * .06 - lx * .1, 46 * hard, .4), 0);
+    // Stoff: jedes Glied haengt am vorigen, der Fahrtwind hebt ihn, jede Drehung laeuft durch bis zum Saum
+    const wind = sw * (.5 + e * .32) + a.dash * .5, turn = m.S.cy[1] * .05 + m.S.hy[1] * .05 + m.wy * .09, lift = ly * .3 + m.wx * .05;
+    for (const [n, N, s, f] of [['capeR', 5, 1, 0], ['capeL', 5, -1, 2.3], ['coatR', 3, 1, 4.1], ['coatL', 3, -1, 5.2], ['flap', 2, 0, 3]]) for (let j = 1; j <= N; j++) {
+      const u = j / N, b = p[n + j], back = n === 'flap' ? .35 : 1, fl = Math.sin(m.wave * (2.1 + sw * 1.7) - j * 1.05 + f) * (.035 + wind * .07) * (.4 + u) * A + Math.sin(m.wave * 1.13 - j * .7 + f * 2) * .05 * u * A;
+      b.rotation.x = m.to(n + j + 'x', Math.min(j === 1 ? .02 : .12, -wind * back * (.34 - u * .1) + lift * .4 * u + fl - m.S.hx[1] * .02 + m.hit * -.1 - flex * .12 * back - limp * .1), 46 - j * 5, .34); b.rotation.z = m.to(n + j + 'z', -lx * .16 * (.5 + u) + turn * (.5 + u) + s * (wind * .05 + flex * .1) + Math.sin(m.wave * 1.6 - j * .9 + f) * .04 * A, 40 - j * 4, .34); b.rotation.y = m.to(n + j + 'y', Math.sin(m.wave * 1.4 - j * .8 + f) * .1 * A * (.3 + wind) + turn * .4, 40, .4);
+    }
+    // Truemmer: jede Schale hat ihre Bahn, bleibt beim Ausweichen zurueck und wird vom Hieb verweht
+    const L = m.bits ??= Array.from({ length: 14 }, (_, i) => p['bit' + i]).filter(Boolean).map((b, i) => { const q = m.rest.get(b); return { b, r: Math.hypot(q.x, q.z), a: Math.atan2(q.z, q.x), y: q.y, f: .5 + (i * 7 % 5) * .13, i }; });
+    m.drift = (m.drift || 0) + dt * (.1 + m.rage * .3 + a.pow * 1.4) * (m.still ? .3 : 1); const push = m.to('push', a.pow * .4 + m.hit * .25 - a.dash * .2 + (k3 + mid) * .12 + d * .8, 30, .45), gx = m.to('gx', -a.vx * 1.5, 14, .5), gy = m.to('gy', -a.vy * 1.2, 14, .5);
+    for (const q of L) { const n = q.a + m.drift * (.6 + q.f), r = q.r * (1 + push * (.7 + q.f * .5)) + Math.sin(t * q.f + q.i) * .25 * A; q.b.position.set(Math.cos(n) * r + gx * q.f * 1.4, q.y * (1 + push * .4) + Math.sin(t * q.f * .9 + q.i * 2) * .4 * A + gy * q.f * 1.4, Math.sin(n) * r + sw * q.f * 1.6); q.b.rotation.set(m.drift * 1.7 * q.f + Math.sin(t * .4 * q.f + q.i) * .4 * A, -(n - q.a) + Math.sin(t * .3 + q.i) * .3 * A, m.drift * q.f + Math.cos(t * .37 * q.f + q.i) * .4 * A); }
+    const j = (m.hit ** 2 * .16 + m.rage * .015 + throe * .2 + a.pow * .03) * A; m.o.position.set(Math.sin(t * 61) * j, Math.sin(m.wave * .55) * .24 * A + Math.sin(t * 47) * j - limp * 2, m.to('oz', m.hit * 1.2 + a.fire * .25 + w0 * .5 - k0 * .9, 60, .5)); m.o.rotation.set(m.to('ox', -m.hit * -.08 + limp * .5, 30, .7), 0, m.to('or', limp * -.55 + shove * .2, 24, .7));
   },
 };
 // Blitze: Anker als [Teil, x, y, z] -> [Teil, x, y, z]; zucken alle paar Bilder neu
@@ -130,14 +181,14 @@ const ARCS = {
   ancient_leviathan: ['R', 'L'].flatMap((k, i) => { const s = i ? -1 : 1, w = 'wing' + k; return [[w, 2, 1.2, .8, w, 9, 5.6, 5], [w, 5, 3, 1, w, 7, 3.4, 7], [w, 7, 4.6, 1.5, w, 10.5, 6.5, 6], ['', 1.8, 1.4, 1, w, 4, 2, 3]].map(q => q.map(v => v).map((v, j) => j === 1 || j === 5 ? v * s : v)); }),
   planet_eater: [['head', -1.2, .3, -3, 'jaw', -.9, -1.3, -2.6], ['head', 1.2, .3, -3.2, 'jaw', .9, -1.3, -2.8]],
   rogue_ai_nexus: [['', -3.2, 1, -4, 'drone1', 0, 0, 0], ['', 3.4, 2, -3.2, 'drone2', 0, 0, 0], ['', 1, -3.2, -3.6, 'drone3', 0, 0, 0], ['', -3.2, 1, -4, 'drone1', 0, 0, 0], ['', 3.4, 2, -3.2, 'drone2', 0, 0, 0]],
-  void_titan: [['gunR', 0, .6, 1, '', 2.6, 4.8, .5], ['gunL', 0, .6, 1, '', -2.6, 4.8, .5], ['armL', -2.6, -7.2, -3.5, 'armL', -4.8, -9.2, -9], ['armL', -3, -7.4, -5, 'armL', -5.5, -9.6, -10.5]],
+  void_titan: [['gunR', 0, .6, 1, 'chest', 1.6, 3.6, 1], ['gunL', 0, .6, 1, 'chest', -1.6, 3.6, 1], ['sword', .7, .95, -2.4, 'sword', .5, .7, -8.6], ['sword', -.7, -.95, -2.8, 'sword', -.45, -.6, -9.2]],
 };
 function arcs(o, p, key) {
-  const L = ARCS[key], N = 15, P = new Float32Array(L.length * N * 6), g = new T.BufferGeometry(), at = new T.BufferAttribute(P, 3), a = new T.Vector3(), b = new T.Vector3(), q = new T.Vector3(), r = new T.Vector3(); g.setAttribute('position', at);
+  const L = ARCS[key], N = 15, P = new Float32Array(L.length * N * 6), J = new Float32Array(L.length * N * 3), g = new T.BufferGeometry(), at = new T.BufferAttribute(P, 3), a = new T.Vector3(), b = new T.Vector3(), q = new T.Vector3(), r = new T.Vector3(); g.setAttribute('position', at);
   const m = new T.LineSegments(g, new T.LineBasicMaterial({ color: C3(key === 'ancient_leviathan' || key === 'void_titan' ? '#58b8ff' : '#5cf6ff').multiplyScalar(5), transparent: true, blending: T.AdditiveBlending, depthWrite: false })); m.frustumCulled = false; o.add(m); let n = 0;
   const put = (v, k, x, y, z) => { v.set(x, y, z); for (let e = p[k]; e && e !== o; e = e.parent) { e.updateMatrix(); v.applyMatrix4(e.matrix); } return v; };
   const cool = m.material.color.clone(), hot = C3('#ff5a2a').multiplyScalar(7);
-  const run = (t, w = 0, hit = 0) => { m.material.color.copy(cool).lerp(hot, w).multiplyScalar(1 + hit * 2); const f = t * (14 + w * 10) | 0; if (f === n) return; n = f; let i = 0; for (const [k, x, y, z, l, u, v, w] of L) { const on = Math.sin(f * 12.9 + i) > -.2; put(a, k, x, y, z); put(b, l, u, v, w); const d = a.distanceTo(b) * .05; q.copy(a); for (let j = 1; j <= N; j++) { r.copy(a).lerp(b, on ? j / N : 0); if (on && j < N) r.x += (Math.random() - .5) * d * 2, r.y += (Math.random() - .5) * d * 2, r.z += (Math.random() - .5) * d * 2; P.set([q.x, q.y, q.z, r.x, r.y, r.z], i); i += 6; q.copy(r); } } at.needsUpdate = true; }; run.hot = hot; return run;
+  const run = (t, w = 0, hit = 0) => { m.material.color.copy(cool).lerp(hot, w).multiplyScalar(1 + hit * 2); const f = t * (14 + w * 10) | 0; if (f !== n) { n = f; for (let i = 0; i < J.length; i++) J[i] = (Math.random() - .5) * 2; } /* neu gezackt nur alle paar Bilder, aber immer am Koerper */ let i = 0; for (const [k, x, y, z, l, u, v, w] of L) { const on = Math.sin(f * 12.9 + i) > -.2; put(a, k, x, y, z); put(b, l, u, v, w); const d = a.distanceTo(b) * .05; q.copy(a); for (let j = 1; j <= N; j++) { r.copy(a).lerp(b, on ? j / N : 0); if (on && j < N) r.x += J[i / 2] * d, r.y += J[i / 2 + 1] * d, r.z += J[i / 2 + 2] * d; P.set([q.x, q.y, q.z, r.x, r.y, r.z], i); i += 6; q.copy(r); } } at.needsUpdate = true; }; run.hot = hot; return run;
 }
 const TITAN_R = { ancient_leviathan: 13, planet_eater: 12, rogue_ai_nexus: 11, void_titan: 11 };
 const TITAN_YAW = { ancient_leviathan: .85, planet_eater: 1.05, rogue_ai_nexus: .35, void_titan: .3 };
@@ -149,7 +200,7 @@ function needTitan(key) { // erst laden, wenn er gebraucht wird, und nur einmal.
 function titan(key, r = 10) { // r = halbe Groesse in der Szene
   if (!TITAN[key]) key = 'ancient_leviathan'; const g = new T.Group(), u = g.userData; u.key = key; const mood = u.mood = { hit: 0, rage: 0, dead: 0 }, pose = u.pose = { vx: 0, vy: 0, dash: 0, fire: 0, cut: 0, pow: 0, spin: 0 }; // pose = was der Koerper im Flug tut; alles 0 ist die ruhige Haltung
   if (Mesh.has(key)) {
-    const o = Mesh.make(key, Q.l ? 1 : 0), p = o.userData.parts, k = r / TITAN_R[key], rig = u.mind = o.userData.bones && living(o, g, r);
+    const o = Mesh.make(key, Q.l ? 1 : 0), p = o.userData.parts, k = r / TITAN_R[key], rig = u.mind = o.userData.bones && living(o, g, r, key);
     for (let i = 4; i > 1; i--) { const a = p['tail' + (i - 1)], b = p['tail' + i]; if (a && b) { b.position.sub(a.position); a.add(b); } } // Glieder haengen aneinander
     o.scale.setScalar(k); g.add(o); u.parts = p; u.body = o; const zap = arcs(o, p, key), glow = halo('#ff3a1a', 30, 0); glow.position.z = -2; g.add(glow); u.tame = c => { glow.material.color.copy(C3(c)); rig?.paint(c); zap.hot.copy(C3(c)).multiplyScalar(9); }; /* der eigene Titan leuchtet in seiner Farbe, Rot gehoert den Gegnern */ let last = 0, clock = 0, w = 0, base = null;
     // Stimmung: Treffer wirft den Koerper zurueck, Wut beschleunigt ihn und faerbt die Blitze, der Tod reisst ihn in seine Teile
