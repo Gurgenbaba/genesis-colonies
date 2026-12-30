@@ -88,28 +88,28 @@ def build_mail(order: Mapping[str, Any], titles: Mapping[str, str], locale: str)
     currency = str(order.get("currency") or "eur")
 
     def t(key: str, **fmt: object) -> str:
-        return tr(f"shop_mail_{key}", locale=locale, **fmt)
+        return tr(key, locale=locale, **fmt)
 
     items = []
     for line in order_lines_from_order(order):
         key = line["title_key"] or titles.get(line["sku"], "")
         name = tr(key, default=line["sku"], locale=locale) if key else line["sku"]
         items.append(f"- {line['qty']} × {name}: {_money(line['list_cents'], currency)}")
-    facts = [f"{t('order')}: {order['id']}", f"{t('date')}: {_when(order.get('paid_at'))}"]
+    facts = [f"{t('shop_mail_order')}: {order['id']}", f"{t('shop_mail_date')}: {_when(order.get('paid_at'))}"]
     if int(order.get("discount_cents") or 0) > 0:
-        facts.append(f"{t('discount')}: -{_money(order['discount_cents'], currency)}")
-    facts.append(f"**{t('total')}: {_money(order['amount_cents'], currency)}**")
-    facts.append(f"{t('paid_with')}: {PROVIDER_NAMES.get(order['provider'], order['provider'])}")
+        facts.append(f"{t('shop_mail_discount')}: -{_money(order['discount_cents'], currency)}")
+    facts.append(f"**{t('shop_mail_total')}: {_money(order['amount_cents'], currency)}**")
+    facts.append(f"{t('shop_mail_paid_with')}: {PROVIDER_NAMES.get(order['provider'], order['provider'])}")
 
-    parts = [t("lead"), "\n".join(items), "\n".join(facts), t("credited", when=_when(order.get("fulfilled_at")))]
+    parts = [t("shop_mail_lead"), "\n".join(items), "\n".join(facts), t("shop_mail_credited", when=_when(order.get("fulfilled_at")))]
     if meta.get("legal_ack"):
-        parts.append(t("consent", when=_when(meta.get("legal_acked_at"))))
+        parts.append(t("shop_mail_consent", when=_when(meta.get("legal_acked_at"))))
     parts += [tr("legal_imprint_provider_body", locale=locale), tr("legal_imprint_contact_body", locale=locale)]
     parts += _legal_text(locale)
     if meta.get("legal_text_version"):
-        parts.append(t("version", version=meta["legal_text_version"]))
+        parts.append(t("shop_mail_version", version=meta["legal_text_version"]))
 
-    subject = t("subject", order=order["id"])
+    subject = t("shop_mail_subject", order=order["id"])
     text = "\n\n".join(p.replace("**", "").removeprefix("# ") for p in [subject, *parts])
     body = "".join(
         f"<h2>{escape(p[2:])}</h2>" if p.startswith("# ") else f'<p style="white-space:pre-line">{_bold(p)}</p>'
