@@ -358,6 +358,7 @@ button.busy:not(.tag)::after{content:"";position:absolute;inset:auto 0 0;width:a
 /* iPhone: a field below 16px makes Safari zoom the whole page in, and it stays that way */
 @media(pointer:coarse){input:not([type=range]):not([type=checkbox]),select,textarea{font-size:16px!important}}
 /* team 1 */
+#load>span{max-width:calc(100vw - 32px);text-align:center}#load .acts{display:grid;gap:8px;justify-items:center;margin-top:10px}#load .acts a{padding:13px 16px}#load .acts .go{min-height:22px;color:#151002;text-decoration:none}
 .need button{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:6px 12px;text-align:left;font-size:14px;color:var(--bad);background:#ffffff0d;border-left:3px solid var(--bad)}.need button::after{content:"\203A";font-size:20px;color:var(--gold)}.eta{margin:0;font-size:14px;color:var(--dim)}
 /* Im System liegen Welten ueber den Schildern der Flotten: ein Ziel bleibt immer antippbar */
 body[data-v=system] #labels .tag.big{z-index:1500!important}

@@ -42,6 +42,7 @@ from .db import (
     column_exists,
     commit,
     db,
+    lock_planet_for_update,
     rollback,
     table_exists,
     tables_exist,
@@ -2167,7 +2168,7 @@ def _donation_xp_today(player_id: int, conn) -> int:
     return int(cur.fetchone()["xp"])
 
 
-def donate_to_alliance(player_id: int, resource: str, amount: int, conn=None) -> None:
+def donate_to_alliance(player_id: int, resource: str, amount: int, conn=None, once=None) -> None:
     res = str(resource or "").strip().lower()
     amt = int(amount or 0)
     if res not in VALID_DONATION_RESOURCES or amt <= 0:
@@ -2176,6 +2177,12 @@ def donate_to_alliance(player_id: int, resource: str, amount: int, conn=None) ->
     if own:
         conn = db()
     try:
+        if once is not None and once.number:
+            # The pool, the daily XP and the membership may differ after the first donation: look before them.
+            begin_write_transaction(conn)
+            lock_planet_for_update(conn, int(get_context_planet(player_id=int(player_id), conn=conn)["id"]))
+            if once.sent_before(conn) is not None:
+                raise ValueError("already_done")
         membership = get_player_alliance(player_id, conn=conn)
         if not membership:
             raise ValueError("not_in_alliance")
@@ -2255,6 +2262,8 @@ def donate_to_alliance(player_id: int, resource: str, amount: int, conn=None) ->
         prow = cur.fetchone()
         donor_name = str(prow["name"] if prow else f"Player {player_id}")
         _notify_officers_donation(aid, int(player_id), donor_name, res, amt, conn=conn)
+        if once is not None and not once.keep(conn, {"resource": res, "amount": amt}):
+            raise ValueError("already_done")
         commit(conn)
     except Exception:
         rollback(conn)

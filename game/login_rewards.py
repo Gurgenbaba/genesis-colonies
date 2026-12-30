@@ -189,15 +189,20 @@ def _fetch_progress(player_id: int, *, conn) -> Optional[Any]:
 
 def _insert_progress(player_id: int, *, conn, now: float) -> Dict[str, Any]:
     cycle_id = _new_cycle_id()
-    conn.execute(
+    cur = conn.execute(
         """
         INSERT INTO login_reward_progress (
             player_id, cycle_id, cycle_started_at, current_day,
             last_claim_day_bucket, updated_at
-        ) VALUES (?, ?, ?, 0, NULL, ?);
+        ) VALUES (?, ?, ?, 0, NULL, ?)
+        ON CONFLICT(player_id) DO NOTHING;
         """,
         (int(player_id), cycle_id, float(now), float(now)),
     )
+    if not int(cur.rowcount or 0):  # a parallel request was first: go on with its progress
+        stored = _fetch_progress(player_id, conn=conn)
+        if stored:
+            return _row_to_progress(stored)
     return {
         "player_id": int(player_id),
         "cycle_id": cycle_id,

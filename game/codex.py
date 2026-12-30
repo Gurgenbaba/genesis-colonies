@@ -147,14 +147,14 @@ def record_codex_route_visit(player_id: int, route: str, *, conn: sqlite3.Connec
         ).fetchone()
         if row:
             return False
-        c.execute(
+        cur = c.execute(
             "INSERT INTO player_unlocks (user_id, unlock_key, source_item_key, created_at) "
-            "VALUES (?, ?, ?, ?)",
+            "VALUES (?, ?, ?, ?) ON CONFLICT(user_id, unlock_key) DO NOTHING",
             (int(player_id), key, "codex", float(time.time())),
         )
         if own:
             c.commit()
-        return True
+        return int(cur.rowcount or 0) > 0
     finally:
         if own:
             c.close()

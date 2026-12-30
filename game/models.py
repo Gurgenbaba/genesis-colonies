@@ -1809,6 +1809,37 @@ def claim_action_in_tx(
     return int(cur.rowcount or 0) == 1
 
 
+class ActionOnce:
+    """One order with a number (``request_id``) is carried out once; without a number nothing changes.
+
+    Inside the transaction of the action: ``sent_before`` after the first lock, ``keep`` as last statement
+    before the commit. Whoever is refused looks up ``answer`` after the rollback: a parallel request with the
+    same number may have been first. A refusal stores nothing.
+    """
+
+    def __init__(self, user_id: int, scope: str, request_id: Any) -> None:
+        self.user_id = int(user_id)
+        self.scope = scope
+        self.number = str(request_id or "").strip()
+
+    def sent_before(self, conn: sqlite3.Connection) -> Optional[Dict[str, Any]]:
+        return find_action_in_tx(conn, self.user_id, self.scope, self.number) if self.number else None
+
+    def keep(self, conn: sqlite3.Connection, answer: Dict[str, Any]) -> bool:
+        return not self.number or claim_action_in_tx(
+            conn, self.user_id, self.scope, self.number, answer, remember_sec=FLEET_SEND_REMEMBER_SEC
+        )
+
+    def answer(self) -> Optional[Dict[str, Any]]:
+        if not self.number:
+            return None
+        conn = db()
+        try:
+            return self.sent_before(conn)
+        finally:
+            conn.close()
+
+
 def adjust_homeworld_resources(
     player_id: Optional[int],
     metal_delta: int = 0,
@@ -1920,7 +1951,7 @@ def get_planet_buildings(planet_id: int, conn: sqlite3.Connection | None = None)
         try:
             if own_conn:
                 begin_write_transaction(conn)
-            cur.execute("INSERT INTO planet_buildings (planet_id) VALUES (?);", (pid,))
+            cur.execute("INSERT INTO planet_buildings (planet_id) VALUES (?) ON CONFLICT(planet_id) DO NOTHING;", (pid,))
             if own_conn:
                 commit(conn)
         except Exception:

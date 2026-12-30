@@ -414,14 +414,16 @@ def sync_shipyard_queue_finish_times(
         )
         started = schedule_at
         finish = schedule_at + duration
-        cur.execute(
-            """
-            UPDATE shipyard_queue
-            SET started_at = ?, finish_at = ?
-            WHERE id = ?;
-            """,
-            (started, finish, int(row["id"])),
-        )
+        # A page view gets here too: writing unchanged times took row locks and deadlocked with builds.
+        if abs(started - float(row.get("started_at") or 0)) >= 0.5 or abs(finish - float(row.get("finish_at") or 0)) >= 0.5:
+            cur.execute(
+                """
+                UPDATE shipyard_queue
+                SET started_at = ?, finish_at = ?
+                WHERE id = ?;
+                """,
+                (started, finish, int(row["id"])),
+            )
         schedule_at = finish
 
 

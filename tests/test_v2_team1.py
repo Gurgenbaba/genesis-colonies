@@ -678,6 +678,13 @@ def test_the_cross_ends_the_whole_series():
     assert got == [1, 0]
 
 
+def test_closing_the_film_ends_the_wave_even_for_hits_reported_later():
+    off = "document.film.listeners.click({target:{closest:s=>s==='button'?node():s.includes('.fin')?null:{dataset:{war:'off'}}}});"
+    assert film(BOX + "raid({id:71,at:100});await wait(who);" + off + "await sleep(50);T0=106;raid({id:72,at:104});await sleep(150);return [F.films,raids.length]") == [1, 0]
+    # The next wave, or another colony, has its film again.
+    assert film(BOX + "raid({id:71,at:100});await wait(who);" + off + "await sleep(50);T0=230;F.box[0].at=228;raid({id:72,at:228});await wait(who);return [F.films,who()]") == [2, "Zweiter"]
+
+
 def test_moving_on_between_two_films_ends_the_series():
     assert film(BOX + "raid({id:71,at:100});raid({id:72,at:104});await wait(who);end();press('off');G.view='orbit';await sleep(100);return [F.films,raids.length]") == [1, 0]
 
@@ -756,6 +763,24 @@ def test_numbers_that_are_no_order_numbers_stay_untouched():
     assert numbers("plan.push('gone',[200,{ok:true}],'gone');const r=await api('/api/x',{request_id:5});await api('/api/x',{request_id:6});const q=await api('/api/x');return [out,!!r.unsure,!!q.unsure]") == [[5, 6, None], True, False]
 
 
+def test_orders_the_server_knows_by_number_always_carry_one():
+    got = numbers("plan.push([200,{ok:true}],'gone',[200,{ok:true}],[200,{ok:true}],[200,{ok:true}]);const u='/api/timekeeper/apply',b={domain:'build',mode:'max'};"
+                  "await api(u,b);const r=await api(u,b);await api(u,b);await api(u,b);await api('/api/timekeeper/other',b);return [!!r.unsure,out.map(q=>out.indexOf(q)),out.at(-1),b.request_id||0]")
+    assert got == [True, [0, 1, 1, 3, 4], None, 0], "each wanted boost has its own number, only the unanswered one is repeated"
+    assert "/\\/(timekeeper\\/apply|shipyard\\/build|defense\\/build|api\\/exchange|trader\\/scrapyard|alliance\\/donate)$/" in LIVE
+
+
+def test_after_the_memory_of_the_server_an_unclear_order_asks_first_instead_of_buying_twice():
+    clock = "let T=1e6;Date.now=()=>T;let fresh_=0;globalThis.refresh=()=>{fresh_++};"
+    got = numbers(clock + "plan.push('gone',[200,{ok:true}]);await ask({a:1});T+=101000;const r=await ask({a:1}),n=out.length;await new Promise(f=>setTimeout(f,5000));await ask({a:1});"
+                  "return [r.ok,r.unsure,r.reason,n,fresh_,out.length,out[0]===out[1]]")
+    assert got == [False, True, "v2_unsure", 1, 1, 2, False]
+    assert numbers(clock + "plan.push('gone',[200,{ok:true}]);await ask({a:1});T+=99000;await ask({a:1});return out[0]===out[1]") is True
+    # The memory counts from the first attempt, not from the moment it was given up.
+    assert numbers(clock + "globalThis.fetch=async(u,o)=>{out.push(1);T+=30000;throw 0};await ask({a:1});T+=71000;await ask({a:1});return out.length") == 1
+    assert numbers(clock + "plan.push('gone',[200,{ok:true}]);await ask({a:1});T+=700000;const r=await ask({a:1});return [r.ok,out[0]===out[1]]") == [True, False]
+
+
 def test_an_unclear_purchase_never_invites_to_buy_again():
     assert "if (r.unsure) return t('v2_unsure')" in LIVE
     for lang in LANGS:
@@ -826,6 +851,15 @@ def test_enemy_fleets_always_have_their_own_label_inside_the_picture():
     assert got == [[True, True]] * 6
     assert ".filter(f => f.from !== f.to)).concat(foeFlights(here))" in LIVE, "only own fleets fly as convoys"
     assert "foeTags(flown.filter(f => f.foe))" in LIVE and "flown.filter(f => !f.foe).sort(" in LIVE
+
+
+def test_the_page_without_3d_offers_a_reload_and_the_classic_view():
+    line = next(q for q in LIVE.splitlines() if "stop = m =>" in q)
+    assert "t('v2_reload')" in line and 'class="go" href=""' in line and "/overview?classic=1" in line
+    for lang in LANGS:
+        d = json.loads((ROOT / f"locales/{lang}.json").read_text(encoding="utf-8"))
+        assert d["v2_reload"] == d["pe_reload"], lang
+    assert "WebGL2RenderingContext" not in (ROOT / "static/v2/space.js").read_text(encoding="utf-8"), "missing on phones without WebGL2"
 
 
 def test_a_new_colony_shows_up_right_after_the_landing():

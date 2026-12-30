@@ -13,7 +13,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-from game.db import table_exists
+from game.db import get_db_backend, table_exists
 from game.provably_fair import gen_server_seed, hash_seed, seeded_rng, uniform01
 from game.time_format import format_duration_human
 from game.timekeeper import (
@@ -310,7 +310,8 @@ def _ensure_week(conn, week_id: Optional[str] = None) -> Dict[str, Any]:
         """
         INSERT INTO space_lottery_weeks
             (week_id, pool_sec, status, ticket_price_sec, created_at, updated_at)
-        VALUES (?, 0, ?, ?, ?, ?);
+        VALUES (?, 0, ?, ?, ?, ?)
+        ON CONFLICT(week_id) DO NOTHING;
         """,
         (wid, WEEK_OPEN, TICKET_PRICE_SEC, now, now),
     )
@@ -319,6 +320,34 @@ def _ensure_week(conn, week_id: Optional[str] = None) -> Dict[str, Any]:
         (wid,),
     ).fetchone()
     return dict(row)
+
+
+def _claim_open_week(conn, week_id: str, *, wait: bool) -> Optional[Dict[str, Any]]:
+    """The open week, locked until the transaction ends; ``None`` when it is drawn already.
+
+    Lock order: the week first, then any balance. A draw never waits (``wait=False``): it may run while the
+    caller already holds a balance, and whoever holds the week is drawing it or selling a ticket.
+    """
+    lock = ""
+    if get_db_backend() == "postgres":
+        lock = " FOR NO KEY UPDATE" + ("" if wait else " SKIP LOCKED")
+    row = conn.execute(
+        "SELECT * FROM space_lottery_weeks WHERE week_id = ? AND status = ?" + lock + ";",
+        (str(week_id), WEEK_OPEN),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def _claim_active_round(player_id: int, game: str, *, conn) -> Optional[Dict[str, Any]]:
+    """Active round, locked: a second cashout at the same moment waits here and then finds no round."""
+    row = _active_round(player_id, game, conn=conn)
+    if not row or get_db_backend() != "postgres":
+        return row
+    row = conn.execute(
+        "SELECT * FROM space_lottery_rounds WHERE id = ? AND status = ? FOR NO KEY UPDATE;",
+        (int(row["id"]), ROUND_ACTIVE),
+    ).fetchone()
+    return dict(row) if row else None
 
 
 def _player_tickets(week_id: str, player_id: int, *, conn) -> int:
@@ -748,8 +777,8 @@ def buy_tombola_tickets(
     n = int(count or 0)
     if n < 1 or n > 50:
         return False, "invalid_ticket_count", None
-    week = _ensure_week(conn)
-    if str(week.get("status")) != WEEK_OPEN:
+    week = _claim_open_week(conn, str(_ensure_week(conn)["week_id"]), wait=True)
+    if not week:
         return False, "week_closed", None
     price = int(week.get("ticket_price_sec") or TICKET_PRICE_SEC)
     cost = price * n
@@ -815,6 +844,10 @@ def draw_week(week_id: str, *, conn) -> Tuple[bool, str, Optional[Dict[str, Any]
     wid = str(week_id)
     if wid == current_week_id(now) and now < week_draw_at(wid):
         return False, "week_still_active", None
+    # Everybody who looks at the page after the draw time gets here; only one of them may pay out.
+    week = _claim_open_week(conn, wid, wait=False)
+    if not week:
+        return False, "week_busy", None
 
     tickets = conn.execute(
         """
@@ -986,7 +1019,7 @@ def reveal_mines_cell(
     *,
     conn,
 ) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
-    row = _active_round(player_id, "mines", conn=conn)
+    row = _claim_active_round(player_id, "mines", conn=conn)
     if not row:
         return False, "no_active_round", None
     payload = _json_loads(row.get("payload_json"), {}) or {}
@@ -1026,7 +1059,7 @@ def reveal_mines_cell(
 
 
 def cashout_mines(player_id: int, *, conn) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
-    row = _active_round(player_id, "mines", conn=conn)
+    row = _claim_active_round(player_id, "mines", conn=conn)
     if not row:
         return False, "no_active_round", None
     payload = _json_loads(row.get("payload_json"), {}) or {}
@@ -1137,7 +1170,7 @@ def cashout_crash(
     *,
     conn,
 ) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
-    row = _active_round(player_id, "crash", conn=conn)
+    row = _claim_active_round(player_id, "crash", conn=conn)
     if not row:
         return False, "no_active_round", None
     payload = _json_loads(row.get("payload_json"), {}) or {}
@@ -1234,7 +1267,7 @@ def cashout_crash(
 
 def bust_crash(player_id: int, *, conn) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
     """Client reports animation reached crash without cashout — settle as bust."""
-    row = _active_round(player_id, "crash", conn=conn)
+    row = _claim_active_round(player_id, "crash", conn=conn)
     if not row:
         return False, "no_active_round", None
     payload = _json_loads(row.get("payload_json"), {}) or {}
