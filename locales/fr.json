@@ -9462,6 +9462,7 @@
   "v2_send_check": "Vérification du départ",
   "v2_send_lost": "On ne sait pas si la flotte est partie. Vous pouvez la renvoyer, elle ne partira qu’une fois.",
   "v2_sent_before": "Cette flotte est déjà partie",
+  "v2_reload": "Recharger la page",
   "v2_unsure": "Pas de réponse. Vérifiez si cela a fonctionné avant de recommencer.",
   "v2_started": "Ordre lancé",
   "v2_done": "Terminé",

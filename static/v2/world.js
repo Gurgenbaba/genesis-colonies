@@ -272,8 +272,9 @@ const World = (() => {
   // Nur Verluste kurz nach dem Start, ohne App-Wechsel, sprechen gegen das Geraet: sie senken die Qualitaet, und erst der dritte in Folge gibt auf.
   function guard(cv) {
     let gone = false, seen = -1e9; const start = performance.now(), lit = () => document.visibilityState === 'visible'; document.addEventListener('visibilitychange', () => { seen = performance.now(); });
+    setTimeout(() => { if (!gone) memo.set('gc_v2_lost', null); }, 90000); // lief so lange gut: fruehere Verluste zaehlen nicht mehr
     cv.addEventListener('webglcontextlost', e => {
-      e.preventDefault(); if (gone) return; gone = paused = true; document.getElementById('load')?.classList.remove('off'); if (typeof Ride !== 'undefined') Ride.halt(); const ms = performance.now(), away = !lit() || ms - seen < 5000; let n = 0;
+      e.preventDefault(); if (gone) return; gone = paused = true; dispatchEvent(new Event('gc-lost')); document.getElementById('load')?.classList.remove('off'); if (typeof Ride !== 'undefined') Ride.halt(); const ms = performance.now(), away = !lit() || ms - seen < 5000; let n = 0;
       if (!away) { Q.drop(); if (ms - start < 90000) n = (Number(memo.get('gc_v2_lost')) || 0) + 1; } memo.set('gc_v2_lost', n); if (n > 2) return cb.lost?.();
       const deck = view === 'hall' && typeof Decks !== 'undefined' && Decks.key, tab = deck && document.querySelector('#deck [data-deck-tab].on')?.dataset.deckTab, at = document.getElementById('coord')?.value.match(/^\s*\d+:\d+/)?.[0].trim(), hash = deck ? '#' + deck + (/^[\w-]+$/.test(tab || '') ? '/' + tab : '') : '';
       memo.set('gc_v2_back', deck ? null : view === 'orbit' ? view : view === 'system' ? 'system ' + (at || '') : null);
@@ -282,7 +283,7 @@ const World = (() => {
   }
   // Merkzettel ueber das Neuladen hinweg. Ist der Speicher gesperrt oder voll, traegt ihn der Name des Fensters, sonst zaehlte niemand mit und die Seite luede endlos
   const memo = (() => {
-    const TAG = 'gc_v2:', read = () => { try { return window.name.startsWith(TAG) && JSON.parse(window.name.slice(TAG.length)) || {}; } catch { return {}; } }, write = o => { if (Object.keys(o).length) window.name = TAG + JSON.stringify(o); else if (window.name.startsWith(TAG)) window.name = ''; };
+    const TAG = 'gc_v2:', read = () => { try { const o = window.name.startsWith(TAG) && JSON.parse(window.name.slice(TAG.length)); return o && typeof o === 'object' ? o : {}; } catch { return {}; } }, write = o => { if (Object.keys(o).length) window.name = TAG + JSON.stringify(o); else if (window.name.startsWith(TAG)) window.name = ''; };
     return {
       get(k) { const o = read(); if (k in o) return o[k]; try { return sessionStorage.getItem(k); } catch { return null; } },
       set(k, v) { const o = read(); delete o[k]; try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch { if (v !== null) o[k] = v; } write(o); }

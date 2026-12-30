@@ -321,17 +321,19 @@ def sync_troop_queue_finish_times(planet_id: int, *, conn, now: Optional[float] 
         duration = _job_duration_seconds(key, amt, bar_lvl)
         started = schedule_at
         finish = schedule_at + duration
-        cur.execute(
-            """
-            UPDATE troop_queue
-            SET queue_position = ?, started_at = ?, finish_at = ?
-            WHERE id = ?;
-            """,
-            (idx, started, finish, int(row["id"])),
-        )
+        # A page view gets here too: writing unchanged times took row locks and deadlocked with builds.
+        if int(row.get("queue_position") or 0) != idx or abs(started - float(row.get("started_at") or 0)) >= 0.5 or abs(finish - float(row.get("finish_at") or 0)) >= 0.5:
+            cur.execute(
+                """
+                UPDATE troop_queue
+                SET queue_position = ?, started_at = ?, finish_at = ?
+                WHERE id = ?;
+                """,
+                (idx, started, finish, int(row["id"])),
+            )
         schedule_at = finish
     # Ensure head position is 0 even when rem==0 path skipped update above
-    if rows:
+    if int(rows[0].get("queue_position") or 0) != 0:
         cur.execute(
             "UPDATE troop_queue SET queue_position = 0 WHERE id = ?;",
             (int(rows[0]["id"]),),

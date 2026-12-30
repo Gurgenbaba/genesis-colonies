@@ -9462,6 +9462,7 @@
   "v2_send_check": "Start wird geprüft",
   "v2_send_lost": "Unklar, ob die Flotte gestartet ist. Sende sie ruhig noch einmal, sie fliegt nur einmal.",
   "v2_sent_before": "Diese Flotte ist schon gestartet",
+  "v2_reload": "Seite neu laden",
   "v2_unsure": "Keine Antwort. Prüfe erst, ob es geklappt hat, bevor du es wiederholst.",
   "v2_started": "Auftrag gestartet",
   "v2_done": "Fertig",

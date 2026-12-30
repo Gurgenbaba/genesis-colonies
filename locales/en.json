@@ -9462,6 +9462,7 @@
   "v2_send_check": "Checking the launch",
   "v2_send_lost": "Not clear if the fleet launched. You can safely send it again, it will only fly once.",
   "v2_sent_before": "This fleet has already launched",
+  "v2_reload": "Reload page",
   "v2_unsure": "No answer. Check whether it worked before you repeat it.",
   "v2_started": "Order started",
   "v2_done": "Done",

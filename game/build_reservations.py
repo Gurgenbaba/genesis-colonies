@@ -499,7 +499,7 @@ def prune_ended(now: float, *, batch: int = 500) -> int:
             """,
             (float(now) - RESERVATION_RETENTION_SECONDS, int(batch)),
         )
-        # The PostgreSQL cursor wrapper reports "0 rows" as -1 (``rowcount or -1``): never trust a negative count.
+        # -1 means the driver does not know the count.
         removed = max(0, int(cur.rowcount or 0))
         commit(conn)
         return removed

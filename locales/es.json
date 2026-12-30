@@ -9462,6 +9462,7 @@
   "v2_send_check": "Comprobando el lanzamiento",
   "v2_send_lost": "No está claro si la flota ha despegado. Puedes enviarla otra vez, solo volará una vez.",
   "v2_sent_before": "Esta flota ya ha despegado",
+  "v2_reload": "Recargar página",
   "v2_unsure": "Sin respuesta. Comprueba si ha funcionado antes de repetirlo.",
   "v2_started": "Orden iniciada",
   "v2_done": "Terminado",

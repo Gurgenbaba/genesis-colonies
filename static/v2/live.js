@@ -28,11 +28,14 @@ const WAIT = 30000; // eine Anfrage, die so lange haengt (Funkloch, Handy war im
 // Kommt auf einen Auftrag keine Antwort, ist offen, ob er ankam. Seine Nummer bleibt gemerkt: derselbe Auftrag geht mit derselben Nummer noch einmal hinaus, und der Server fuehrt ihn nur einmal aus. Flotten ueberstehen auch ein Neuladen
 const SEND = '/api/fleet/send', OPEN = 'gc_v2_open_' + BOOT.player_id, unsure = new Map(), issued = new Set();
 const keyOf = (url, o) => url + G.gs?.active_planet_id + JSON.stringify(o, (k, v) => k === 'request_id' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(q => [q, v[q]])) : v);
-const fresh = u => u && Date.now() - u.at < 3300000, keepOpen = () => { try { localStorage.setItem(OPEN, JSON.stringify([...unsure].filter(q => q[1].o))); } catch { /* dann gilt sie bis zum Neuladen */ } };
+// Nur der Flottenstart wird lange wiedererkannt, manches andere nur zwei Minuten: danach fragt die Seite erst nach, statt still ein zweites Mal zu bauen oder zu kaufen
+const ONCE = /\/(tombola\/buy|timekeeper\/apply|shipyard\/build|defense\/build|api\/exchange|trader\/scrapyard|alliance\/donate)$/, SURE = 100000;
+const fresh = u => u && Date.now() - u.at < (u.o ? 3300000 : 600000), keepOpen = () => { try { localStorage.setItem(OPEN, JSON.stringify([...unsure].filter(q => q[1].o))); } catch { /* dann gilt sie bis zum Neuladen */ } };
 try { for (const [k, u] of JSON.parse(localStorage.getItem(OPEN)) || []) if (fresh(u)) unsure.set(k, u); } catch { /* nichts gemerkt */ }
 async function api(url, body, method) {
-  const key = issued.has(body?.request_id) ? keyOf(url, body) : '', open = unsure.get(key); if (fresh(open)) body = { ...body, request_id: open.id };
-  const lost = reason => { if (key && !fresh(unsure.get(key))) unsure.set(key, { id: body.request_id, at: Date.now() }); return { ok: false, reason, lost: true, unsure: !!body && url !== HOP && !/preview|simulator|\/read$/.test(url) }; };
+  const began = Date.now(); if (body && !body.request_id && ONCE.test(url)) body = { ...body, request_id: rid() };
+  const key = issued.has(body?.request_id) ? keyOf(url, body) : '', open = unsure.get(key); if (fresh(open) && !open.o && began - open.at > SURE) { unsure.delete(key); setTimeout(() => refresh(true), 600); return { ok: false, reason: 'v2_unsure', unsure: true }; } if (fresh(open)) body = { ...body, request_id: open.id };
+  const lost = reason => { if (key && !fresh(unsure.get(key))) unsure.set(key, { id: body.request_id, at: began }); return { ok: false, reason, lost: true, unsure: !!body && url !== HOP && !/preview|simulator|\/read$/.test(url) }; };
   const o = { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' };
   if (body) { o.method = method || 'POST'; o.headers['Content-Type'] = 'application/json'; o.headers['X-CSRF-Token'] = BOOT.csrf; o.body = JSON.stringify(body); }
   if (moving && url !== HOP) await moving; const run = era; const cut = new AbortController(), late0 = setTimeout(() => cut.abort(), WAIT); o.signal = cut.signal; let r, d; try { r = await fetch(url, o); d = await r.json().catch(e => { if (cut.signal.aborted) throw e; }); } catch { net(true); return lost('v2_offline'); } finally { clearTimeout(late0); }
@@ -194,18 +197,18 @@ async function report(id) { const r = await api(`/api/messages/${id}?peek=1`); r
 // Wo der Spieler gerade ist. Nach jedem Warten verglichen: wer weitergetippt hat, bekommt keinen Film mehr vorgesetzt
 const spot = () => [G.gs?.active_planet_id, G.view, Decks.on && Decks.key, room && `${room.key}/${room.item}`, pop && `${pop.id}`, !!boss, Pages.on, !$('#menu').hidden, Sheet.on, Duel.on, Ride.on, document.body.classList.contains('look')].join('|');
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches; // wer Ruhe will, sieht den Film nur auf eigenen Wunsch
-async function raid(q) { if (still) return;
-  if (q.id && struck.has(q.id)) return; struck.add(q.id); raids.push(q); raids.sort((a, b) => a.at - b.at || (a.id || 0) - (b.id || 0)); if (!rolling && !War.on) await roll();
+async function raid(q) { if (still) return; if (hush.at === G.gs?.active_planet_id && q.at <= hush.till) return;
+  if (q.id && struck.has(q.id)) return; struck.add(q.id); q.on = G.gs?.active_planet_id; raids.push(q); raids.sort((a, b) => a.at - b.at || (a.id || 0) - (b.id || 0)); if (!rolling && !War.on) await roll();
 }
 // Mehrere Einschlaege: jeder bekommt seinen eigenen Bericht (fleet_id) und seinen eigenen Film, einer nach dem anderen. "Weiter" fuehrt zum naechsten, das Kreuz beendet die Reihe
-const raids = [], struck = new Set(), notes = new Map(), played = new Set(), QUIET = 120; let rolling = false;
+const raids = [], struck = new Set(), notes = new Map(), played = new Set(), QUIET = 120; let rolling = false, hush = {}; // wer den Film schliesst, hat fuer die laufende Welle Ruhe: was in den naechsten zwei Minuten dort einschlaegt, bleibt ein Bericht
 const away = () => document.visibilityState !== 'visible'; // App im Hintergrund: die Reihe wartet, bis jemand zusieht
 let paused = false; function backHere() { paused = false; for (const q of raids) q.old = q.at <= now() - QUIET; if (raids.length && !rolling && !War.on) roll(); }
 const calmHere = () => G.view === 'colony' && !room && !Decks.on && !Pages.on && !pop && !boss && $('#menu').hidden && document.visibilityState === 'visible';
 async function roll() { rolling = true; let done = false; try {
   for (let i = 0; raids.length && !done;) { await new Promise(f => setTimeout(f, i ? 2500 : 900)); if (away()) return paused = true; while (raids[0]?.old) raids.shift(); const q = raids[0]; if (!q || !calmHere()) break; const at = spot(); let hit = null; const r = await api(`/api/messages?category=combat&limit=${Math.min(20, raids.length + 4)}`); if (away()) return paused = true; if (q.old) continue; if (spot() !== at) break;
     for (const e of r.data?.messages || []) { if (Number(e.created_at) < q.at - 20 || played.has(e.id)) continue; if (!notes.has(e.id)) { const d = await report(e.id); if (away()) return paused = true; if (spot() !== at) { done = true; break; } if (d) notes.set(e.id, d); } const d = notes.get(e.id); if (d && (!q.id || !d.fleet_id || Number(d.fleet_id) === Number(q.id))) { hit = d; played.add(e.id); break; } }
-    if (done) break; if (!hit && ++i < 4) continue; i = 0; raids.splice(raids.indexOf(q), 1); if (hit && defended(hit)?.planet_id === G.gs.active_planet_id) { if (await War.play(hit, false, on => { if (on) { if (raids.length) roll(); } else raids.length = 0; })) return; break; }
+    if (done) break; if (!hit && ++i < 4) continue; i = 0; raids.splice(raids.indexOf(q), 1); if (hit && defended(hit)?.planet_id === G.gs.active_planet_id) { if (await War.play(hit, false, on => { if (on) { if (raids.length) roll(); } else { raids.length = 0; hush = { at: q.on, till: now() + QUIET }; } })) return; break; }
   } raids.length = 0; } finally { rolling = false; if (paused && !away()) backHere(); }
 }
 // Eigene Kolonie: der Film laeuft ueber ihr. Jeder andere Kampf laeuft im Raum, danach stehen wieder die Berichte da
@@ -531,7 +534,7 @@ addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (Pages.on)
 
 // ---------- Start ----------
 async function start() {
-  const gl = document.createElement('canvas'), stop = m => { $('#load').innerHTML = `<b>Genesis Colonies</b><span>${esc(m)}</span><a href="/overview?classic=1">${esc(t('v2_classic'))}</a>`; };
+  const gl = document.createElement('canvas'), stop = m => { $('#load').innerHTML = `<b>Genesis Colonies</b><span>${esc(m)}</span><div class="acts"><a class="go" href="">${esc(t('v2_reload'))}</a><a href="/overview?classic=1">${esc(t('v2_classic'))}</a></div>`; };
   if (!window.THREE || !(gl.getContext('webgl2') || gl.getContext('webgl'))) return stop(t('v2_no_3d'));
   World.init($('#world'), { drop: Decks.drop, lost: () => { $('#load').classList.remove('off'); stop(t('v2_no_3d')); }, pick(p) { if (G.view === 'hall') return Decks.pick(p?.t === 'h' ? p.k : null); if (!p) return closePop(); if (p.t === 'p') openPop(p.k); else if (p.t === 'b') openRoom(p.k); else if (p.t === 'ship') openRoom('orbital_shipyard', p.k); else if (p.t === 'air') openAir(p.k); else if (p.t === 'dig') Dig.open(p.k); else if (p.t === 'titan') Decks.open('world_boss'); }, hover(p) { $$('#labels .hov').forEach(e => e.classList.remove('hov')); if (p) $(`#labels [data-${p.t}="${p.k}"]`)?.classList.add('hov'); }, move: () => { if (pop) closePop(); } });
   const ok = await Promise.all([full(), planets(), World.prime(), ...Object.values(window.GC_V2_MESHES || {}).map(Mesh.load)]); if (!ok[0] || !G.planets.length) return stop(t('v2_failed'));

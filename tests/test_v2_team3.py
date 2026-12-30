@@ -590,11 +590,11 @@ def test_a_flight_hands_its_titans_back():
 
 # ---------- Round 4: long play and weak phones ----------
 LOSS = """
-const clock={t:0},perf={now:()=>clock.t},mem={},L=[];let shown='visible',reloads=0,given=0,drops=0,halts=0,hash=null,timers=[],locked='',gc=0,coord='',tabOn='';const win={name:''},pop=[],deny=k=>{if(locked.includes(k))throw new Error('storage')};
+const clock={t:0},perf={now:()=>clock.t},mem={},L=[];let shown='visible',reloads=0,given=0,drops=0,halts=0,hash=null,timers=[],locked='',gc=0,coord='',tabOn='',told=[];const win={name:''},pop=[],deny=k=>{if(locked.includes(k))throw new Error('storage')};
 const page=(view,deck)=>{const on={},cvs={},cls=new Set(['off']);const document={get visibilityState(){return shown},addEventListener:(k,f)=>(on[k]??=[]).push(f),removeEventListener:(k,f)=>{on[k]=on[k].filter(e=>e!==f)},getElementById:k=>k==='coord'?{get value(){return coord},set value(v){coord=v},dispatchEvent:e=>L.push(e.type+' '+coord)}:{classList:{remove:k=>cls.delete(k)}},querySelector:q=>q.startsWith('#deck')?tabOn?{dataset:{deckTab:tabOn}}:null:{click:()=>L.push(q)}},
- window=win,performance=perf,Event=class{constructor(t){this.type=t}},sessionStorage={getItem:k=>{deny('r');return mem[k]??null},setItem:(k,v)=>{deny('w');mem[k]=String(v)},removeItem:k=>{deny('r');delete mem[k]}},addEventListener=(k,f)=>pop.push(f),removeEventListener=(k,f)=>{const i=pop.indexOf(f);if(i>=0)pop.splice(i,1)},Q={drop:()=>drops++},Ride={halt:()=>halts++},Decks={key:deck},cb={lost:()=>given++},history={get state(){return gc?{gc}:null},replaceState:(s,_,u)=>{hash=[s,u]},go:n=>{gc+=n;L.push('go '+n);pop.slice().forEach(f=>f({stopImmediatePropagation:()=>L.push('quiet')}))}},location={pathname:'/v2',hash:'',reload:()=>reloads++},setTimeout=f=>timers.push(f);let paused=false;
+ window=win,performance=perf,Event=class{constructor(t){this.type=t}},sessionStorage={getItem:k=>{deny('r');return mem[k]??null},setItem:(k,v)=>{deny('w');mem[k]=String(v)},removeItem:k=>{deny('r');delete mem[k]}},addEventListener=(k,f)=>pop.push(f),removeEventListener=(k,f)=>{const i=pop.indexOf(f);if(i>=0)pop.splice(i,1)},Q={drop:()=>drops++},Ride={halt:()=>halts++},Decks={key:deck},cb={lost:()=>given++},history={get state(){return gc?{gc}:null},replaceState:(s,_,u)=>{hash=[s,u]},go:n=>{gc+=n;L.push('go '+n);pop.slice().forEach(f=>f({stopImmediatePropagation:()=>L.push('quiet')}))}},location={pathname:'/v2',hash:'',reload:()=>reloads++},setTimeout=(f,ms)=>ms<9e4?timers.push(f):late=f,dispatchEvent=e=>told.push(e.type);let late,paused=false;
 %s
-guard({addEventListener:(k,f)=>{cvs[k]=f}});return {lose:()=>{cvs.webglcontextlost({preventDefault(){}});const n=timers.length;timers.splice(0).forEach(f=>f());return n},see:v=>{shown=v;(on.visibilitychange||[]).slice().forEach(f=>f());timers.splice(0).forEach(f=>f())},back,cls,paused:()=>paused}};
+guard({addEventListener:(k,f)=>{cvs[k]=f}});return {lose:()=>{cvs.webglcontextlost({preventDefault(){}});const n=timers.length;timers.splice(0).forEach(f=>f());return n},see:v=>{shown=v;(on.visibilitychange||[]).slice().forEach(f=>f());timers.splice(0).forEach(f=>f())},back,cls,paused:()=>paused,healthy:()=>late()}};
 """
 
 
@@ -628,6 +628,15 @@ def test_a_browser_without_storage_does_not_reload_for_ever(locked):
     assert got[0] == [[1, 0], [2, 0], [2, 1]] and "gc_v2_lost" in got[1]
     assert got[2] == 4 and got[3] == ["change 3:57"], "the way back works without storage too, once"
     assert "gc_v2_back" not in got[4] and got[5] == "", "with storage back the window name is given back"
+
+
+def test_a_healthy_game_forgets_early_losses():
+    got = _loss("""const R=[];for(const how of ['','rw']){locked=how;for(let i=0;i<2;i++){const p=page('colony');clock.t+=8000;p.lose();p.healthy()}const kept=how?win.name:mem.gc_v2_lost;
+{const p=page('colony');clock.t+=95000;p.healthy()}const p=page('colony');clock.t+=8000;p.lose();R.push([kept,reloads,given]);if(!how)delete mem.gc_v2_lost}
+locked='';for(const n of ['gc_v2:5','gc_v2:"x"','gc_v2:null','gc_v2:{broken','mine']){win.name=n;page('colony').back();R.push(win.name)}console.log(JSON.stringify([R,told.length]))""")
+    assert got[0][0] == ["2", 3, 0] and got[0][1][1:] == [6, 0] and '"gc_v2_lost":2' in got[0][1][0], "a lost page does not reset the count itself"
+    assert got[0][2:] == ["", "", "", "", "mine"], "odd content never stops the start"
+    assert got[1] == 6, "the back key is told that the page goes away"
 
 
 def test_the_way_back_knows_the_system_the_tab_and_leaves_no_dead_steps():

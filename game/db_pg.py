@@ -184,6 +184,12 @@ def _changes_schema_metadata(sql: str) -> bool:
     return bool(words) and words[0] in ("CREATE", "ALTER", "DROP") and "INDEX" not in words[1:3]
 
 
+def _row_count(cur: Any) -> int:
+    """Rows touched, as sqlite3 reports it: 0 means nothing matched, -1 only that the driver does not know."""
+    count = getattr(cur, "rowcount", None)
+    return -1 if count is None else int(count)
+
+
 class PgCursor:
     def __init__(self, raw_cursor: Any, connection: Any = None) -> None:
         self._cur = raw_cursor
@@ -300,7 +306,7 @@ class PgCursor:
                 except Exception:
                     pass
         self.description = self._cur.description
-        self.rowcount = int(getattr(self._cur, "rowcount", -1) or -1)
+        self.rowcount = _row_count(self._cur)
         _invalidate_request_hot_read_caches_for_sql(text)
         # GC-PERF-PG-SCHEMA-CACHE-001: tests/migrations may execute DDL through
         # this wrapper. Runtime schema is immutable after migrate, but clearing
@@ -348,7 +354,7 @@ class PgCursor:
                     )
                 except Exception:
                     pass
-        self.rowcount = int(getattr(self._cur, "rowcount", -1) or -1)
+        self.rowcount = _row_count(self._cur)
         _invalidate_request_hot_read_caches_for_sql(text)
         if rewritten.lstrip().upper().startswith(("CREATE ", "ALTER ", "DROP ")):
             clear_postgres_schema_metadata_cache()
@@ -448,7 +454,7 @@ class PgConnection:
                     cursors.append(cur)
                 if guarded:
                     self._conn.execute("RELEASE SAVEPOINT gc_read_ahead")
-            answers = [(cur.description, int(cur.rowcount or -1), cur.fetchall() or []) for cur in cursors]
+            answers = [(cur.description, _row_count(cur), cur.fetchall() or []) for cur in cursors]
         except psycopg.Error as exc:
             _LOG.warning("read ahead of %d reads failed: %s", len(keys), type(exc).__name__)
             pg_request_reads.forget_habit()
