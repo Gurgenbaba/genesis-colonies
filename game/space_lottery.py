@@ -687,7 +687,7 @@ def serialize_state(player_id: int, *, conn) -> Dict[str, Any]:
         return {"ready": False}
     # Lazy-settle weeks whose Sunday 20:00 UTC draw window has passed.
     maybe_settle_due_weeks(conn=conn)
-    week = _ensure_week(conn)
+    week = _ensure_week(conn)  # read again: the draw may have closed it
     wid = str(week["week_id"])
     tickets = _player_tickets(wid, player_id, conn=conn)
     active = _active_round(player_id, None, conn=conn)
@@ -917,6 +917,9 @@ def maybe_settle_due_weeks(*, conn) -> int:
     """Close open weeks whose Sunday 20:00 UTC draw window has passed (or past ISO weeks)."""
     if not schema_ready(conn):
         return 0
+    # The running week first, then a winner's balance: a purchase locks in the same order. Creating the week after
+    # the draw made both wait for each other when somebody bought the first ticket of a new week.
+    _ensure_week(conn)
     rows = conn.execute(
         "SELECT week_id FROM space_lottery_weeks WHERE status = ? ORDER BY week_id;",
         (WEEK_OPEN,),
