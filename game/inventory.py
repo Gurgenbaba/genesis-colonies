@@ -565,7 +565,10 @@ def grant_inventory_item(
             INSERT INTO player_inventory_items (
                 user_id, planet_id, item_key, item_type, rarity, amount,
                 metadata_json, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, item_key) WHERE planet_id IS NULL DO UPDATE SET
+                amount = player_inventory_items.amount + excluded.amount,
+                updated_at = excluded.updated_at;
             """,
             (
                 int(user_id),

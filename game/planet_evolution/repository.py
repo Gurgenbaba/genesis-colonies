@@ -370,7 +370,7 @@ def ensure_planet_culture(planet_id: int, conn: sqlite3.Connection, archetype: s
         return
     now = time.time()
     cur.execute(
-        "INSERT INTO planet_culture (planet_id, archetype_key, last_drift_at) VALUES (?, ?, ?);",
+        "INSERT INTO planet_culture (planet_id, archetype_key, last_drift_at) VALUES (?, ?, ?) ON CONFLICT(planet_id) DO NOTHING;",
         (int(planet_id), str(archetype), now),
     )
 

@@ -1416,7 +1416,8 @@ def ensure_player_card(player_id: int, conn=None) -> Dict[str, Any]:
                 (player_id, avatar_url, title, bio, theme, is_public,
                  selected_badge_1, selected_badge_2, selected_badge_3,
                  created_at, updated_at)
-            VALUES (?, '', '', '', 'cyan', 1, NULL, NULL, NULL, ?, ?);
+            VALUES (?, '', '', '', 'cyan', 1, NULL, NULL, NULL, ?, ?)
+            ON CONFLICT(player_id) DO NOTHING;
             """,
             (int(player_id), now, now),
         )
@@ -1610,10 +1611,13 @@ def _try_unlock_badge_row(
     cur.execute(
         """
         INSERT INTO player_card_unlocked_badges (player_id, badge_id, unlocked_at)
-        VALUES (?, ?, ?);
+        VALUES (?, ?, ?)
+        ON CONFLICT(player_id, badge_id) DO NOTHING;
         """,
         (int(player_id), badge_id, int(now)),
     )
+    if not int(cur.rowcount or 0):
+        return None  # a parallel request unlocked it and gives the reward
     if req_type.startswith(COLLECTOR_LIFETIME_REQ_PREFIX):
         reward = _grant_collector_prestige_unlock_reward(
             int(player_id),

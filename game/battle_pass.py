@@ -710,11 +710,13 @@ def _ensure_player_row(player_id: int, season_id: int, *, conn, now: float) -> D
             conn=conn,
             season_id=None,
         )
-    conn.execute(
+    # Two first actions at the same moment: a duplicate key would abort the whole action on PostgreSQL.
+    cur = conn.execute(
         """
         INSERT INTO player_battle_pass (
             player_id, season_id, xp, level, premium_unlocked, premium_unlocked_at, updated_at
-        ) VALUES (?, ?, 0, 0, ?, ?, ?);
+        ) VALUES (?, ?, 0, 0, ?, ?, ?)
+        ON CONFLICT(player_id, season_id) DO NOTHING;
         """,
         (
             int(player_id),
@@ -724,6 +726,8 @@ def _ensure_player_row(player_id: int, season_id: int, *, conn, now: float) -> D
             float(now),
         ),
     )
+    if not int(cur.rowcount or 0):
+        return _ensure_player_row(player_id, season_id, conn=conn, now=now)  # the other action may have stored points already
     return {
         "player_id": int(player_id),
         "season_id": int(season_id),

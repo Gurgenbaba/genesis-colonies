@@ -1951,7 +1951,7 @@ def get_planet_buildings(planet_id: int, conn: sqlite3.Connection | None = None)
         try:
             if own_conn:
                 begin_write_transaction(conn)
-            cur.execute("INSERT INTO planet_buildings (planet_id) VALUES (?);", (pid,))
+            cur.execute("INSERT INTO planet_buildings (planet_id) VALUES (?) ON CONFLICT(planet_id) DO NOTHING;", (pid,))
             if own_conn:
                 commit(conn)
         except Exception:

@@ -65,7 +65,8 @@ def ensure_special_resource_row(
         """
         INSERT INTO planet_special_resources (
             planet_id, resource_key, amount, cap, production_per_hour, consumption_per_hour
-        ) VALUES (?, ?, 0, CAST(? AS NUMERIC), 0, 0);
+        ) VALUES (?, ?, 0, CAST(? AS NUMERIC), 0, 0)
+        ON CONFLICT(planet_id, resource_key) DO NOTHING;
         """,
         (int(planet_id), str(resource_key), _decimal_sql(cap)),
     )
