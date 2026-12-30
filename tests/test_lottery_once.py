@@ -93,8 +93,10 @@ def test_tickets_and_draw_at_the_same_moment(game, monkeypatch):  # noqa: F811
     """Players buy for the running week while others draw the last one: no deadlock, nothing lost."""
     monkeypatch.setattr(lottery, "current_week_id", lambda now=None: "2020-W11")
     players = [_rich(game.player()) for _ in range(3)]
-    for turn in range(4):
+    for _ in range(12):
         _past_week(players)
+        for table in ("space_lottery_tickets", "space_lottery_weeks"):
+            _do(f"DELETE FROM {table} WHERE week_id = '2020-W11';")  # nobody has seen the new week yet
         before = sum(map(_balance, players))
         # The running week of this test lies in the past too: keep it open by moving its draw away.
         monkeypatch.setattr(lottery, "week_draw_at", lambda w: 0 if w == OLD_WEEK else time.time() + 9999)
@@ -102,8 +104,24 @@ def test_tickets_and_draw_at_the_same_moment(game, monkeypatch):  # noqa: F811
                         *[lambda c, p=p: (True, "ok", lottery.serialize_state(p.uid, conn=c)) for p in players])
         assert all(ok for ok, _ in got), got
         sold = _do("SELECT pool_sec FROM space_lottery_weeks WHERE week_id = '2020-W11';")[0]["pool_sec"]
-        assert sold == 3 * lottery.TICKET_PRICE_SEC * (turn + 1)
+        assert sold == 3 * lottery.TICKET_PRICE_SEC
         assert sum(map(_balance, players)) == before + 5000 - 3 * lottery.TICKET_PRICE_SEC
+
+
+def test_the_new_week_exists_before_a_winner_is_paid(game, monkeypatch):  # noqa: F811
+    p = _rich(game.player())
+    _past_week([p])
+    for table in ("space_lottery_tickets", "space_lottery_weeks"):
+        _do(f"DELETE FROM {table} WHERE week_id = ?;", lottery.current_week_id())
+    seen, pay = [], lottery.credit
+
+    def credit_(*a, conn, **k):
+        seen.append(conn.execute("SELECT COUNT(*) AS n FROM space_lottery_weeks WHERE week_id = ?;", (lottery.current_week_id(),)).fetchone()["n"])
+        return pay(*a, conn=conn, **k)
+
+    monkeypatch.setattr(lottery, "credit", credit_)
+    _together(lambda c: (True, "ok", lottery.serialize_state(p.uid, conn=c)))
+    assert seen == [1], "same lock order as a purchase: week, then balance"
 
 
 def test_a_drawn_week_sells_no_ticket(game):  # noqa: F811
