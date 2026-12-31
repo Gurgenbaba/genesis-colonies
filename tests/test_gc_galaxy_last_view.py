@@ -78,13 +78,14 @@ def test_galaxy_without_url_coords_uses_active_planet_not_session(galaxy_db, mon
 
     active = get_planet_coordinates(get_homeworld(player_id=uid))
 
-    client.get("/galaxy?view=system&galaxy=3&system=42")
+    other = 42 if int(active["system"]) != 42 else 43  # the start planet is placed at random
+    client.get(f"/galaxy?view=system&galaxy=3&system={other}")
     resp = client.get("/galaxy?view=system")
     assert resp.status_code == 200
     galaxy, system = _page_coords(resp.get_data(as_text=True))
     assert galaxy == int(active["galaxy"])
     assert system == int(active["system"])
-    assert system != 42
+    assert system != other
 
 
 def test_galaxy_first_visit_falls_back_to_active_planet(galaxy_db, monkeypatch):
