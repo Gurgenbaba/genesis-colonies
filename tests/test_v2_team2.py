@@ -542,3 +542,16 @@ def test_small_windows_keep_labels_below_the_tabs():
     halls = _read("halls.js")
     assert "innerHeight <= 820" in halls and "H.lid = small ? space(" in halls
     assert "fit ? fit[0] + 30" in halls  # the building stage uses the measured free space
+
+
+def test_a_crowded_label_takes_the_nearest_free_place_between_tabs_and_foot():
+    out = run_js(cut("world.js", "  function berth(", "  let busy = 0; function dodge(") + """
+    const W=360,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),l={w:196,h:24},o=[];let taken=[];
+    o.push(berth(l,200,560,240,560,104));
+    taken=[[131,537,58,26],[250,537,170,24]];const p=berth(l,250,540,240,560,104);
+    o.push([p[1]>=240&&p[1]<=560,p[0]+98<=354,taken.every(q=>Math.abs(q[0]-p[0])>=(q[2]+196)/2-3||Math.abs(q[1]-p[1])>=(q[3]+24)/2-3)]);
+    taken=[[180,400,360,400]];o.push(berth(l,250,540,240,560,104));console.log(JSON.stringify(o))""")
+    assert out == [[200, 560], [True, True, True], None]
+    halls = _read("halls.js")
+    assert "H.floor = space(H.spec.key)[1]" in halls and "H.floor = low" in halls and "Halls.now?.floor" in _read("world.js")
+    assert "Halls.form === 'w' ? 10 : 5" in _read("decks.js")  # the build order lies wide on a wide screen

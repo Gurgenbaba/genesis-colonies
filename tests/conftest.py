@@ -128,6 +128,31 @@ def _reset_presence_suppression_between_tests():
     yield
 
 
+class _HomesFarFromTestCoordinates:
+    """New players start at a random place. About 60 tests found colonies at fixed places such as 1:2:3, and now
+    and then the start planet already stood there ("coordinate_occupied"). Test players therefore start in
+    systems 420 to 490, which no test names; everything else stays as random as in the game."""
+
+    def __getattr__(self, name):
+        import random
+
+        return getattr(random, name)
+
+    def randint(self, low, high):
+        import random
+
+        from game.galaxy import SYSTEM_MAX, SYSTEM_MIN
+
+        return random.randint(420, 490) if (low, high) == (SYSTEM_MIN, SYSTEM_MAX) else random.randint(low, high)
+
+
+@pytest.fixture(autouse=True)
+def _start_planets_never_take_a_tests_coordinates(monkeypatch):
+    import game.galaxy as galaxy
+
+    monkeypatch.setattr(galaxy, "random", _HomesFarFromTestCoordinates())
+
+
 @pytest.fixture(autouse=True)
 def _reset_galaxy_count_cache_between_tests():
     """`get_galaxy_max` caches the admin setting for a few seconds across databases."""

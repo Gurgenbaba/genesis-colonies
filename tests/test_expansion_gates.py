@@ -93,6 +93,16 @@ def test_homeworld_level_is_gate_source_not_context_planet(expansion_gates_db):
     assert ancient_relay['required_homeworld_level'] == 10
     assert hw_id != colony_id
 
+def test_start_planets_keep_away_from_the_coordinates_tests_use(expansion_gates_db):
+    from game.db import db
+    conn = db()
+    try:
+        for _ in range(3):
+            hw = get_homeworld(player_id=_create_player(), conn=conn)
+            assert 420 <= int(hw['system']) <= 490
+    finally:
+        conn.close()
+
 def test_level_4_shows_locked_frontier_ix_on_command_map(expansion_gates_db):
     player_id = _create_player()
     _set_homeworld_level(player_id, 4)
