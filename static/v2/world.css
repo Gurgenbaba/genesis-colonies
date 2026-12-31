@@ -474,3 +474,5 @@ body.ride #alarm::after,body.ride #alarm .keys,body.ride #alarm ul,body.ride #al
 @media(max-height:520px) and (min-aspect-ratio:7/5){body.ride #alarm:not([hidden]){top:auto;bottom:max(12px,env(safe-area-inset-bottom))}}
 /* Tafel mit Bilderleiste: Mitte zwischen Kopfzeile und Leiste, der grosse Knopf bleibt frei */
 @media(min-width:821px) and (min-height:521px){#room:has(.strip) .side{top:calc(50% - 42px);transform:translateY(-50%);max-height:calc(100dvh - 210px - var(--al,0px))}}@media(min-width:821px) and (min-height:521px) and (max-height:820px){#room .side .art{height:104px;object-fit:contain;background:#0b1626}}
+@media(min-width:601px){#deck .bar h2{background:var(--panel);padding:7px 12px;margin-right:0}}
+@media(min-width:601px) and (max-width:820px) and (min-height:521px){#deck .bar{top:63px}#deck .tabs{top:112px}}

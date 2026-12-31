@@ -536,3 +536,9 @@ def test_descriptions_explain_in_words_not_formulas():
     for name in ("de", "en", "es", "fr", "pl", "pt", "ru", "tr"):
         texts = json.loads((V2.parents[1] / "locales" / f"{name}.json").read_text(encoding="utf-8"))
         assert not [key for key, text in texts.items() if key.startswith("desc_") and ("^" in text or "∝" in text)], name
+
+
+def test_small_windows_keep_labels_below_the_tabs():
+    halls = _read("halls.js")
+    assert "innerHeight <= 820" in halls and "H.lid = small ? space(" in halls
+    assert "fit ? fit[0] + 30" in halls  # the building stage uses the measured free space
