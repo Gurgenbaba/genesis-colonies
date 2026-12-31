@@ -555,3 +555,49 @@ def test_a_crowded_label_takes_the_nearest_free_place_between_tabs_and_foot():
     halls = _read("halls.js")
     assert "H.floor = space(H.spec.key)[1]" in halls and "H.floor = low" in halls and "Halls.now?.floor" in _read("world.js")
     assert "Halls.form === 'w' ? 10 : 5" in _read("decks.js")  # the build order lies wide on a wide screen
+
+
+def test_planet_event_choices_are_words_with_their_consequences():
+    import json
+    import re
+
+    from game.planet_evolution.events import _OUTCOME_DEFAULTS
+    from game.planet_evolution.impact import event_outcome_impact_rows
+
+    seed = (V2.parents[1] / "migrations" / "017_planet_evolution_definitions_seed.sql").read_text(encoding="utf-8")
+    choices = re.findall(r'\{"key":"([a-z_]+)","outcome":"([a-z_]+)"\}', seed)
+    assert len(choices) > 15
+    keys = {"pe_event_choice_" + key for key, _ in choices}
+    for _, outcome in choices:
+        for row in event_outcome_impact_rows(_OUTCOME_DEFAULTS.get(outcome), {}):
+            keys |= {row["label_key"], row.get("target_label_key") or row["label_key"]}
+    for name in ("de", "en", "es", "fr", "pl", "pt", "ru", "tr"):
+        texts = json.loads((V2.parents[1] / "locales" / f"{name}.json").read_text(encoding="utf-8"))
+        assert not keys - set(texts), name
+    decks = _read("decks.js")
+    assert "act(t('pe_event_choice_' + q.key, ''), P + 'events/resolve'" in decks
+    assert "timer: ev.resolve_by" in decks
+
+
+def test_order_button_says_when_every_slot_is_taken():
+    live = _read("live.js")
+    assert "slots()[unit ? key : it ? 'tech' : 'build']" in live
+    assert "r.at_queue_max || jam ? 'v2_queue_full'" in live and "jam ? 'v2_queue_full' : RES" in live
+
+
+def test_a_wrong_promo_code_is_called_invalid():
+    live = _read("live.js")
+    assert "['not_found', 'unavailable', 'max_redemptions', 'self_not_allowed'].map(k => ['promo_' + k, 'shop_promo_invalid'])" in live
+
+
+def test_tree_labels_end_at_the_head_and_the_foot_on_phones():
+    decks = _read("decks.js")
+    assert "trim(v.tree && !v.skel)" in decks and "flight(null); trim();" in decks  # set by a tree, gone with the hall
+    assert "style.clipPath = on && Halls.form !== 'w'" in decks
+
+
+def test_the_archive_tab_asks_the_server_for_archived_messages():
+    # only category=archive returns them; include_archived alone still lists the inbox
+    decks = _read("decks.js")
+    assert "D?.tab && D.tab !== 'all' && D.tab !== 'write' ? '&category=' + D.tab : ''" in decks
+    assert "include_archived" not in decks
