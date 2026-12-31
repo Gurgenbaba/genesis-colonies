@@ -748,6 +748,7 @@
   {% endif %}
   {% endif %}
 
+  {% if not request.headers.get("X-PJAX") %}
   <!-- Locale JSON für Frontend-JS -->
   <script id="gc-locale" src="{{ texts_url(GC_LOCALE) }}"></script>
   <script>window.GC_LOCALE = window.GC_LOCALE || {};</script>
@@ -785,6 +786,8 @@
       }
     })();
   </script>
+
+  {% endif %}
 
   {% include "partials/cookie_notice.html" %}
 
