@@ -131,6 +131,17 @@ Kill-switch: `SHOP_ENABLED=0` → checkout `shop_disabled`.
 4. Season Pass: `unlock_premium(..., source=provider)`. Packs: inventory/TK grants.
 5. Already owned Season Pass: fulfill as `already_owned` (no double entitlement); checkout may reject early.
 
+## Confirmation mail (GC-SHOP-MAIL-001)
+
+Off by default. `GC_SHOP_CONFIRMATION_MAIL=1` turns it on; it also needs a working mail path (Mail Hub or `SMTP_*`).
+
+- `fulfill_order` notes the order in `shop_order_mails` in the same transaction; the maintenance worker sends it (`game/shop_mail.py`).
+- Content: order, price, consent to immediate performance with its time, provider details, full terms and withdrawal information in the player's language.
+- Only confirmed addresses get it. Without one the order waits up to 14 days and is sent once the address is confirmed.
+- A failed send is tried again with growing pauses. After 14 days the order gets `gave_up` and an error in the log.
+- Orders credited while the switch is off never get a mail.
+- No legal review of the wording yet: do not switch it on before that.
+
 ## Config
 
 - `SHOP_ENABLED`, `SHOP_SUCCESS_URL`, `SHOP_CANCEL_URL`
